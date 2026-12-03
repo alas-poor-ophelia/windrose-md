@@ -11,8 +11,8 @@
  * Lattice ladder (options.ladder non-null): the active rung comes from
  * ladder.activeLevel(zoom) unless options.level overrides it; the static
  * cache keeps one surface per rung (staticLayerCache.ts); the lattice is
- * stroked live after the blit; objects and text labels draw live per home
- * rung after it (ladderElementPass.ts: elementBands floors and holds, culled
+ * stroked live before the blit (after it on a map with a background image);
+ * objects and text labels draw live per home rung after both (ladderElementPass.ts: elementBands floors and holds, culled
  * to the view) and their selection chrome reads the same banded set. One-shot canvases (previews, export) pass
  * bypassSurfaceCache and draw the static scene directly.
  */
@@ -249,22 +249,12 @@ const renderCanvas: RenderCanvas = (canvas, fogCanvas, mapData, geometry, select
         recordRebuild(performance.now() - bakeStart);
       };
 
-  if (ladder !== null && bypassSurfaceCache) {
-    // A one-shot ladder canvas (preview, export) draws directly: no surface.
-    drawStaticContent(ctx, offsetX, offsetY, width, height, northDirection ?? 0);
-  } else {
-    // Rotated maps share the cache: the snapshot is unrotated and the blit runs
-    // under the rotation transform applied above (MEM-09).
-    const blitStart = telemetryOn ? performance.now() : 0;
-    blitStaticContent(canvas, ctx, staticDraw, offsetX, offsetY, zoom, width, height, staticKey, getImageCacheVersion(), northDirection ?? 0, level, ladderOn);
-    if (telemetryOn) recordPhase('blit', performance.now() - blitStart);
-  }
-
-  // The live lattice, stroked in screen space straight after the blit so line
-  // widths never scale with the crossing blit. Level 0 gets it too: the baked grid
-  // is skipped at every level under the ladder. `visibility.grid` still hides it —
-  // it is the same user-facing grid, drawn a different way.
-  if (ladder !== null && visibility.grid !== false) {
+  // The live lattice, stroked in screen space so line widths never scale with the
+  // crossing blit. Level 0 gets it too: the baked grid is skipped at every level
+  // under the ladder. `visibility.grid` still hides it: it is the same user-facing
+  // grid, drawn a different way.
+  const strokeLattice = (): void => {
+    if (ladder === null || visibility.grid === false) return;
     const latticeStart = telemetryOn ? performance.now() : 0;
     drawLadderLattice(
       ctx,
@@ -278,7 +268,27 @@ const renderCanvas: RenderCanvas = (canvas, fogCanvas, mapData, geometry, select
       crossing
     );
     if (telemetryOn) recordPhase('lattice', performance.now() - latticeStart);
+  };
+  // Classic maps draw the grid under painted cells, so a painted area reads as one
+  // shape. The static surface is transparent where nothing is drawn, so stroking
+  // the lattice BEFORE it keeps that look. A background image is part of the
+  // surface and would hide the lattice: with one, the lattice goes on top, as the
+  // classic grid goes over the image.
+  const latticeUnderContent = !(mapData.backgroundImage?.path != null && mapData.backgroundImage.path !== '');
+  if (ladder !== null && latticeUnderContent) strokeLattice();
+
+  if (ladder !== null && bypassSurfaceCache) {
+    // A one-shot ladder canvas (preview, export) draws directly: no surface.
+    drawStaticContent(ctx, offsetX, offsetY, width, height, northDirection ?? 0);
+  } else {
+    // Rotated maps share the cache: the snapshot is unrotated and the blit runs
+    // under the rotation transform applied above (MEM-09).
+    const blitStart = telemetryOn ? performance.now() : 0;
+    blitStaticContent(canvas, ctx, staticDraw, offsetX, offsetY, zoom, width, height, staticKey, getImageCacheVersion(), northDirection ?? 0, level, ladderOn);
+    if (telemetryOn) recordPhase('blit', performance.now() - blitStart);
   }
+
+  if (ladder !== null && !latticeUnderContent) strokeLattice();
 
   // Elements at depth: objects and labels on their home rung per their element
   // band, LIVE after the blit (or the one-shot direct draw) and the lattice, so
