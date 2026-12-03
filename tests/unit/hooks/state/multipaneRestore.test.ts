@@ -149,16 +149,36 @@ describe('two panes, one map, one crash slot', () => {
     expect(disk.data?.name).toBe('B');
   });
 
-  it('control: a pane with a real edit refused as stale still raises the conflict panel', async () => {
+  it('a pane with no edits follows another pane\'s save, keeps its own view, and its next edit lands', async () => {
+    const onDisk = { ...createNewMap('Disk', 'grid'), viewState: { zoom: 1, center: { x: 0, y: 0 } } };
+    const app = makeApp(onDisk);
+    const a = mountPane(app, onDisk);
+    const b = mountPane(app, { ...onDisk, viewState: { zoom: 3, center: { x: 50, y: 50 } } });
+
+    act(() => { a.hook().updateMapData((prev: MapData) => ({ ...prev, description: 'from A' })); });
+    await advance(2000);
+
+    // B shows A's edit without touching anything, at its own pan/zoom.
+    expect(b.data()?.description).toBe('from A');
+    expect(b.data()?.viewState?.zoom).toBe(3);
+
+    act(() => { b.hook().updateMapData((prev: MapData) => ({ ...prev, name: 'B real edit' })); });
+    await advance(2000);
+    expect(b.hook().staleConflict).toBe(false);
+    expect(disk.data?.name).toBe('B real edit');
+    expect(disk.data?.description).toBe('from A');
+  });
+
+  it('control: two panes editing before either save lands still raises the conflict panel', async () => {
     const onDisk = createNewMap('Disk', 'grid');
     const app = makeApp(onDisk);
     const a = mountPane(app, onDisk);
     const b = mountPane(app, onDisk);
 
     act(() => { a.hook().updateMapData((prev: MapData) => ({ ...prev, description: 'from A' })); });
-    await advance(2000);
     act(() => { b.hook().updateMapData((prev: MapData) => ({ ...prev, name: 'B real edit' })); });
     await advance(2000);
-    expect(b.hook().staleConflict).toBe(true);
+    expect([a.hook().staleConflict, b.hook().staleConflict].filter(Boolean)).toHaveLength(1);
+    expect(b.data()?.name).toBe('B real edit');
   });
 });

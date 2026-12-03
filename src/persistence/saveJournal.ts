@@ -795,7 +795,7 @@ function preparePayload(app: App, mapId: string, c: JournalCandidate): MapData |
  * open, later callers await it and return null instead of prompting for the
  * same slot. The deciding pane applies a restore; the others adopt the store
  * once that pane's save of the restored tree lands (saveCoordinator
- * onRestoreLanded). Module state: it resets with every plugin load.
+ * onSaveLanded). Module state: it resets with every plugin load.
  */
 interface ResolutionRound {
   round: Promise<MapData | null>;

@@ -6,7 +6,7 @@ import type { SaveMapResult } from '../../persistence/fileOperations';
 import { Notice } from 'obsidian';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { saveMapData } from '../../persistence/fileOperations';
-import { notifyRestoreLanded, onRestoreLanded, registerSaveInstance, unregisterSaveInstance } from '../../persistence/saveCoordinator';
+import { notifySaveLanded, onSaveLanded, registerSaveInstance, unregisterSaveInstance } from '../../persistence/saveCoordinator';
 import { clearJournal, dropRestoredSlot, journalPending, moveJournalToConflict } from '../../persistence/saveJournal';
 import { mintId } from '../../core/ids';
 import { carryLiveTileLists } from '../../assets/tilesetOperations';
@@ -187,9 +187,10 @@ function useDebouncedSave(
    * nothing of its own to lose: no real edit, no pending tree (unless the
    * caller is dropping it: a stale refusal), and no edit made while the read
    * was in flight. A pending cosmetic tree is left to save; its refusal
-   * adopts then.
+   * adopts then. `keepView` keeps this mount's own pan/zoom: following a
+   * sibling's save must not move a view the user is looking at.
    */
-  const adoptStore = (droppingPending: boolean): void => {
+  const adoptStore = (droppingPending: boolean, keepView = false): void => {
     const read = readStoreRef.current;
     if (read == null || deletedRef.current || unmountedRef.current || hasRealEditRef.current) return;
     if (!droppingPending && flushRef.current.pendingData != null) return;
@@ -200,8 +201,9 @@ function useDebouncedSave(
       baseGenRef.current = loaded.generation;
       // The store tree's folder tile lists are stripped: carry the live ones.
       setMapData((prev) => {
-        const { data, needsRebuild } = carryLiveTileLists(loaded.data, prev);
+        const { data: carried, needsRebuild } = carryLiveTileLists(loaded.data, prev);
         if (needsRebuild) requestTilesetRebuildRef.current?.();
+        const data = keepView && prev?.viewState != null ? { ...carried, viewState: prev.viewState } : carried;
         lastLandedRef.current = data;
         return data;
       });
@@ -336,10 +338,10 @@ function useDebouncedSave(
       if (restoreVersionRef.current != null && version >= restoreVersionRef.current) {
         dropRestoredSlot(a, m, writerId);
         restoreVersionRef.current = null;
-        // Sibling panes of this map loaded the pre-restore store: let the
-        // ones without edits of their own follow (multi-pane restore).
-        notifyRestoreLanded(m, writerId);
       }
+      // Other mounted views of this map loaded the store before this write:
+      // the ones without edits of their own follow it.
+      notifySaveLanded(m, writerId);
     } else if (result.status === 'stale') {
       if (unmountedRef.current && hasRealEditRef.current) {
         // DATA-13: nobody is left to show the conflict panel. Set the
@@ -579,11 +581,11 @@ function useDebouncedSave(
     return () => unregisterSaveInstance(id);
   }, []);
 
-  // A sibling pane's save of a journal-restored tree landed: this mount's
-  // base predates it. Follow the store unless the user edited here.
-  useEffect(() => onRestoreLanded((landedMapId, landedWriterId) => {
+  // Another view's save of this map landed: this mount's base predates it.
+  // Follow the store unless the user edited here.
+  useEffect(() => onSaveLanded((landedMapId, landedWriterId) => {
     if (landedWriterId === instanceIdRef.current || landedMapId !== flushRef.current.mapId) return;
-    adoptStoreRef.current(false);
+    adoptStoreRef.current(false, true);
   }), []);
 
   const applyRestored = useCallback((data: MapData): void => {

@@ -117,25 +117,27 @@ function installLifecycleJournaling(app: App): () => void {
 }
 
 /**
- * A pane's save of a journal-restored tree landed. Other panes of the same map
- * loaded the store BEFORE that write, so their base is now stale; a pane with
- * no real edit of its own re-reads the store instead of being refused later
- * (multi-pane restore). Module-level so popout windows share it.
+ * A pane's save landed. Every other mounted view of the same map (another
+ * pane, the full-pane tab, the hidden Live Preview/Reading twin of a note)
+ * loaded the store BEFORE that write, so its base is now stale; a view with no
+ * unsaved edit of its own re-reads the store instead of showing outdated
+ * content and being refused on its next edit. Module-level so popout windows
+ * share it.
  */
-type RestoreLandedListener = (mapId: string, writerId: string) => void;
-const restoreLandedListeners = new Set<RestoreLandedListener>();
+type SaveLandedListener = (mapId: string, writerId: string) => void;
+const saveLandedListeners = new Set<SaveLandedListener>();
 
-function onRestoreLanded(listener: RestoreLandedListener): () => void {
-  restoreLandedListeners.add(listener);
-  return () => { restoreLandedListeners.delete(listener); };
+function onSaveLanded(listener: SaveLandedListener): () => void {
+  saveLandedListeners.add(listener);
+  return () => { saveLandedListeners.delete(listener); };
 }
 
-function notifyRestoreLanded(mapId: string, writerId: string): void {
-  for (const listener of [...restoreLandedListeners]) {
+function notifySaveLanded(mapId: string, writerId: string): void {
+  for (const listener of [...saveLandedListeners]) {
     try {
       listener(mapId, writerId);
     } catch (e) {
-      console.error('[Windrose] Restore-landed listener failed:', e);
+      console.error('[Windrose] Save-landed listener failed:', e);
     }
   }
 }
@@ -152,7 +154,7 @@ export {
   journalAll,
   installLifecycleJournaling,
   registeredInstanceCount,
-  onRestoreLanded,
-  notifyRestoreLanded,
+  onSaveLanded,
+  notifySaveLanded,
 };
 

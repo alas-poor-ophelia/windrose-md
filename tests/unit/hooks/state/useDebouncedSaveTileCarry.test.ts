@@ -28,7 +28,7 @@ vi.mock('../../../../src/persistence/fileOperations', async (importOriginal) => 
 
 import { useDebouncedSave } from '../../../../src/hooks/state/useDebouncedSave';
 import { createNewMap } from '../../../../src/persistence/fileOperations';
-import { notifyRestoreLanded } from '../../../../src/persistence/saveCoordinator';
+import { notifySaveLanded } from '../../../../src/persistence/saveCoordinator';
 import { carryLiveTileLists } from '../../../../src/assets/tilesetOperations';
 
 type Hook = ReturnType<typeof useDebouncedSave>;
@@ -129,7 +129,7 @@ describe('useDebouncedSave installs stripped trees without blanking the registry
   it('adopting a sibling save keeps the live tile list', async () => {
     const stored = mapWith('Sibling', [folderSet('ts1', 'P/a', [])]);
     const m = mount(mapWith('Live', [folderSet('ts1', 'P/a', TILES)]), async () => ({ data: stored, generation: 5 }));
-    await act(async () => { notifyRestoreLanded('carry-1', 'someone-else'); await vi.advanceTimersByTimeAsync(0); });
+    await act(async () => { notifySaveLanded('carry-1', 'someone-else'); await vi.advanceTimersByTimeAsync(0); });
     expect(m.data()?.name).toBe('Sibling');
     expect(m.data()?.tilesets?.[0].tiles).toHaveLength(1);
     expect(m.rebuild).not.toHaveBeenCalled();
@@ -138,7 +138,7 @@ describe('useDebouncedSave installs stripped trees without blanking the registry
   it('adopting a tree with an unknown tileset requests a rebuild', async () => {
     const stored = mapWith('Sibling', [folderSet('ts9', 'P/z', [])]);
     const m = mount(mapWith('Live', [folderSet('ts1', 'P/a', TILES)]), async () => ({ data: stored, generation: 5 }));
-    await act(async () => { notifyRestoreLanded('carry-1', 'someone-else'); await vi.advanceTimersByTimeAsync(0); });
+    await act(async () => { notifySaveLanded('carry-1', 'someone-else'); await vi.advanceTimersByTimeAsync(0); });
     expect(m.data()?.name).toBe('Sibling');
     expect(m.rebuild).toHaveBeenCalled();
   });
