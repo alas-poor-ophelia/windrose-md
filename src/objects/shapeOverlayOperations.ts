@@ -126,27 +126,15 @@ function getShapeHalfExtents(shape: ShapeOverlayExtents): { halfWidth: number; h
 }
 
 /**
- * Axis-aligned bounding half-extents of a shape as it is drawn.
- *
- * Circles are radial, so rotation never grows their box. Rectangles use the
- * standard rotated-box formula, with `extraRotation` folded in for callers
- * that measure on a canvas already turned by the map's north direction.
+ * Radius of the circle that holds a shape at every rotation: the circle's own
+ * radius, or a rectangle's half-diagonal. The selection card anchors to it, so
+ * rotating a shape never moves the card (and its Rotate button) under the
+ * pointer.
  */
-function getShapeBoundingHalfExtents(
-  shape: ShapeOverlayExtents,
-  extraRotation = 0
-): { halfWidth: number; halfHeight: number } {
-  if (shape.shape === 'circle') {
-    return { halfWidth: shape.size, halfHeight: shape.size };
-  }
+function getShapeSelectionRadius(shape: ShapeOverlayExtents): number {
+  if (shape.shape === 'circle') return shape.size;
   const { halfWidth, halfHeight } = getShapeHalfExtents(shape);
-  const angle = ((shape.rotation ?? 0) + extraRotation) * Math.PI / 180;
-  const cos = Math.abs(Math.cos(angle));
-  const sin = Math.abs(Math.sin(angle));
-  return {
-    halfWidth: halfWidth * cos + halfHeight * sin,
-    halfHeight: halfWidth * sin + halfHeight * cos
-  };
+  return Math.hypot(halfWidth, halfHeight);
 }
 
 /**
@@ -176,6 +164,6 @@ export {
   snapSizeToWholeCells,
   getCellWorldSize,
   getShapeHalfExtents,
-  getShapeBoundingHalfExtents,
+  getShapeSelectionRadius,
   hitTestShapeOverlay
 };

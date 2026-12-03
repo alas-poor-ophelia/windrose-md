@@ -11,7 +11,7 @@ import type { IGeometry } from '#types/core/geometry.types';
 import type { GeometryLadder } from '../geometry/core/createGeometryLadder';
 
 import { calculateObjectScreenPosition } from './screenPositionUtils';
-import { getShapeBoundingHalfExtents } from './shapeOverlayOperations';
+import { getShapeSelectionRadius } from './shapeOverlayOperations';
 import { calculateViewportOffset, rotateAboutCanvasCenter } from '../geometry/core/viewportMath';
 import { getActiveLayer } from '../persistence/layerAccessor';
 
@@ -189,11 +189,10 @@ function getSelectionBounds(
       );
       const screenX = rotated.x;
       const screenY = rotated.y;
-      // The canvas is turned by northDirection, so the card must bound the
-      // shape at its own rotation PLUS north's
-      const bounding = getShapeBoundingHalfExtents(shape, northDirection ?? 0);
-      const screenHalfWidth = bounding.halfWidth * zoom;
-      const screenHalfHeight = bounding.halfHeight * zoom;
+      // Bound by the rotation-invariant circle: neither the shape's rotation
+      // nor north's then moves the card.
+      const screenHalfWidth = getShapeSelectionRadius(shape) * zoom;
+      const screenHalfHeight = screenHalfWidth;
       const rect = canvas.getBoundingClientRect();
       const containerRect = containerRef.current.getBoundingClientRect();
       const canvasOffsetX = rect.left - containerRect.left;

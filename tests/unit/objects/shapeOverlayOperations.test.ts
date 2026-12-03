@@ -12,7 +12,7 @@ import {
   snapSizeToWholeCells,
   getCellWorldSize,
   getShapeHalfExtents,
-  getShapeBoundingHalfExtents,
+  getShapeSelectionRadius,
   hitTestShapeOverlay
 } from '../../../src/objects/shapeOverlayOperations';
 import type { ShapeOverlay } from '../../../types/core/map.types';
@@ -278,32 +278,15 @@ describe('hitTestShapeOverlay', () => {
   });
 });
 
-describe('getShapeBoundingHalfExtents', () => {
-  it('returns the half-extents unchanged when unrotated', () => {
-    expect(getShapeBoundingHalfExtents({ shape: 'square', size: 60, halfWidth: 60, halfHeight: 20 }))
-      .toEqual({ halfWidth: 60, halfHeight: 20 });
+describe('getShapeSelectionRadius', () => {
+  it('is a rectangle\'s half-diagonal, the same at every rotation', () => {
+    const base = { shape: 'square' as const, size: 60, halfWidth: 60, halfHeight: 20 };
+    for (const rotation of [0, 45, 90, 135]) {
+      expect(getShapeSelectionRadius({ ...base, rotation })).toBeCloseTo(Math.hypot(60, 20), 6);
+    }
   });
 
-  it('swaps them at 90 degrees', () => {
-    const b = getShapeBoundingHalfExtents({ shape: 'square', size: 60, halfWidth: 60, halfHeight: 20, rotation: 90 });
-    expect(b.halfWidth).toBeCloseTo(20, 6);
-    expect(b.halfHeight).toBeCloseTo(60, 6);
-  });
-
-  it('grows the box at 45 degrees', () => {
-    const b = getShapeBoundingHalfExtents({ shape: 'square', size: 60, halfWidth: 60, halfHeight: 20, rotation: 45 });
-    expect(b.halfWidth).toBeCloseTo(80 / Math.SQRT2, 6);
-    expect(b.halfHeight).toBeCloseTo(80 / Math.SQRT2, 6);
-  });
-
-  it('folds in the extra (north) rotation', () => {
-    const b = getShapeBoundingHalfExtents({ shape: 'square', size: 60, halfWidth: 60, halfHeight: 20, rotation: 45 }, 45);
-    expect(b.halfWidth).toBeCloseTo(20, 6);
-    expect(b.halfHeight).toBeCloseTo(60, 6);
-  });
-
-  it('never grows a circle, whatever the rotation', () => {
-    const b = getShapeBoundingHalfExtents({ shape: 'circle', size: 30, rotation: 45 }, 90);
-    expect(b).toEqual({ halfWidth: 30, halfHeight: 30 });
+  it('is a circle\'s radius', () => {
+    expect(getShapeSelectionRadius({ shape: 'circle', size: 30, rotation: 45 })).toBe(30);
   });
 });
