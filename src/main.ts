@@ -44,6 +44,7 @@ import {
 import { flushTilesetArtSaves } from './persistence/tilesetArtSettings';
 import type { TileEntry } from '#types/tiles/tile.types';
 import { mintId } from './core/ids';
+import { insertCodeBlockOnOwnLines } from './core/codeBlockInsertion';
 
 /** View center used when a generated dungeon has no cells to derive bounds from. */
 const DUNGEON_FALLBACK_CENTER = { x: 5, y: 5 };
@@ -276,7 +277,7 @@ export default class WindrosePlugin extends Plugin {
             `type: ${mapType}`,
             '```'
           ].join('\n');
-          editor.replaceSelection(codeBlock);
+          insertCodeBlockOnOwnLines(editor, codeBlock);
         }).open();
       }
     });
@@ -300,7 +301,7 @@ export default class WindrosePlugin extends Plugin {
             '```'
           ].join('\n');
 
-          editor.replaceSelection(codeBlock);
+          insertCodeBlockOnOwnLines(editor, codeBlock);
         }).open();
         return true;
       }
