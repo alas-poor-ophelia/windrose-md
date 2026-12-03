@@ -140,8 +140,11 @@ function PreferencesTab(): VNode {
       {exportError != null && exportError !== '' && (
         <div style={{
           padding: '8px',
-          backgroundColor: 'var(--background-modifier-error)',
-          color: 'var(--text-error)',
+          // The --background-modifier-error and --text-error tokens are the same
+          // colour, so the text sits on a tint of it instead.
+          backgroundColor: 'rgba(var(--color-red-rgb), 0.15)',
+          borderLeft: '3px solid var(--text-error)',
+          color: 'var(--text-normal)',
           borderRadius: '4px',
           fontSize: '12px'
         }}>
@@ -152,8 +155,11 @@ function PreferencesTab(): VNode {
       {exportSuccess != null && exportSuccess !== '' && (
         <div style={{
           padding: '8px',
-          backgroundColor: 'var(--background-modifier-success)',
-          color: 'var(--text-success)',
+          // The --background-modifier-success and --text-success tokens are the same
+          // colour, so the text sits on a tint of it instead.
+          backgroundColor: 'rgba(var(--color-green-rgb), 0.15)',
+          borderLeft: '3px solid var(--text-success)',
+          color: 'var(--text-normal)',
           borderRadius: '4px',
           fontSize: '12px'
         }}>
