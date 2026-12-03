@@ -3,7 +3,7 @@ import { Modal, Setting } from 'obsidian';
 import type { MapType } from '#types/index';
 import { isFeatureEnabled } from '../../core/featureFlags';
 import { mintId } from '../../core/ids';
-import { ensureDataFileForNewMap } from '../../persistence/fileOperations';
+import { createEmptyMapEntry } from '../../persistence/fileOperations';
 import { isLodLadderEnabled } from '../../core/lodFlags';
 import { LADDER_DEFAULTS } from '../../geometry/core/lattice';
 import { confirmEnableDetailLevels } from './confirmEnableDetailLevels';
@@ -71,8 +71,7 @@ class NewMapModal extends Modal {
       attr: { type: 'button' }
     });
 
-    // Feature gate: hex map CREATION hides when disabled. With only grid
-    // left, preselect it.
+    // Feature gate: hex map CREATION hides when disabled.
     const hexEnabled = isFeatureEnabled('hexMaps');
     const hexBtn = hexEnabled ? buttonRow.createEl('button', {
       text: 'Hex',
@@ -102,6 +101,8 @@ class NewMapModal extends Modal {
       hexBtn?.removeClass('selected');
       ladderSetting?.settingEl.toggle(false);
     };
+    // Grid is the default type, so Create always has one.
+    gridBtn.click();
 
     if (hexBtn != null) {
       hexBtn.onclick = () => {
@@ -110,9 +111,6 @@ class NewMapModal extends Modal {
         gridBtn.removeClass('selected');
         ladderSetting?.settingEl.toggle(true);
       };
-    } else {
-      this.mapType = 'grid';
-      gridBtn.addClass('selected');
     }
 
     const buttonContainer = contentEl.createDiv({ cls: 'windrose-modal-buttons' });
@@ -145,10 +143,10 @@ class NewMapModal extends Modal {
     const mapId = mintId('map');
     const mapName = this.mapName;
     this.close();
-    // First use: create the store before the block mounts, so a fresh vault's
-    // first map renders instead of the missing-store panel. Refuses when a
-    // prior store is evidenced (the panel then explains it).
-    void ensureDataFileForNewMap(this.app).finally(() => {
+    // Write the empty map before it opens, creating the store on first use so
+    // a fresh vault's first map renders instead of the missing-store panel.
+    // Without the write, a map left unedited was never saved and vanished.
+    void createEmptyMapEntry(this.app, mapId, mapName, mapType, ladderM !== undefined ? { ladderM } : undefined).finally(() => {
       if (ladderM !== undefined) this.onCreate(mapId, mapName, mapType, ladderM);
       else this.onCreate(mapId, mapName, mapType);
     });

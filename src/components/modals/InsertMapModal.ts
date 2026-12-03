@@ -1,7 +1,7 @@
 import type { App } from 'obsidian';
 import { Modal, Setting } from 'obsidian';
 import type { MapType } from '#types/index';
-import { listMaps, ensureDataFileForNewMap } from '../../persistence/fileOperations';
+import { listMaps, createEmptyMapEntry } from '../../persistence/fileOperations';
 import { isFeatureEnabled } from '../../core/featureFlags';
 import { mintId } from '../../core/ids';
 import type { MapListEntry } from '../../persistence/fileOperations';
@@ -88,7 +88,7 @@ export class InsertMapModal extends Modal {
     });
 
     // Feature gate: hex map CREATION hides when disabled (existing hex maps
-    // above remain fully insertable). With only grid left, preselect it.
+    // above remain fully insertable).
     const hexEnabled = isFeatureEnabled('hexMaps');
     const hexBtn = hexEnabled ? buttonRow.createEl('button', {
       text: 'Hex',
@@ -101,6 +101,8 @@ export class InsertMapModal extends Modal {
       gridBtn.addClass('selected');
       hexBtn?.removeClass('selected');
     };
+    // Grid is the default type, so Create always has one.
+    gridBtn.click();
 
     if (hexBtn != null) {
       hexBtn.onclick = () => {
@@ -108,9 +110,6 @@ export class InsertMapModal extends Modal {
         hexBtn.addClass('selected');
         gridBtn.removeClass('selected');
       };
-    } else {
-      this.mapType = 'grid';
-      gridBtn.addClass('selected');
     }
 
     const buttonContainer = section.createDiv({ cls: 'windrose-modal-buttons' });
@@ -132,8 +131,8 @@ export class InsertMapModal extends Modal {
     const mapName = this.mapName;
     const mapType = this.mapType;
     this.close();
-    // First use: create the store before the block mounts (see NewMapModal).
-    void ensureDataFileForNewMap(this.app).finally(() => {
+    // Write the empty map before the block mounts (see NewMapModal).
+    void createEmptyMapEntry(this.app, mapId, mapName, mapType).finally(() => {
       this.onInsert(mapId, mapName, mapType);
     });
   }

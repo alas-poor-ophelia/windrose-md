@@ -1271,6 +1271,23 @@ async function createMapEntry(app: App, mapId: string, mapData: MapData): Promis
   }
 }
 
+/**
+ * New-map dialogs: create the store if this is the first map, then write the
+ * empty map entry, so the map is listed (and survives) before its first edit.
+ * Returns false when nothing was written; the map then still opens, and its
+ * first save creates the entry as before.
+ */
+async function createEmptyMapEntry(app: App, mapId: string, mapName: string, mapType: MapType, options?: NewMapOptions): Promise<boolean> {
+  if (!await ensureDataFileForNewMap(app)) return false;
+  try {
+    await createMapEntry(app, mapId, createNewMap(mapName, mapType, options));
+    return true;
+  } catch (error) {
+    console.error('[createEmptyMapEntry] New map not written:', error);
+    return false;
+  }
+}
+
 interface MapListEntry {
   id: string;
   name: string;
@@ -1327,7 +1344,7 @@ async function listMaps(app: App): Promise<MapListEntry[]> {
 export type { SaveMapResult };
 export {
   loadMapData, loadMapDataWithGeneration, getEntryGeneration,
-  saveMapData, deleteMapData, createNewMap, setPendingNewMapOptions, clearPendingNewMapOptions, buildMapEntry, createMapEntry, listMaps, listMapsResult, migrateMapData,
+  saveMapData, deleteMapData, createNewMap, setPendingNewMapOptions, clearPendingNewMapOptions, buildMapEntry, createMapEntry, createEmptyMapEntry, listMaps, listMapsResult, migrateMapData,
   canonicalizeTileIds, toStoredMap, applyLockedViewState, enqueueDataFileOp, getSaveQueue,
   notifyCorruptedDataFile, readRawMapEntry, storeFoundElsewhere, isMapTombstoned, MapDataUnreadableError, MapDeletedError, MapDataFileMissingError, MapSchemaError, createEmptyDataFile, ensureDataFileForNewMap,
   shouldRotateBak, otherBakSlot, bakPathForSlot, dailyBakPath, isSuspiciousShrink, backupTimestamp,
