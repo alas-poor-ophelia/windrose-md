@@ -635,6 +635,9 @@ const useEventCoordinator = ({
 
   const handleContextMenu = useCallback((e: MouseEvent): void => {
     e.preventDefault();
+    // The map owns right-clicks on its canvas: in a callout, Obsidian's own
+    // "Edit / Callout type" menu would otherwise open on top of ours.
+    e.stopPropagation();
 
     // View-locked: context menus are edit surfaces
     if (interactionLocked) return;
