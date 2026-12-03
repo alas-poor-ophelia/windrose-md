@@ -374,6 +374,8 @@ button.windrose-dock-panel-collapse {
 
 .windrose-dock-layer-actions {
   display: flex;
+  /* Wrap rather than push Delete past the drawer's clipped edge */
+  flex-wrap: wrap;
   gap: 2px;
 }
 
