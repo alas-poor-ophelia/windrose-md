@@ -14,7 +14,7 @@
 import type { VNode } from 'preact';
 import type { WindroseFeature } from '#types/settings/settings.types';
 
-import { useEffect, useState } from 'preact/hooks';
+import { useCallback, useEffect, useState } from 'preact/hooks';
 import { useApp } from '../../context/AppContext';
 import { FEATURE_DEFINITIONS } from '../../core/featureFlags';
 import { Icon } from '../shared/Icon';
@@ -25,10 +25,7 @@ import {
   mapAnswersToFeatures,
 } from './onboardingQuestions';
 import type { OnboardingAnswers } from './onboardingQuestions';
-
-// Module-level latch: two side-by-side map blocks must not show two
-// simultaneous surveys. First mount claims it; released on unmount.
-let surveyClaimed = false;
+import { joinSurveyLatch, leaveSurveyLatch, ownsSurveyLatch } from './onboardingSurveyLatch';
 
 const REVIEW_STEP = ONBOARDING_QUESTIONS.length;
 const STEP_COUNT = ONBOARDING_QUESTIONS.length + 1;
@@ -43,24 +40,42 @@ interface PluginWithSettings {
 
 const OnboardingSurvey = (): VNode | null => {
   const app = useApp();
-  const [claimed] = useState<boolean>(() => {
-    if (surveyClaimed) return false;
-    surveyClaimed = true;
-    return true;
-  });
+  // Identity for the survey latch (one survey at a time, on a visible map).
+  const [token] = useState(() => ({}));
+  const [claimed, setClaimed] = useState(false);
+  // The map container this survey overlays; its size tells whether it is shown.
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  const hostRef = useCallback((el: HTMLElement | null) => {
+    if (el?.parentElement != null) setHost(el.parentElement);
+  }, []);
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<OnboardingAnswers>({});
-  // Seeded from the mapping when the review step is entered.
+  // Seeded from the mapping when the review step is entered; reseeded only
+  // when the answers changed since (Back then Continue keeps the user's edits).
   const [reviewFlags, setReviewFlags] = useState<Record<WindroseFeature, boolean> | null>(null);
+  const [reviewSeed, setReviewSeed] = useState<OnboardingAnswers | null>(null);
   const [closing, setClosing] = useState(false);
 
+  // Join the latch only while the map is visible: Obsidian keeps a hidden
+  // (zero-size) Live Preview copy of the note mounted in Reading view.
   useEffect(() => {
-    return () => {
-      if (claimed) surveyClaimed = false;
+    if (host == null) return undefined;
+    const notify = (): void => setClaimed(ownsSurveyLatch(token));
+    const update = (): void => {
+      if (host.getClientRects().length > 0 && host.offsetWidth > 0) joinSurveyLatch(token, notify);
+      else leaveSurveyLatch(token);
+      notify();
     };
-  }, [claimed]);
+    const observer = new ResizeObserver(update);
+    observer.observe(host);
+    update();
+    return () => {
+      observer.disconnect();
+      leaveSurveyLatch(token);
+    };
+  }, [host, token]);
 
-  if (!claimed) return null;
+  if (!claimed) return <div ref={hostRef} className="windrose-onb-anchor" />;
 
   const finish = (features: Record<WindroseFeature, boolean>): void => {
     if (closing) return;
@@ -83,9 +98,10 @@ const OnboardingSurvey = (): VNode | null => {
   const handleFinish = (): void => finish(reviewFlags ?? mapAnswersToFeatures(answers));
 
   const goNext = (): void => {
-    if (step === REVIEW_STEP - 1) {
-      // Entering review: compute presets once; user tweaks from there.
+    if (step === REVIEW_STEP - 1 && reviewSeed !== answers) {
+      // Entering review: preset from the answers; user tweaks from there.
       setReviewFlags(mapAnswersToFeatures(answers));
+      setReviewSeed(answers);
     }
     setStep(s => Math.min(s + 1, REVIEW_STEP));
   };
@@ -106,12 +122,18 @@ const OnboardingSurvey = (): VNode | null => {
     });
   };
 
+  // A question left blank is passed, not answered: no check mark for it.
+  const isAnswered = (i: number): boolean => {
+    const q = ONBOARDING_QUESTIONS[i];
+    return q == null || (answers[q.id]?.length ?? 0) > 0;
+  };
+
   const renderStepper = (): VNode => (
     <div className="windrose-onb-steps">
       {Array.from({ length: STEP_COUNT }, (_, i) => (
         <>
           <div className={`windrose-onb-step${i === step ? ' on' : ''}${i < step ? ' done' : ''}`}>
-            <span className="windrose-onb-num">{i < step ? '✓' : i + 1}</span>
+            <span className="windrose-onb-num">{i < step && isAnswered(i) ? '✓' : i + 1}</span>
           </div>
           {i < STEP_COUNT - 1 && <div className="windrose-onb-sep" />}
         </>
@@ -170,7 +192,7 @@ const OnboardingSurvey = (): VNode | null => {
   };
 
   return (
-    <div className={`windrose-onb-overlay${closing ? ' closing' : ''}`}>
+    <div ref={hostRef} className={`windrose-onb-overlay${closing ? ' closing' : ''}`}>
       <div className="windrose-onb-card">
         <div className="windrose-onb-head">
           <div className="windrose-onb-title">
