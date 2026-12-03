@@ -1,15 +1,21 @@
-import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'fs';
+import { describe, it, expect, beforeAll } from 'vitest';
+import { existsSync, readFileSync } from 'fs';
 import { parsePck, extractFileData, BufferPckSource } from '../../../src/content-packs/pckParser';
 import { parsePackMetadata, parseDungeondraftTags } from '../../../src/content-packs/pckMetadata';
 
 const PACK_PATH = 'C:/Users/whipl/Downloads/EA - Sea & Sky v1.0.0.dungeondraft_pack';
 
-describe('real Dungeondraft pack file', () => {
-	const raw = readFileSync(PACK_PATH);
-	const buffer = new ArrayBuffer(raw.byteLength);
-	new Uint8Array(buffer).set(raw);
-	const source = new BufferPckSource(buffer);
+// The pack is a commercial asset on the maintainer's machine; elsewhere the suite skips.
+describe.skipIf(!existsSync(PACK_PATH))('real Dungeondraft pack file', () => {
+	let source: BufferPckSource;
+
+	// Vitest still runs a skipped suite's body, so the read must not happen at collection.
+	beforeAll(() => {
+		const raw = readFileSync(PACK_PATH);
+		const buffer = new ArrayBuffer(raw.byteLength);
+		new Uint8Array(buffer).set(raw);
+		source = new BufferPckSource(buffer);
+	});
 
 	it('parses the archive header', async () => {
 		const archive = await parsePck(source);
