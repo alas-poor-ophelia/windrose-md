@@ -35,7 +35,7 @@ const useObjectInteractions = (
 ): UseObjectInteractionsResult => {
   const { mapData } = useMapState();
   const { removeObject, onObjectsChange } = useMapOperations();
-  const { selectedItem, setSelectedItem, setHoveredObject, isResizeMode, setIsResizeMode } = useMapSelection();
+  const { selectedItem, setSelectedItem, setHoveredObject, isResizeMode, setIsResizeMode, isDraggingSelection } = useMapSelection();
 
   // Sub-hooks
   const {
@@ -111,6 +111,14 @@ const useObjectInteractions = (
       setIsResizeMode(false);
     }
   }, [currentTool, setIsResizeMode]);
+
+  // Hover is only refreshed by pointer moves the tool does not consume, so a
+  // drag, a new selection or a tool switch would leave the last object's
+  // label floating where it was. Drop it; the next free move restores it.
+  const selectedId = selectedItem?.id;
+  useEffect(() => {
+    setHoveredObject(null);
+  }, [currentTool, selectedId, isDraggingSelection, setHoveredObject]);
 
   return {
     isResizeMode,
