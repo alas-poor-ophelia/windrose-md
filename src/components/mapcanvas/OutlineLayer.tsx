@@ -239,7 +239,9 @@ const OutlineLayer = ({
       let hitOutline: Outline | null = null;
       for (let i = (mapData.outlines.length - 1); i >= 0; i--) {
         const outline = mapData.outlines[i];
-        if (!outline.visible || outline.vertices.length < 3) continue;
+        // Hidden outlines are hit too (the tool draws them as ghosts), or
+        // their "Show Outline" item could never be reached.
+        if (outline.vertices.length < 3) continue;
         for (let j = 0; j < outline.vertices.length; j++) {
           const a = outline.vertices[j];
           const b = outline.vertices[(j + 1) % outline.vertices.length];
@@ -361,6 +363,25 @@ const OutlineLayer = ({
     if (northDirection !== 0) {
       ctx.save();
       applyNorthRotation(ctx, overlay.width, overlay.height, northDirection);
+    }
+
+    // Hidden outlines as faint dashed ghosts, so they can be found and
+    // right-clicked to show them again. The overlay exists only while the
+    // outline tool is active, so ghosts never appear otherwise.
+    for (const outline of mapData.outlines ?? []) {
+      if (outline.visible || outline.vertices.length < 3) continue;
+      const ghost = outline.vertices.map(v => hexGeom.worldToScreen(v.x, v.y, offsetX, offsetY, viewState.zoom));
+      ctx.globalAlpha = 0.45;
+      ctx.strokeStyle = outline.color;
+      ctx.lineWidth = Math.max(1, outline.lineWidth * 0.75);
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(ghost[0].screenX, ghost[0].screenY);
+      for (let i = 1; i < ghost.length; i++) ctx.lineTo(ghost[i].screenX, ghost[i].screenY);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
     }
 
     // Draw in-progress outline
