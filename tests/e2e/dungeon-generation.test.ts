@@ -520,7 +520,7 @@ test("Reroll: Click shows confirmation dialog", async ({ page }) => {
 
   // Verify dialog has expected text
   const dialogText = await dialog.innerText();
-  expect(dialogText).toContain("Re-roll Dungeon");
+  expect(dialogText).toContain("Re-roll dungeon");
 
   // Cancel to clean up
   await cancelReroll(page);

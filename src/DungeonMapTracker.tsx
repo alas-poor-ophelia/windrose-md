@@ -835,7 +835,7 @@ const DungeonMapTracker = ({ mapId = 'default-map', mapName = '', mapType = 'gri
                 onDisarmOpening={() => setBareThresholdArmed(false)}
                 showSavedRoutes={layerVisibility.savedRoutes}
                 showWeather={layerVisibility.weather}
-                showRerollButton={featureFlags.dungeonGenerator}
+                showRerollButton={featureFlags.dungeonGenerator && !pictureFrameActive}
               />
             </MapCanvas>
 

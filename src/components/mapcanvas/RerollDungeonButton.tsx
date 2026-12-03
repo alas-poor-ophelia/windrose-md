@@ -83,8 +83,10 @@ const RerollDungeonButton = (): VNode | null => {
     );
     const allObjects = [...result.objects, ...stockResult.objects];
 
-    onCellsChange(result.cells, false);
-    onObjectsChange(allObjects as MapObject[], false);
+    // One undo step: the cells and objects writes only pin their old values
+    // (transient, as a live drag does) and the edges write commits all three.
+    onCellsChange(result.cells, true);
+    onObjectsChange(allObjects as MapObject[], true);
     onEdgesChange((result.edges ?? []) as Edge[], false);
     setShowConfirm(false);
   };
@@ -153,27 +155,27 @@ const RerollDungeonButton = (): VNode | null => {
         <ModalPortal>
           <div className="windrose-reroll-confirm-overlay" onClick={handleCancel}>
             <div className="windrose-reroll-confirm-dialog" onClick={e => e.stopPropagation()}>
-              <h3>Re-roll Dungeon?</h3>
+              <h3>Re-roll dungeon?</h3>
               {hasStockingMetadata ? (
                 <>
                   <p>Choose what to regenerate:</p>
-                  <p className="windrose-reroll-warning">This action cannot be undone.</p>
+                  <p>You can undo this.</p>
                   <div className="windrose-reroll-confirm-buttons windrose-reroll-three-buttons">
                     <button className="windrose-btn windrose-btn-secondary" onClick={handleCancel}>
                       Cancel
                     </button>
                     <button className="windrose-btn windrose-btn-tertiary" onClick={handleRerollObjectsOnly} ref={tooltipRef('Keep the map layout, only regenerate monsters, features, and traps')}>
-                      Objects Only
+                      Objects only
                     </button>
                     <button className="windrose-btn windrose-btn-primary" onClick={handleRerollAll}>
-                      Entire Dungeon
+                      Entire dungeon
                     </button>
                   </div>
                 </>
               ) : (
                 <>
                   <p>This will replace all cells and objects on the current layer with a new randomly generated dungeon.</p>
-                  <p className="windrose-reroll-warning">This action cannot be undone.</p>
+                  <p>You can undo this.</p>
                   <div className="windrose-reroll-confirm-buttons">
                     <button className="windrose-btn windrose-btn-secondary" onClick={handleCancel}>
                       Cancel
