@@ -374,8 +374,15 @@ const ShapePreviewOverlay = ({
     );
 
   } else if (shapeType === 'edgeLine') {
+    // Paint Line only paints straight runs: fillEdgeLine keeps the longer axis
+    // of the drag, so preview that run rather than the raw diagonal.
+    const dx = Math.abs(endPoint.x - startPoint.x);
+    const dy = Math.abs(endPoint.y - startPoint.y);
+    const lineEnd = dx >= dy
+      ? { x: endPoint.x, y: startPoint.y }
+      : { x: startPoint.x, y: endPoint.y };
     const startScreen = cellToScreen(startPoint.x, startPoint.y, geo, md, canvasWidth, canvasHeight, false);
-    const endScreen = cellToScreen(endPoint.x, endPoint.y, geo, md, canvasWidth, canvasHeight, false);
+    const endScreen = cellToScreen(lineEnd.x, lineEnd.y, geo, md, canvasWidth, canvasHeight, false);
 
     const scaledStart = {
       x: startScreen.x * displayScale + canvasOffsetX,
@@ -386,9 +393,7 @@ const ShapePreviewOverlay = ({
       y: endScreen.y * displayScale + canvasOffsetY
     };
 
-    const dx = Math.abs(endPoint.x - startPoint.x);
-    const dy = Math.abs(endPoint.y - startPoint.y);
-    const lengthCells = dx + dy;
+    const lengthCells = Math.max(dx, dy);
 
     dimensionText = distanceSettings ? formatEdgeLength(lengthCells, distanceSettings) : `${lengthCells}`;
 
