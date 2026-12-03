@@ -15,6 +15,8 @@ function openNativeTextInputModal(options: {
   title?: string;
   placeholder?: string;
   initialValue?: string;
+  /** Submit button text for a new value (an existing value shows 'Update'). */
+  submitText?: string;
 }): boolean {
   try {
 
@@ -24,7 +26,8 @@ function openNativeTextInputModal(options: {
       onCancel,
       title = 'Add Text Label',
       placeholder = 'Enter label text...',
-      initialValue = ''
+      initialValue = '',
+      submitText = 'Add Label'
     } = options;
 
     const modal = new (class extends Modal {
@@ -61,7 +64,7 @@ function openNativeTextInputModal(options: {
         cancelBtn.addEventListener('click', () => this.close());
 
         const submitBtn = buttonContainer.createEl('button', {
-          text: initialValue ? 'Update' : 'Add Label',
+          text: initialValue ? 'Update' : submitText,
           cls: 'windrose-modal-btn windrose-modal-btn-submit'
         });
         submitBtn.addEventListener('click', () => this.submit());

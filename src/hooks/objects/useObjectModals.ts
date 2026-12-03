@@ -64,6 +64,7 @@ const useObjectModals = ({ onObjectsChange, handleNoteSubmit }: UseObjectModalsA
         },
         title: `Note for ${objTitle}`,
         placeholder: 'Add a custom note...',
+        submitText: 'Add note',
         initialValue: objTooltip
       });
     }
