@@ -815,6 +815,14 @@ button.windrose-ladder-chip.is-locked,
   border-color: oklch(from var(--windrose-border-primary) l c h / 0.8);
 }
 
+/* Lock set deeper than the camera: not the rung being edited right now. */
+.is-tablet button.windrose-ladder-chip.is-lock-paused,
+button.windrose-ladder-chip.is-lock-paused,
+.windrose-ladder-chip.is-lock-paused {
+  border-style: dashed;
+  border-color: oklch(from var(--windrose-border-primary) l c h / 0.5);
+}
+
 .is-tablet button.windrose-ladder-lock,
 button.windrose-ladder-lock {
   display: inline-flex;
@@ -837,6 +845,10 @@ button.windrose-ladder-lock {
 
   &.is-locked {
     color: var(--windrose-gold-bright);
+  }
+
+  &.is-locked.is-paused {
+    opacity: 0.55;
   }
 }
 

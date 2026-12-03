@@ -20,6 +20,7 @@ vi.mock('../../../../src/context/MapContext', () => ({
 vi.mock('../../../../src/components/shared/Icon', () => ({
   Icon: () => null
 }));
+vi.mock('../../../../src/components/shared/obsidianTooltip', () => ({ tooltipRef: () => () => {} }));
 
 import { LadderLevelOverlay } from '../../../../src/components/mapcanvas/LadderLevelOverlay';
 

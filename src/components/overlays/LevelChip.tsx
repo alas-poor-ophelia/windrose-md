@@ -14,8 +14,8 @@ type LevelChipState = 'current' | 'on' | 'mixed' | 'off';
 interface LevelChipProps {
   level: number;
   state?: LevelChipState;
-  /** HUD only: the rung the edit lock is pinned to. */
-  locked?: boolean;
+  /** HUD only: the rung the edit lock is pinned to; 'paused' while the camera is shallower than it. */
+  locked?: boolean | 'paused';
   onClick?: () => void;
   ariaLabel?: string;
   /** Picker chips are toggles; pass 'mixed' for a partial multi-selection. */
@@ -25,12 +25,13 @@ interface LevelChipProps {
   title?: string;
 }
 
-function levelChipClass(state: LevelChipState, locked = false): string {
+function levelChipClass(state: LevelChipState, locked: boolean | 'paused' = false): string {
   let cls = 'windrose-ladder-chip';
   if (state === 'current') cls += ' is-current';
   else if (state === 'on') cls += ' is-on';
   else if (state === 'mixed') cls += ' is-mixed';
-  if (locked) cls += ' is-locked';
+  if (locked !== false) cls += ' is-locked';
+  if (locked === 'paused') cls += ' is-lock-paused';
   return cls;
 }
 

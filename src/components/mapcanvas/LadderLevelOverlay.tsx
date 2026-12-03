@@ -7,8 +7,9 @@
  * centre. A padlock pins the EDIT level (the rung authoring tools write to) to
  * the camera's current rung; zooming deeper keeps authoring on the locked rung,
  * zooming shallower than the lock edits the camera's rung (a finer rung is not
- * on screen). The readout shows `level: L<n>`, plus `edit: L<k>` when the two
- * differ. Renders null on classic maps.
+ * on screen), and the lock shows as paused (dashed chip, dimmed padlock) so it
+ * never claims a rung that is not being edited. The readout shows `level: L<n>`,
+ * plus `edit: L<k>` when the two differ. Renders null on classic maps.
  *
  * Mounted inside MapCanvas's provider tree (it needs `ladder` and the live
  * view controller); follows a zoom gesture by subscribing to the live view and
@@ -23,6 +24,7 @@ import { resolveEditLevel, viewStateAtRung } from '../../hooks/state/layerHistor
 import { getMaxZoom } from '../../core/lodFlags';
 import { Icon } from '../shared/Icon';
 import { LevelChip } from '../overlays/LevelChip';
+import { tooltipRef } from '../shared/obsidianTooltip';
 
 const LadderLevelOverlay = (): VNode | null => {
   const { ladder, viewController, editLevelLock, setEditLevelLock, mapData } = useMapState();
@@ -46,6 +48,13 @@ const LadderLevelOverlay = (): VNode | null => {
 
   const edit = resolveEditLevel(editLevelLock, camera);
   const locked = editLevelLock !== null;
+  // Zoomed out past the lock: edits go to the camera's rung until it zooms back in.
+  const lockPaused = editLevelLock !== null && camera < editLevelLock;
+  const lockTooltip = editLevelLock === null
+    ? `Lock edits to L${camera}`
+    : lockPaused
+      ? `Edits locked to L${editLevelLock}, paused while zoomed out: editing L${edit}. Click to unlock`
+      : `Edits locked to L${editLevelLock}. Click to unlock`;
   const levels = Array.from({ length: ladder.params.maxLevel + 1 }, (_, i) => i);
 
   const zoomToRung = (level: number): void => {
@@ -78,16 +87,17 @@ const LadderLevelOverlay = (): VNode | null => {
             key={level}
             level={level}
             state={level === camera ? 'current' : 'off'}
-            locked={locked && level === editLevelLock}
+            locked={locked && level === editLevelLock ? (lockPaused ? 'paused' : true) : false}
             ariaLabel={`Zoom to level ${level}`}
             onClick={level === camera ? undefined : () => zoomToRung(level)}
           />
         ))}
         <button
           type="button"
-          className={`windrose-ladder-lock${locked ? ' is-locked' : ''}`}
+          className={`windrose-ladder-lock${locked ? ' is-locked' : ''}${lockPaused ? ' is-paused' : ''}`}
           aria-label="Lock edit level"
           aria-pressed={locked}
+          ref={tooltipRef(lockTooltip)}
           onClick={toggleLock}
         >
           <Icon icon={locked ? 'lucide-lock' : 'lucide-lock-open'} size={14} />
