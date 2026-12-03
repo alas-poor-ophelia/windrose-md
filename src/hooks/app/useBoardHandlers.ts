@@ -6,7 +6,8 @@ import { useCallback } from 'preact/hooks';
 import type { MapData } from '#types/index';
 import type { MapDataUpdater } from '#types/hooks/mapData.types';
 import type { TileLayerRole } from '#types/tiles/tile.types';
-import { getBoardsOrdered, updateBoard, addBoard, setActiveBoard, removeBoard, setLayerMode, addLayer, updateActiveLayer } from '../../persistence/layerAccessor';
+import { getBoardsOrdered, getActiveBoardLayers, updateBoard, addBoard, setActiveBoard, removeBoard, setLayerMode, addLayer, updateActiveLayer } from '../../persistence/layerAccessor';
+import { DEFAULT_TILE_LAYERS } from '#types/tiles/tile.types';
 
 interface BoardHandlers {
   handleToggleStrataMode: () => void;
@@ -33,7 +34,13 @@ function useBoardHandlers(updateMapData: MapDataUpdater): BoardHandlers {
     updateMapData((prev: MapData) => removeBoard(prev, boardId));
   }, [updateMapData]);
   const handleAddLayerToStratum = useCallback((role: TileLayerRole): void => {
-    updateMapData((prev: MapData) => updateActiveLayer(addLayer(prev), { tileRole: role }));
+    updateMapData((prev: MapData) => {
+      // Name it after its stratum ("Structure 2"), not its position on the board.
+      const base = DEFAULT_TILE_LAYERS.find(d => d.role === role)?.name ?? role;
+      const sameRole = getActiveBoardLayers(prev).filter(l => l.tileRole === role).length;
+      const name = sameRole === 0 ? base : `${base} ${sameRole + 1}`;
+      return updateActiveLayer(addLayer(prev, name), { tileRole: role });
+    });
   }, [updateMapData]);
   const handleToggleLayerVisible = useCallback((layerId: string): void => {
     updateMapData((prev: MapData) => ({
