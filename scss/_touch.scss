@@ -223,6 +223,13 @@
     overflow-wrap: break-word;
     border: 1px solid var(--background-modifier-border);
     margin-top: 8px;
+
+    /* The map outlines labels in black (textLabelRenderer), so the default
+       white text needs the outline here too to be readable */
+    > span {
+      -webkit-text-stroke: 2px oklch(0% 0 0deg);
+      paint-order: stroke fill;
+    }
   }
 }
 
