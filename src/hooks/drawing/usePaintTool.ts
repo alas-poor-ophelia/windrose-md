@@ -193,8 +193,9 @@ function usePaintTool({
 
   /**
    * Paint or erase one cell on ladder rung `level` (>= 1). Touches ONLY the
-   * rung's authored cells (design section 19 item 4): no text, edge, object,
-   * tile, wall, curve or terrain hit-tests, and never `layer.cells`.
+   * rung's authored cells (design section 19 item 4): no edge, tile, wall,
+   * curve or terrain hit-tests, and never `layer.cells`. (A deep erase removes
+   * drawn labels and objects before it gets here, in toggleCell.)
    */
   const toggleDeepCell = (coords: Point, shouldFill: boolean, level: number): void => {
     if (!mapData || ladder === null || onLevelCellsChange === undefined) return;
@@ -244,6 +245,27 @@ function usePaintTool({
 
     const strokeLevel = strokeLevelRef.current;
     if (strokeLevel > 0) {
+      // A deep erase takes the label or object DRAWN under the pointer first,
+      // as the level-0 erase does; both hit-tests are ladder-aware (home rung,
+      // band, visibleLevels). A removal never grows the map, so it needs no
+      // depth budget; the stroke already passed the deep-write gate.
+      if (!shouldFill && dragStart !== null && ladder !== null) {
+        const layer = getActiveLayer(mapData);
+        const world = screenToWorld(dragStart.clientX, dragStart.clientY);
+        if (world) {
+          const ctx = canvasRef.current?.getContext('2d') ?? null;
+          const label = getTextLabelAtPosition(layer.textLabels ?? [], world.worldX, world.worldY, ctx);
+          if (label != null) {
+            onTextLabelsChange(removeTextLabel(layer.textLabels ?? [], label.id));
+            return;
+          }
+          const obj = drawnObjectAt(layer.objects ?? [], ladder, mapData, world.worldX, world.worldY);
+          if (obj != null) {
+            onObjectsChange((layer.objects ?? []).filter(o => o.id !== obj.id));
+            return;
+          }
+        }
+      }
       toggleDeepCell(coords, shouldFill, strokeLevel);
       return;
     }
@@ -301,8 +323,8 @@ function usePaintTool({
 
       const coordX = coords.x;
       const coordY = coords.y;
-      // This is the level-0 erase (deep strokes go through toggleDeepCell and
-      // touch cells only). On a ladder map it removes the object DRAWN under
+      // This is the level-0 erase (deep strokes remove a drawn label or object,
+      // else go through toggleDeepCell). On a ladder map it removes the object DRAWN under
       // the pointer, whatever its home rung (INT-08: a home-1 object shows at
       // level 0); classic maps keep the index match on rung 0.
       const mapType = mapData.mapType ?? 'grid';
