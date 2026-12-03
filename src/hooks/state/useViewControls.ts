@@ -14,6 +14,7 @@ import { getMaxZoom, hasDepthContent } from '../../core/lodFlags';
 import { calculateContentFitView } from '../../geometry/core/contentFitView';
 import { calculateFitZoom } from '../../geometry/core/hexMeasurements';
 import { offsetToAxial } from '../../geometry/core/offsetCoordinates';
+import { screenDeltaToCenterUnits } from '../../geometry/core/viewportMath';
 
 
 
@@ -27,8 +28,11 @@ interface UseViewControlsOptions {
   handleViewStateChange: (viewState: StoredViewState) => void;
   /** Active geometry instance; needed to compute the content-fit view. */
   geometry: ExtendedGeometry | null;
-  /** Returns the canvas's current pixel size, or null if not yet mounted. */
-  getCanvasSize: () => { width: number; height: number } | null;
+  /**
+   * Returns the canvas's current pixel size, or null if not yet mounted.
+   * insetRight: canvas px covered by a drawer floating over the right edge.
+   */
+  getCanvasSize: () => { width: number; height: number; insetRight?: number } | null;
 }
 
 interface UseViewControlsResult {
@@ -132,18 +136,31 @@ function useViewControls({
   const handleRecenterView = (): void => {
     if (!mapData || !geometry) return;
 
-    const canvasSize = getCanvasSize() ?? DEFAULTS.canvasSize;
+    const measured = getCanvasSize();
+    const canvasSize = measured ?? DEFAULTS.canvasSize;
+    // Fit to the part of the canvas not under a floating drawer, then move the
+    // view centre right by half the covered width so the content sits in the
+    // middle of what the user can see. Never let the inset eat most of the canvas.
+    const inset = Math.min(Math.max(measured?.insetRight ?? 0, 0), canvasSize.width / 2);
+    const width = canvasSize.width - inset;
+    const shiftForInset = (view: StoredViewState): StoredViewState => {
+      if (inset === 0) return view;
+      // Hex maps render unrotated (renderMapData pins their north to 0).
+      const north = geometry.type === 'hex' ? 0 : (mapData.northDirection ?? 0);
+      const d = screenDeltaToCenterUnits(geometry, inset / 2, 0, view.zoom, north);
+      return { ...view, center: { x: view.center.x + d.x, y: view.center.y + d.y } };
+    };
 
-    const fitView = calculateContentFitView(mapData, geometry, canvasSize.width, canvasSize.height);
+    const fitView = calculateContentFitView(mapData, geometry, width, canvasSize.height);
     if (fitView) {
-      handleViewStateChange(fitView);
+      handleViewStateChange(shiftForInset(fitView));
       return;
     }
 
     const homeView = geometry.type === 'hex'
-      ? calculateHexHomeView(geometry, canvasSize.width, canvasSize.height)
+      ? calculateHexHomeView(geometry, width, canvasSize.height)
       : calculateGridHomeView(mapData);
-    handleViewStateChange(homeView);
+    handleViewStateChange(shiftForInset(homeView));
   };
 
   return { handleZoomIn, handleZoomOut, handleCompassClick, handleRecenterView };

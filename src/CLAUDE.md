@@ -115,6 +115,7 @@ src/
 │   ├── homeLevel.ts       # homeLevelOf: reads an element's homeLevel, a malformed value counts as root
 │   ├── toolIds.ts         # Runtime ToolId table; the MCP bridge's set_tool rejects ids outside it
 │   ├── featureFlags.ts    # Feature gating (absent = enabled)
+│   ├── uiPreferences.ts   # Reads a map's Preferences toggles (remember pan/zoom, sidebar) and the initial drawer state
 │   ├── windroseEvents.ts  # Typed registry of windrose:* custom DOM events
 │   ├── paintedViewStore.ts # Per-canvas record of the viewState last actually painted
 │   ├── subHexBackdropStore.ts # Parent-map snapshot store for sub-hex dives

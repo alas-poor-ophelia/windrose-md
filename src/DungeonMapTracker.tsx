@@ -47,6 +47,7 @@ import { WeatherProvider } from './context/WeatherContext';
 import { useFloatingPanels } from './hooks/state/useFloatingPanels';
 import { usePanelState } from './hooks/state/usePanelState';
 import { useViewControls } from './hooks/state/useViewControls';
+import { useRememberedMapView } from './hooks/app/useRememberedMapView';
 import { useTileBrush } from './hooks/state/useTileBrush';
 import { useThemeMode } from './hooks/state/useThemeMode';
 import { useApp } from './context/AppContext';
@@ -578,14 +579,30 @@ const DungeonMapTracker = ({ mapId = 'default-map', mapName = '', mapType = 'gri
   // Canvas pixel size for view-fitting calculations (recenter-view).
   // querySelector depends on DOM order: the MAIN map canvas must stay the
   // first <canvas> under this container (the fog canvas renders after it).
-  const getCanvasSize = useCallback((): { width: number; height: number } | null => {
+  // insetRight: canvas px the full-pane drawer covers at the right edge (it
+  // floats over the canvas), so recenter fits the content to the visible part.
+  const drawerOverhang = fullPane && showTilePanel && !isFloating('tiles')
+    ? (tileBrowserCollapsed ? 54 : tileBrowserWidth)
+    : 0;
+  const drawerOverhangRef = useRef(drawerOverhang);
+  drawerOverhangRef.current = drawerOverhang;
+  const getCanvasSize = useCallback((): { width: number; height: number; insetRight: number } | null => {
     const canvas = containerRef.current?.querySelector('canvas');
-    return canvas ? { width: canvas.width, height: canvas.height } : null;
+    if (!canvas) return null;
+    const cssWidth = canvas.getBoundingClientRect().width;
+    const insetRight = cssWidth > 0 ? drawerOverhangRef.current * (canvas.width / cssWidth) : 0;
+    return { width: canvas.width, height: canvas.height, insetRight };
   }, [containerRef]);
 
   // View controls (zoom, compass, recenter)
   const { handleZoomIn, handleZoomOut, handleCompassClick, handleRecenterView } = useViewControls({
     mapData, updateMapData, handleViewStateChange, geometry, getCanvasSize
+  });
+
+  // Preferences applied on open: remember pan/zoom, remember sidebar (drawer) state.
+  useRememberedMapView({
+    rootMapData, rootUpdateMapData, ready: geometry != null, containerRef, pictureFrameActive,
+    handleRecenterView, drawerCollapsed: tileBrowserCollapsed, setDrawerCollapsed: setTileBrowserCollapsed,
   });
 
   // Global keyboard shortcuts: layer nav, undo/redo, picture frame toggle, recenter view
@@ -765,11 +782,7 @@ const DungeonMapTracker = ({ mapId = 'default-map', mapName = '', mapType = 'gri
             // overlays (the reroll button) can sit clear of it and track it as it
             // folds/resizes. 0 in block mode or when the drawer is hidden/floating.
             style={{
-              '--windrose-reroll-inset': `${
-                fullPane && showTilePanel && !isFloating('tiles')
-                  ? (tileBrowserCollapsed ? 54 : tileBrowserWidth)
-                  : 0
-              }px`
+              '--windrose-reroll-inset': `${drawerOverhang}px`
             }}
           >
             <MapCanvas

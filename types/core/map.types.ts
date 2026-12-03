@@ -399,6 +399,9 @@ export interface MapData {
   uiPreferences?: UIPreferences;
   showAdjacentSubMaps?: boolean;
   expandedState?: boolean;
+  // Drawer (Objects/Tiles) collapsed when last left; read only while
+  // uiPreferences.rememberSidebarState is on.
+  sidebarCollapsed?: boolean;
 
   // Custom colors for this map
   customColors?: CustomColor[];

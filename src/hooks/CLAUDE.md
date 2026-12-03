@@ -95,6 +95,7 @@ hooks/
 │   ├── useAdjacentSubMaps.ts       # Adjacent sub-map toggle + click-to-navigate hit-test
 │   ├── useDockLayout.ts            # Full-pane dock column/section collapse
 │   ├── useLayerLinkActions.ts      # useSubHexLink (copy deep link), useCloneLayerRequest
+│   ├── useRememberedMapView.ts     # Preferences on open: remember pan/zoom (else recentre), drawer collapsed state (narrow pane: collapsed)
 │   └── useMapChromeState.ts        # useOnboardingState, useSubHexRowReveal, useCanvasFrameSize
 └── interactions/
     ├── useKeyboardShortcuts.ts     # Undo/redo, layer nav, global shortcuts
