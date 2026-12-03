@@ -422,7 +422,7 @@ class InsertDungeonModal extends Modal {
 
     const advancedHeader = advancedContainer.createDiv({ cls: 'windrose-dungeon-advanced-header' });
     const chevron = advancedHeader.createSpan({ cls: 'windrose-dungeon-advanced-chevron', text: '▶' });
-    advancedHeader.createSpan({ text: 'Advanced Options' });
+    advancedHeader.createSpan({ text: 'Advanced options' });
 
     const advancedContent = advancedContainer.createDiv({ cls: 'windrose-dungeon-advanced-content' });
     advancedContent.hide();
@@ -468,12 +468,12 @@ class InsertDungeonModal extends Modal {
       return 'Normal';
     };
 
-    createSlider(advancedContent, 'Circular Rooms', 'circleChance', 0, 1, 0.05, 0.3, pct);
-    createSlider(advancedContent, 'Extra Connections', 'loopChance', 0, 0.5, 0.05, 0.15, pct);
-    createSlider(advancedContent, 'Door Frequency', 'doorChance', 0, 1, 0.05, 0.7, pct);
-    createSlider(advancedContent, 'Secret Doors', 'secretDoorChance', 0, 1, 0.05, 0.05, pct);
-    createSlider(advancedContent, 'Wide Corridors', 'wideCorridorChance', 0, 1, 0.05, 0.25, pct);
-    createSlider(advancedContent, 'Room Size Bias', 'roomSizeBias', -1, 1, 0.1, 0, biasLabel);
+    createSlider(advancedContent, 'Circular rooms', 'circleChance', 0, 1, 0.05, 0.3, pct);
+    createSlider(advancedContent, 'Extra connections', 'loopChance', 0, 0.5, 0.05, 0.15, pct);
+    createSlider(advancedContent, 'Door frequency', 'doorChance', 0, 1, 0.05, 0.7, pct);
+    createSlider(advancedContent, 'Secret doors', 'secretDoorChance', 0, 1, 0.05, 0.05, pct);
+    createSlider(advancedContent, 'Wide corridors', 'wideCorridorChance', 0, 1, 0.05, 0.25, pct);
+    createSlider(advancedContent, 'Room size bias', 'roomSizeBias', -1, 1, 0.1, 0, biasLabel);
 
     const corridorRow = advancedContent.createDiv({ cls: 'windrose-dungeon-slider-row' });
     corridorRow.createEl('label', { text: 'Corridor style' });
@@ -492,17 +492,17 @@ class InsertDungeonModal extends Modal {
     });
 
     const diagonalLabel = (v: number): string => v === 0 ? 'None' : `${Math.round(v * 100)}%`;
-    createSlider(advancedContent, 'Diagonal Corridors', 'diagonalCorridorChance', 0, 1, 0.1, 0.5, diagonalLabel);
+    createSlider(advancedContent, 'Diagonal corridors', 'diagonalCorridorChance', 0, 1, 0.1, 0.5, diagonalLabel);
 
     advancedContent.createDiv({ cls: 'windrose-dungeon-section-header', text: 'Environment' });
 
     const waterLabel = (v: number): string => v === 0 ? 'None' : `${Math.round(v * 100)}%`;
-    createSlider(advancedContent, 'Water Features', 'waterChance', 0, 0.5, 0.05, 0.15, waterLabel);
+    createSlider(advancedContent, 'Water features', 'waterChance', 0, 0.5, 0.05, 0.15, waterLabel);
 
     advancedContent.createDiv({ cls: 'windrose-dungeon-section-header', text: 'Object placement' });
 
     const densityLabel = (v: number): string => v < 0.75 ? 'Sparse' : v > 1.25 ? 'Dense' : 'Normal';
-    createSlider(advancedContent, 'Object Density', 'objectDensity', 0.5, 2, 0.1, 1.0, densityLabel);
+    createSlider(advancedContent, 'Object density', 'objectDensity', 0.5, 2, 0.1, 1.0, densityLabel);
 
     const templateRow = advancedContent.createDiv({ cls: 'windrose-dungeon-slider-row' });
     templateRow.createEl('label', { text: 'Room templates' });
@@ -527,7 +527,7 @@ class InsertDungeonModal extends Modal {
 
     advancedContent.createDiv({ cls: 'windrose-dungeon-subsection', text: 'Room categories' });
     createSlider(advancedContent, 'Monsters', 'monsterWeight', 0, 1, 0.05, 0.33, pct);
-    createSlider(advancedContent, 'Empty Rooms', 'emptyWeight', 0, 1, 0.05, 0.33, pct);
+    createSlider(advancedContent, 'Empty rooms', 'emptyWeight', 0, 1, 0.05, 0.33, pct);
     createSlider(advancedContent, 'Features', 'featureWeight', 0, 1, 0.05, 0.17, pct);
     createSlider(advancedContent, 'Traps', 'trapWeight', 0, 1, 0.05, 0.17, pct);
 

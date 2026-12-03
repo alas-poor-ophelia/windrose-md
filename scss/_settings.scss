@@ -643,6 +643,9 @@
 
 .windrose-dungeon-style-btn {
   flex: 1;
+  /* Swatches sit under the label, not run into it */
+  flex-direction: column;
+  height: auto;
   min-width: 70px;
   padding: 10px 12px;
   border: 2px solid var(--background-modifier-border);
@@ -686,6 +689,18 @@
   gap: 8px;
   align-items: center;
   margin-top: 8px;
+  font-size: var(--font-ui-small);
+}
+
+/* The advanced options make the modal taller than the window: the actions
+   stay pinned to the bottom of the scrolling modal. */
+.windrose-insert-dungeon-modal > .windrose-modal-buttons {
+  position: sticky;
+  /* Into the modal's bottom padding, so nothing scrolls by beneath it */
+  bottom: calc(-1 * var(--size-4-4));
+  z-index: 1;
+  padding-bottom: var(--size-4-4);
+  background: var(--modal-background);
 }
 
 .windrose-dungeon-distance-row input[type=number] {
