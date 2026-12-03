@@ -15,6 +15,7 @@ import { getSettings } from '../../core/settingsAccessor';
 import { useFeatureFlags } from '../../hooks/state/useFeatureFlags';
 import { Icon } from '../shared/Icon';
 import { tooltipRef } from '../shared/obsidianTooltip';
+import { isKeyForMap } from '../../utils/keyboardTargets';
 
 
 
@@ -445,12 +446,23 @@ const ToolPalette = ({
   // Root element: its ownerDocument is the window that owns this map (popout-safe).
   const paletteRef = useRef<HTMLDivElement>(null);
 
-  useEffect((): (() => void) | undefined => {
-    if (!isFocused) return undefined;
+  // A sub-tool chosen another way (F shortcut, MCP set_tool) becomes its
+  // group's shown sub-tool, as if picked from the menu.
+  useEffect(() => {
+    const group = toolGroups.find(g => g.subTools.some(st => st.id === currentTool));
+    if (group == null) return;
+    setSubToolSelections(prev => prev[group.id] === currentTool ? prev : { ...prev, [group.id]: currentTool });
+  }, [currentTool]);
 
+  useEffect((): (() => void) | undefined => {
     const handleKeyDown = (e: KeyboardEvent): void => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // isFocused only tracks the pointer over the canvas. Also take the key
+      // when the pointer is on this map's toolbar or drawers (just after
+      // picking from a sub-tool menu) or focus is inside this map.
+      const container = paletteRef.current?.closest('.windrose-container');
+      if (!isFocused && (container == null || !isKeyForMap(e, container))) return;
 
       const key = e.key.toLowerCase();
       const shortcuts = getSettings()?.keyboardShortcuts;
