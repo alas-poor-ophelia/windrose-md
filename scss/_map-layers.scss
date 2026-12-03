@@ -8,7 +8,9 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
-  z-index: 15; /* Above drawing/objects, below UI controls */
+  /* Above the canvas, below every map control: the left rail and its drawer
+     (.windrose-edge-rail-root, z-index 9) included. */
+  z-index: 8;
   overflow: hidden;
 }
 
