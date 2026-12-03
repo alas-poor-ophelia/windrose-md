@@ -100,7 +100,6 @@ interface Defaults {
   maxHistory: number;
   minZoom: number;
   maxZoom: number;
-  zoomButtonStep: number;
   zoomWheelStep: number;
   distance: DistanceDefaults;
   travel: MapTravelSettings;
@@ -270,7 +269,6 @@ const DEFAULTS: Defaults = {
   maxHistory: 50,
   minZoom: 0.1,       
   maxZoom: 4,         
-  zoomButtonStep: 0.05,
   zoomWheelStep: 0.05,
   
   // Distance measurement defaults

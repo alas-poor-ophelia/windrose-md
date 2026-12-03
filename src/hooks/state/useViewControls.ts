@@ -10,7 +10,7 @@ import type { ExtendedGeometry } from '#types/contexts/context.types';
 import { DEFAULTS } from '../../core/dmtConstants';
 import { Notice } from 'obsidian';
 
-import { getMaxZoom, hasDepthContent, isLadderView } from '../../core/lodFlags';
+import { getMaxZoom, hasDepthContent } from '../../core/lodFlags';
 import { calculateContentFitView } from '../../geometry/core/contentFitView';
 import { calculateFitZoom } from '../../geometry/core/hexMeasurements';
 import { offsetToAxial } from '../../geometry/core/offsetCoordinates';
@@ -18,7 +18,7 @@ import { offsetToAxial } from '../../geometry/core/offsetCoordinates';
 
 
 
-/** Multiplicative zoom-button step, ladder maps only (~25% per press). */
+/** Multiplicative zoom-button step (~25% per press). */
 const ZOOM_BUTTON_FACTOR = 1.25;
 
 interface UseViewControlsOptions {
@@ -94,15 +94,10 @@ function useViewControls({
 
   const handleZoomIn = (): void => {
     if (!mapData || !mapData.viewState) return;
-    // A ladder map's ceiling is three orders of magnitude above the classic 4,
-    // so the additive +0.05 step would be dead there: go multiplicative, which
-    // keeps the perceived step uniform at every scale (the wheel already does).
-    const newZoom = isLadderView(mapData)
-      ? Math.min(getMaxZoom(mapData), mapData.viewState.zoom * ZOOM_BUTTON_FACTOR)
-      : Math.min(
-        DEFAULTS.maxZoom,
-        mapData.viewState.zoom + DEFAULTS.zoomButtonStep
-      );
+    // Multiplicative, so the perceived step is the same at every scale (the wheel
+    // already does this); an additive step barely moved a zoomed-in map. A
+    // ladder map's ceiling is far above the classic one.
+    const newZoom = Math.min(getMaxZoom(mapData), mapData.viewState.zoom * ZOOM_BUTTON_FACTOR);
     handleViewStateChange({
       ...mapData.viewState,
       zoom: newZoom
@@ -111,12 +106,7 @@ function useViewControls({
 
   const handleZoomOut = (): void => {
     if (!mapData || !mapData.viewState) return;
-    const newZoom = isLadderView(mapData)
-      ? Math.max(DEFAULTS.minZoom, mapData.viewState.zoom / ZOOM_BUTTON_FACTOR)
-      : Math.max(
-        DEFAULTS.minZoom,
-        mapData.viewState.zoom - DEFAULTS.zoomButtonStep
-      );
+    const newZoom = Math.max(DEFAULTS.minZoom, mapData.viewState.zoom / ZOOM_BUTTON_FACTOR);
     handleViewStateChange({
       ...mapData.viewState,
       zoom: newZoom
