@@ -48,6 +48,27 @@ describe("GridGeometry", () => {
     });
   });
 
+  describe("screenToEdge", () => {
+    it("returns the edge within the threshold, or null in the cell middle", () => {
+      expect(geometry.screenToEdge(20, 2)).toEqual({ x: 0, y: 0, side: "top" });
+      expect(geometry.screenToEdge(39, 20)).toEqual({ x: 0, y: 0, side: "right" });
+      expect(geometry.screenToEdge(20, 20)).toBeNull();
+    });
+
+    it("picks the nearer edge in a corner, not always the horizontal one", () => {
+      // 1 px from the right line, 4 px below the top line
+      expect(geometry.screenToEdge(39, 44)).toEqual({ x: 0, y: 1, side: "right" });
+      expect(geometry.screenToEdge(36, 41)).toEqual({ x: 0, y: 1, side: "top" });
+    });
+
+    it("prefers the drag axis in a corner", () => {
+      expect(geometry.screenToEdge(36, 41, 0.15, "vertical")).toEqual({ x: 0, y: 1, side: "right" });
+      expect(geometry.screenToEdge(39, 44, 0.15, "horizontal")).toEqual({ x: 0, y: 1, side: "top" });
+      // Outside a corner the axis does not invent an edge
+      expect(geometry.screenToEdge(20, 2, 0.15, "vertical")).toEqual({ x: 0, y: 0, side: "top" });
+    });
+  });
+
   describe("gridToWorld", () => {
     it("converts grid cell to world coordinates (top-left corner)", () => {
       expect(geometry.gridToWorld(0, 0)).toEqual({ worldX: 0, worldY: 0 });

@@ -60,7 +60,7 @@ interface BaseExtendedGeometry extends IGeometry {
 /** Grid-specific geometry extensions */
 export interface ExtendedGridGeometry extends BaseExtendedGeometry {
   readonly type: 'grid';
-  screenToEdge: (worldX: number, worldY: number, threshold: number) => EdgeInfo | null;
+  screenToEdge: (worldX: number, worldY: number, threshold: number, axis?: 'horizontal' | 'vertical') => EdgeInfo | null;
 }
 
 /** Hex-specific geometry extensions */

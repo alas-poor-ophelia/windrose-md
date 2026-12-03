@@ -150,33 +150,39 @@ class GridGeometry extends BaseGeometry {
   
   /**
    * Determine which edge of a cell was clicked based on world coordinates
-   * 
+   *
+   * Near a corner the point is within the threshold of a horizontal and a
+   * vertical edge at once. `axis` (the direction of an edge drag) picks the
+   * one along the drag; without it the nearer edge wins.
+   *
    * @param worldX - World X coordinate
    * @param worldY - World Y coordinate
    * @param threshold - Distance from edge to count as hit (0-0.5, default 0.15)
+   * @param axis - Edge orientation to prefer in a corner: 'horizontal' (top/bottom) or 'vertical' (left/right)
    * @returns Edge info or null if click was in cell center
    */
-  screenToEdge(worldX: number, worldY: number, threshold = 0.15): EdgeInfo | null {
+  screenToEdge(worldX: number, worldY: number, threshold = 0.15, axis?: 'horizontal' | 'vertical'): EdgeInfo | null {
     const cellX = Math.floor(worldX / this.cellSize);
     const cellY = Math.floor(worldY / this.cellSize);
-    
+
     const offsetX = (worldX / this.cellSize) - cellX;
     const offsetY = (worldY / this.cellSize) - cellY;
-    
-    if (offsetY < threshold) {
-      return { x: cellX, y: cellY, side: 'top' };
+
+    const distY = Math.min(offsetY, 1 - offsetY);
+    const distX = Math.min(offsetX, 1 - offsetX);
+    const horizontal: EdgeInfo | null = distY < threshold
+      ? { x: cellX, y: cellY, side: offsetY < 0.5 ? 'top' : 'bottom' }
+      : null;
+    const vertical: EdgeInfo | null = distX < threshold
+      ? { x: cellX, y: cellY, side: offsetX < 0.5 ? 'left' : 'right' }
+      : null;
+
+    if (horizontal && vertical) {
+      if (axis === 'horizontal') return horizontal;
+      if (axis === 'vertical') return vertical;
+      return distY <= distX ? horizontal : vertical;
     }
-    if (offsetY > 1 - threshold) {
-      return { x: cellX, y: cellY, side: 'bottom' };
-    }
-    if (offsetX < threshold) {
-      return { x: cellX, y: cellY, side: 'left' };
-    }
-    if (offsetX > 1 - threshold) {
-      return { x: cellX, y: cellY, side: 'right' };
-    }
-    
-    return null;
+    return horizontal ?? vertical;
   }
   
   /**
