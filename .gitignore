@@ -94,3 +94,6 @@ spikes/
 
 # LOD R&D design handoffs (maintainer-only, stay local)
 .claude/lod-rd/
+
+# Amp orb portals
+.amp/portals/*

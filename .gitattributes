@@ -16,3 +16,6 @@
 
 # Git hooks must stay LF — CRLF breaks the shebang (/bin/sh^M: bad interpreter)
 .githooks/* text eol=lf
+
+# Orb lifecycle scripts run on Linux
+.agents/setup text eol=lf

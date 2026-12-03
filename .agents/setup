@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Prepares an Amp orb: Bun plus the frozen dependencies of the plugin and the MCP server.
+# Idempotent: a warm run reuses the installed Bun and node_modules.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+step() { printf '\n==> %s\n' "$*"; }
+timed() { local start=$SECONDS; "$@"; printf '    (%ss)\n' $((SECONDS - start)); }
+
+export BUN_INSTALL="$HOME/.bun"
+export PATH="$BUN_INSTALL/bin:$PATH"
+
+step "Bun"
+if ! command -v bun >/dev/null 2>&1; then
+  if ! command -v unzip >/dev/null 2>&1; then
+    sudo=""; [ "$(id -u)" -eq 0 ] || sudo="sudo"
+    timed $sudo apt-get update -qq
+    timed $sudo apt-get install -y -qq unzip
+  fi
+  # Same version as the orb image and the maintainer's machine, so bun.lock and
+  # patchedDependencies resolve identically.
+  timed bash -c 'curl -fsSL --compressed https://bun.sh/install | bash -s "bun-v1.4.4"'
+
+  # The installer edits at most the rc file for $SHELL; login shells (Amp, services) read ~/.bash_profile.
+  marker="# windrose: bun on PATH"
+  if ! grep -Fqx "$marker" "$HOME/.bash_profile" 2>/dev/null; then
+    # A new ~/.bash_profile would stop bash from reading ~/.profile, so keep loading it.
+    if [ ! -f "$HOME/.bash_profile" ] && [ -f "$HOME/.profile" ]; then
+      printf '. "$HOME/.profile"\n' > "$HOME/.bash_profile"
+    fi
+    printf '\n%s\nexport BUN_INSTALL="$HOME/.bun"\nexport PATH="$BUN_INSTALL/bin:$PATH"\n' "$marker" >> "$HOME/.bash_profile"
+  fi
+fi
+bun --version
+
+step "Plugin dependencies"
+timed bun install --frozen-lockfile
+
+step "MCP server dependencies"
+(cd mcp && timed bun install --frozen-lockfile)
+
+step "Done"
