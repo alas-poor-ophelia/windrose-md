@@ -35,6 +35,13 @@ class WindroseMapView extends ItemView {
   override async onOpen(): Promise<void> {
     this.contentEl.addClass('windrose-full-pane');
 
+    // Escape belongs to the map (cancel the tool action or selection). Obsidian
+    // otherwise switches to the previous tab on an Escape nobody prevented. Only
+    // the default is prevented, so the map's own document listeners still run.
+    this.registerDomEvent(this.contentEl, 'keydown', (e: KeyboardEvent) => {
+      if (e.key === 'Escape') e.preventDefault();
+    });
+
     this.addAction('copy', 'Copy as map block', () => {
       if (!this.mapId) {
         new Notice('No map selected');
