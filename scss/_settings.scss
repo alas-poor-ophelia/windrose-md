@@ -433,6 +433,14 @@
 }
 
 /* ===========================================
+ * Export as Image Modal
+ * =========================================== */
+/* Obsidian pads headings for setting groups; these rows are not in one. */
+.windrose-export-image-modal .setting-item-heading {
+  padding-inline: 0;
+}
+
+/* ===========================================
  * Insert Map Modal
  * =========================================== */
 .windrose-insert-map-modal {

@@ -12,10 +12,10 @@
 
 import type { App } from 'obsidian';
 import { Modal, Setting } from 'obsidian';
-import type { MapData, LayerId } from '#types/core/map.types';
+import type { MapData, MapLayer, LayerId } from '#types/core/map.types';
 import type { LayerVisibility } from '#types/contexts/context.types';
 import type { ExportImageOptions } from '#types/core/export.types';
-import { getLayersOrdered, getDefaultExportLayers } from '../../persistence/layerAccessor';
+import { getLayersOrdered, getDefaultExportLayers, getBoardsOrdered, getBoardLayers, layerBoardId } from '../../persistence/layerAccessor';
 
 interface ExportImageModalConfig {
   mapData: MapData;
@@ -37,6 +37,18 @@ const CONTENT_TOGGLES: { key: keyof LayerVisibility; name: string; desc: string;
   { key: 'regions', name: 'Regions', desc: 'Include named region fills', hexOnly: true },
   { key: 'outlines', name: 'Outlines', desc: 'Include drawn outline shapes', hexOnly: true }
 ];
+
+/**
+ * A layer's name as the Layers panel shows it: the floor's name when the
+ * floor holds just this layer (Simple mode lists floors only), otherwise the
+ * floor and the layer.
+ */
+function exportLayerName(mapData: MapData, layer: MapLayer): string {
+  const layerName = layer.name !== '' ? layer.name : String(layer.order + 1);
+  const board = getBoardsOrdered(mapData).find(b => b.id === layerBoardId(layer));
+  if (board == null) return layerName;
+  return getBoardLayers(mapData, board.id).length === 1 ? board.name : `${board.name}: ${layerName}`;
+}
 
 class ExportImageModal extends Modal {
   private mapData: MapData;
@@ -68,6 +80,7 @@ class ExportImageModal extends Modal {
   override onOpen(): void {
     const { contentEl } = this;
     contentEl.empty();
+    contentEl.addClass('windrose-export-image-modal');
     contentEl.createEl('h3', { text: 'Export as image' });
 
     const isHex = this.mapData.mapType === 'hex';
@@ -105,7 +118,7 @@ class ExportImageModal extends Modal {
     const layers = [...getLayersOrdered(this.mapData)].reverse();
     for (const layer of layers) {
       new Setting(contentEl)
-        .setName(layer.name)
+        .setName(exportLayerName(this.mapData, layer))
         .setDesc('Include this layer, and the opacity it is drawn at')
         .addSlider(slider => {
           slider.setLimits(10, 100, 5);
