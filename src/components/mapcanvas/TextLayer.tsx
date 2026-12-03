@@ -26,7 +26,7 @@ import { SelectionActionsOverlay } from '../toolbars/SelectionActionsOverlay';
 import { buildTextActions } from '../toolbars/selectionActionBuilders';
 import { getActiveLayer } from '../../persistence/layerAccessor';
 import { copyDeepLinkToClipboard } from '../../persistence/deepLinkHandler';
-import { depthModeOf, effectiveVisibleLevels, withLevelMembership } from '../../geometry/renderers/elementBands';
+import { depthModeOf, effectiveVisibleLevels, withLevelMembership, elementVisibleAt } from '../../geometry/renderers/elementBands';
 import { LevelPickerPopup } from '../overlays/LevelPickerPopup';
 import { useLevelPicker } from '../../hooks/objects/useLevelPicker';
 
@@ -64,7 +64,7 @@ const TextLayer = ({
 }: TextLayerProps): VNode | null => {
   const app = useApp();
   const { mapData, mapId, notePath, canvasRef, containerRef, geometry, subHexPath, ladder, getActiveLevel } = useMapState();
-  const { selectedItem, showCoordinates, layerVisibility, isDraggingSelection } = useMapSelection();
+  const { selectedItem, clearSelection, showCoordinates, layerVisibility, isDraggingSelection } = useMapSelection();
 
   const {
     showTextModal,
@@ -153,10 +153,17 @@ const TextLayer = ({
     selectedItem?.type === 'text' ? `text:${selectedItem.id}` : null,
     containerRef
   );
+  // A label hidden at the level on screen is deselected: its toolbar and this
+  // picker would otherwise float over nothing.
+  const applyVisibleLevels = (visibleLevels: number[] | undefined): void => {
+    if (!pickedLabel) return;
+    handleVisibleLevelsChange(visibleLevels);
+    if (!elementVisibleAt({ ...pickedLabel, visibleLevels }, getActiveLevel(), 'label')) clearSelection();
+  };
   const handleLevelToggle = (level: number): void => {
     if (!pickedLabel) return;
     const on = !effectiveVisibleLevels(pickedLabel, maxLevel, 'label').includes(level);
-    handleVisibleLevelsChange(withLevelMembership(pickedLabel, level, on, maxLevel, 'label'));
+    applyVisibleLevels(withLevelMembership(pickedLabel, level, on, maxLevel, 'label'));
   };
 
   if (showCoordinates || !layerVisibility.textLabels) {
@@ -193,7 +200,7 @@ const TextLayer = ({
           autoState={pickedLabel.visibleLevels === undefined ? 'on' : 'off'}
           levelState={(level) => (effectiveVisibleLevels(pickedLabel, maxLevel, 'label').includes(level) ? 'on' : 'off')}
           onToggleLevel={handleLevelToggle}
-          onAuto={() => handleVisibleLevelsChange(undefined)}
+          onAuto={() => applyVisibleLevels(undefined)}
           onClose={closeLevelPicker}
         />
       )}

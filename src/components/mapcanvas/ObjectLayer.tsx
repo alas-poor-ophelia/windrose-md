@@ -37,7 +37,7 @@ import { buildObjectActions, buildMultiActions } from '../toolbars/selectionActi
 import { calculateObjectScreenPosition } from '../../objects/screenPositionUtils';
 import { getActiveLayer } from '../../persistence/layerAccessor';
 import { convertObjectToFreeform, snapObjectToGrid } from '../../objects/objectOperations';
-import { toggledDepthMode, effectiveVisibleLevels, withLevelMembership } from '../../geometry/renderers/elementBands';
+import { toggledDepthMode, effectiveVisibleLevels, withLevelMembership, elementVisibleAt } from '../../geometry/renderers/elementBands';
 import { LevelPickerPopup, chipStateOf } from '../overlays/LevelPickerPopup';
 import type { ChipState } from '../overlays/LevelPickerPopup';
 import { useLevelPicker, selectionKeyOf } from '../../hooks/objects/useLevelPicker';
@@ -77,7 +77,7 @@ const ObjectLayer = ({
   const { canvasRef, containerRef, mapData, mapId, notePath, geometry, distanceOverrides, subHexPath, ladder, getActiveLevel } = useMapState();
   const { updateObject, onObjectsChange: contextOnObjectsChange } = useMapOperations();
   const {
-    selectedItem, setSelectedItem,
+    selectedItem, setSelectedItem, clearSelection,
     selectedItems, hasMultiSelection, selectionCount,
     isDraggingSelection,
     isResizeMode, setIsResizeMode,
@@ -329,19 +329,29 @@ const ObjectLayer = ({
   const levelStateFor = (level: number): ChipState =>
     chipStateOf(levelPickerElements().map(({ el, kind }) => effectiveVisibleLevels(el, maxLevel, kind).includes(level)));
   const autoState = (): ChipState => chipStateOf(levelPickerElements().map(({ el }) => el.visibleLevels === undefined));
+  // A selection hidden at the level on screen is deselected: its toolbar and
+  // this picker would otherwise float over nothing.
   const handleLevelToggle = (level: number): void => {
     const on = levelStateFor(level) !== 'on';
     if (hasMultiSelection) {
       handleSetVisibleLevelsAll({ kind: 'level', level, on }, maxLevel);
+      if (!on && level === getActiveLevel()) clearSelection();
       return;
     }
     const target = levelPickerElements()[0];
     if (target?.kind !== 'object') return;
-    applyObjectUpdates({ visibleLevels: withLevelMembership(target.el, level, on, maxLevel, 'object') });
+    const visibleLevels = withLevelMembership(target.el, level, on, maxLevel, 'object');
+    applyObjectUpdates({ visibleLevels });
+    if (!elementVisibleAt({ ...target.el, visibleLevels }, getActiveLevel(), 'object')) clearSelection();
   };
   const handleLevelAuto = (): void => {
-    if (hasMultiSelection) handleSetVisibleLevelsAll({ kind: 'auto' }, maxLevel);
-    else applyObjectUpdates({ visibleLevels: undefined });
+    if (hasMultiSelection) {
+      handleSetVisibleLevelsAll({ kind: 'auto' }, maxLevel);
+      return;
+    }
+    const target = levelPickerElements()[0];
+    applyObjectUpdates({ visibleLevels: undefined });
+    if (target !== undefined && !elementVisibleAt({ ...target.el, visibleLevels: undefined }, getActiveLevel(), 'object')) clearSelection();
   };
 
   // Single-object action handlers: shared by the selection toolbar and the
