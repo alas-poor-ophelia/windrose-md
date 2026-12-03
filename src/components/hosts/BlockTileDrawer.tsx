@@ -28,18 +28,21 @@ interface CompactDrawerHeadProps {
 
 const CompactDrawerHead = ({ pane, onSelectPane, tilesEnabled, viewMode, onViewModeChange, showTilesetConfigToggle, tilesetConfigOpen, onToggleTilesetConfig, onCollapse }: CompactDrawerHeadProps): VNode => (
   <div className="windrose-cd-head">
-    <div className="windrose-cd-paneseg interactive-child" role="group" aria-label="Tiles or Objects">
-      {tilesEnabled && (
+    {tilesEnabled ? (
+      <div className="windrose-cd-paneseg interactive-child" role="group" aria-label="Tiles or Objects">
         <button
           className={`windrose-cd-segbtn ${pane === 'tiles' ? 'active' : ''}`}
           onClick={() => onSelectPane('tiles')}
         >Tiles</button>
-      )}
-      <button
-        className={`windrose-cd-segbtn ${pane === 'objects' ? 'active' : ''}`}
-        onClick={() => onSelectPane('objects')}
-      >Objects</button>
-    </div>
+        <button
+          className={`windrose-cd-segbtn ${pane === 'objects' ? 'active' : ''}`}
+          onClick={() => onSelectPane('objects')}
+        >Objects</button>
+      </div>
+    ) : (
+      // With image tiles off there is nothing to switch to: a title, not a one-option switch.
+      <span className="windrose-cd-title">Objects</span>
+    )}
     <div className="windrose-cd-vtog interactive-child" role="group" aria-label="View mode">
       <button
         className={`windrose-tb-iconbtn ${viewMode === 'grid' ? 'active' : 'ghost'}`}

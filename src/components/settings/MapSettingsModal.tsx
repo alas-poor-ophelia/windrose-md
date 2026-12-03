@@ -148,17 +148,14 @@ function MapSettingsModalContent(): VNode | null {
         <TabContent tabs={tabs} activeTab={activeTab} setActiveTab={setActiveTab} mapType={mapType} />
 
         <div class="modal-button-container">
+          <button onClick={handleCancel}>Cancel</button>
+          <button class="mod-cta" onClick={handleSave}>Save</button>
+          {/* Last in tab order; CSS order puts it at the left. */}
           {onDeleteMap != null && mapId != null && mapId !== '' && (
-            <button
-              class="mod-warning"
-              style={{ marginRight: 'auto' }}
-              onClick={onDeleteMap}
-            >
+            <button class="mod-warning windrose-settings-delete-btn" onClick={onDeleteMap}>
               Delete map…
             </button>
           )}
-          <button onClick={handleCancel}>Cancel</button>
-          <button class="mod-cta" onClick={handleSave}>Save</button>
         </div>
       </div>
       <ResizeConfirmDialog />

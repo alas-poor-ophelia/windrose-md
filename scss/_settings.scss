@@ -681,7 +681,15 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  border: 1px solid var(--background-modifier-border);
+  /* Muted text colour, not the border token: a dark wall or water dot
+     vanished against the dark theme's button. */
+  border: 1px solid var(--text-muted);
+}
+
+/* Settings > Dungeon generation: the same for the native color pickers. */
+.windrose-dungeon-colors input[type='color'] {
+  border-radius: var(--radius-s);
+  box-shadow: 0 0 0 1px var(--text-muted);
 }
 
 .windrose-dungeon-distance-row {
@@ -1095,4 +1103,17 @@ input.windrose-ladder-number {
   color: var(--text-muted);
   line-height: 1.3;
   padding: 0 0 var(--size-4-2);
+}
+
+/* Create/edit object > Icon library: the shared icon picker is a 252px popover
+   by default; inline in the modal it fills the modal width instead of leaving
+   the right half blank and wrapping the category chips into many rows. */
+.windrose-icon-picker-container .windrose-icon-picker {
+  width: auto;
+  box-shadow: none;
+  animation: none;
+
+  .windrose-icon-picker-grid {
+    max-height: 280px;
+  }
 }

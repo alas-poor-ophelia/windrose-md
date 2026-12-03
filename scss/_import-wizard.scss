@@ -91,6 +91,9 @@
 
   .windrose-wz-src {
     display: flex;
+    // The path/file input and pack preview are appended to the card: wrap them
+    // onto their own full-width row so the radio stays top-right on every card.
+    flex-wrap: wrap;
     gap: 12px;
     align-items: flex-start;
     padding: 13px;
@@ -110,6 +113,13 @@
 
     .windrose-wz-src-main {
       flex: 1;
+      min-width: 0;
+    }
+
+    > .windrose-wz-folderin,
+    > .windrose-wz-packprev {
+      flex-basis: 100%;
+      margin-top: 0;
     }
 
     .windrose-wz-src-title {
@@ -190,6 +200,7 @@
     padding: 2px 7px;
     border-radius: 999px;
     margin-top: 7px;
+    white-space: nowrap;
     color: var(--color-green);
     border: 1px solid var(--color-green);
   }
@@ -199,6 +210,27 @@
 
     input {
       width: 100%;
+    }
+
+    // Native file input: draw its button like Obsidian's buttons.
+    input[type='file'] {
+      font-size: var(--font-ui-small);
+      color: var(--text-muted);
+
+      &::file-selector-button {
+        margin-inline-end: 10px;
+        padding: var(--size-4-1) var(--size-4-3);
+        border: 1px solid var(--background-modifier-border);
+        border-radius: var(--button-radius, var(--radius-s));
+        background: var(--interactive-normal);
+        color: var(--text-normal);
+        font: inherit;
+        cursor: pointer;
+      }
+
+      &::file-selector-button:hover {
+        background: var(--interactive-hover);
+      }
     }
   }
 

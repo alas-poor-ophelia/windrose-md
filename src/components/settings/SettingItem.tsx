@@ -96,7 +96,7 @@ function SettingItem({ name, description, vertical, className, children }: Setti
 
   return (
     <>
-      <div ref={containerRef} />
+      <div ref={containerRef} className="windrose-setting-row" />
       <div ref={controlRef} style={{ display: 'none' }}>{children}</div>
     </>
   );

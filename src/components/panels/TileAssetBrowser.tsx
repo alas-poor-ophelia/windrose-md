@@ -426,10 +426,16 @@ const TileAssetBrowser = memo(({
     if (browserRef.current) {
       const rect = browserRef.current.getBoundingClientRect();
       portal.classList.add('windrose-tile-preview-portal-visible');
-      const topVal = (rect.top + rect.height / 2 - (PREVIEW_SIZE + 24) / 2) + 'px';
-      const leftVal = (rect.left - PREVIEW_SIZE - 16) + 'px';
-      portal.style.setProperty('top', topVal);
-      portal.style.setProperty('left', leftVal);
+      // Left of the browser, kept inside the window: on a phone the drawer
+      // spans most of the screen and the preview ran off the left edge.
+      const view = browserRef.current.ownerDocument.documentElement;
+      const margin = 8;
+      const top = rect.top + rect.height / 2 - (PREVIEW_SIZE + 24) / 2;
+      const left = rect.left - PREVIEW_SIZE - 16;
+      const clampedTop = Math.max(margin, Math.min(top, view.clientHeight - PREVIEW_SIZE - 24 - margin));
+      const clampedLeft = Math.max(margin, Math.min(left, view.clientWidth - PREVIEW_SIZE - margin));
+      portal.style.setProperty('top', clampedTop + 'px');
+      portal.style.setProperty('left', clampedLeft + 'px');
     }
 
     label.textContent = hoveredTile.filename + (rotation ? ` (${rotation}°)` : '') + (flipH ? ' [flipped]' : '');
@@ -887,7 +893,7 @@ const TileAssetBrowser = memo(({
                 onClick={openTilesetSettings}
               >
                 <Icon icon="lucide-settings" size={14} />
-                <span>Configure Tilesets</span>
+                <span>Configure tile sets</span>
               </button>
             </div>
           )}
@@ -899,7 +905,6 @@ const TileAssetBrowser = memo(({
   // ---- Main render ----
 
   const isGrid = mapType === 'grid';
-  const depthLabel = isGrid ? depthMeta(tileDepth).label.toLowerCase() : 'tiles';
 
   // Unified facet model — the quick chips AND the dedicated Filter screen share one filter state.
   const activeFilterCount = activeTags.size + packFilter.size;
@@ -1006,7 +1011,7 @@ const TileAssetBrowser = memo(({
         <div className="windrose-tb-filter">
           <DrawerSearch
             value={searchFilter}
-            placeholder={compact ? `Search ${depthLabel}…` : `Filter ${depthLabel}…`}
+            placeholder={compact ? 'Search tiles…' : 'Filter tiles…'}
             onInput={setSearchFilter}
           />
           <button

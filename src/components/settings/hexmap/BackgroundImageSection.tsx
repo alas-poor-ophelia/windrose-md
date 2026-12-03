@@ -60,7 +60,7 @@ function BackgroundImageSection(): VNode {
 
   return (
     <CollapsibleSection
-      title="Background Image"
+      title="Background image"
       isOpen={isOpen}
       onToggle={handleToggle}
       subtitle={subtitle}

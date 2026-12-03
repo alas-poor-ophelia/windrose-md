@@ -103,13 +103,13 @@ function MeasurementTab(): VNode {
         </SettingItem>
 
         {!isHexMap && (
-          <SettingItem name="Diagonal Movement">
+          <SettingItem name="Diagonal movement">
             <NativeDropdown
               value={distanceSettings.gridDiagonalRule}
               options={[
                 { value: 'alternating', label: 'Alternating (5-10-5-10)' },
                 { value: 'equal', label: 'Equal (Chebyshev)' },
-                { value: 'euclidean', label: 'True Distance' }
+                { value: 'euclidean', label: 'True distance' }
               ]}
               onChange={(val: string) => setDistanceSettings({ gridDiagonalRule: val as DiagonalRule })}
               disabled={isDisabled}
@@ -117,13 +117,13 @@ function MeasurementTab(): VNode {
           </SettingItem>
         )}
 
-        <SettingItem name="Display Format">
+        <SettingItem name="Display format">
           <NativeDropdown
             value={distanceSettings.displayFormat}
             options={[
-              { value: 'both', label: 'Cells and Units' },
-              { value: 'cells', label: 'Cells Only' },
-              { value: 'units', label: 'Units Only' }
+              { value: 'both', label: 'Cells and units' },
+              { value: 'cells', label: 'Cells only' },
+              { value: 'units', label: 'Units only' }
             ]}
             onChange={(val: string) => setDistanceSettings({ displayFormat: val as DistanceDisplayFormat })}
             disabled={isDisabled}

@@ -169,6 +169,15 @@ button:is(
   }
 }
 
+/* Pane title when the switch has a single pane (image tiles turned off) */
+.windrose-cd-title {
+  margin-right: auto;
+  padding-inline: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--windrose-text-primary);
+}
+
 .windrose-cd-vtog {
   display: flex;
   gap: 1px;

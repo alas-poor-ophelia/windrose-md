@@ -366,6 +366,14 @@ button.windrose-fow-tool-btn:disabled svg,
   display: flex;
 }
 
+/* An open flyout must sit above the map's floating controls (expand, compass,
+   zoom, recenter: .windrose-controls, z-index 100), which otherwise paint over
+   a wide panel in a narrow pane and take its clicks. Closed, the rail stays low
+   so it never covers other canvas chrome. */
+.windrose-edge-rail-root.is-open {
+  z-index: 101;
+}
+
 .windrose-edge-rail {
   width: 40px;
   height: 100%;

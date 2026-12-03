@@ -38,7 +38,7 @@ function CoordinateModeContent(): VNode {
   } = useHexGrid();
 
   return (
-    <SettingItem name="Display Mode" description="How coordinates appear when pressing C" vertical>
+    <SettingItem name="Display mode" description="How coordinates appear when pressing C" vertical>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
         <label style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', cursor: 'pointer' }}>
           <input
@@ -89,7 +89,7 @@ function CoordinateColorsContent(): VNode {
 
   return (
     <SettingItem
-      name="Text Colors"
+      name="Text colors"
       description={useGlobalSettings
         ? 'Using global settings (turn on "Custom appearance settings" in the Appearance tab to override)'
         : 'Custom colors for coordinate overlay text'}
@@ -105,12 +105,12 @@ function CoordinateColorsContent(): VNode {
       >
         <ColorPickerItem
           colorKey="coordinateTextColor"
-          label="Text Color"
+          label="Text color"
           defaultColor={THEME.coordinateText.color}
         />
         <ColorPickerItem
           colorKey="coordinateTextShadow"
-          label="Text Shadow"
+          label="Text shadow"
           defaultColor={THEME.coordinateText.shadow}
           align="right"
         />
@@ -129,7 +129,7 @@ function CoordinateDisplaySection(): VNode {
 
   return (
     <CollapsibleSection
-      title="Coordinate Display"
+      title="Coordinate display"
       defaultOpen={false}
       subtitle={subtitle}
     >

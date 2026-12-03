@@ -30,7 +30,7 @@ function DensityModeContent(): VNode {
 
   return (
     <div>
-      <SettingItem name="Grid Density" vertical>
+      <SettingItem name="Grid density" vertical>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           {(['sparse', 'medium', 'dense'] as const).map((presetKey) => (
             <label key={presetKey} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', cursor: 'pointer' }}>
@@ -123,7 +123,7 @@ function MeasurementModeContent(): VNode {
 
   return (
     <div>
-      <SettingItem name="Measurement Method">
+      <SettingItem name="Measurement method">
         <div style={{ display: 'flex', gap: '12px' }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
             <input
@@ -320,7 +320,7 @@ function SizingModeSection(): VNode | null {
 
       {/* Opacity slider */}
       <SettingItem
-        name={`Image Opacity: ${Math.round(imageOpacity * 100)}%`}
+        name={`Image opacity: ${Math.round(imageOpacity * 100)}%`}
         description="Lower opacity makes the grid more visible over the image"
       >
         <NativeSlider
@@ -333,7 +333,7 @@ function SizingModeSection(): VNode | null {
 
       {/* Image offset controls */}
       <CollapsibleSection
-        title="Image Offset"
+        title="Image offset"
         defaultOpen={false}
         subtitle={`X: ${imageOffsetX}, Y: ${imageOffsetY}`}
       >
@@ -372,7 +372,7 @@ function SizingModeSection(): VNode | null {
           </div>
         </SettingItem>
 
-        <SettingItem name="Interactive Alignment" description="Drag the image to align with the grid">
+        <SettingItem name="Interactive alignment" description="Drag the image to align with the grid">
           <button
             onClick={() => onOpenAlignmentMode?.(imageOffsetX, imageOffsetY)}
             class="mod-cta"

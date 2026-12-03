@@ -65,7 +65,7 @@ function BoundsSection(): VNode {
   return (
     <div>
       <SettingItem
-        name="Bounds Shape"
+        name="Bounds shape"
         description="Rectangular grid or hexagonal ring boundary"
       >
         <select
@@ -87,7 +87,7 @@ function BoundsSection(): VNode {
       </SettingItem>
 
       <SettingItem
-        name={boundsShape === 'radial' ? 'Radius' : 'Map Bounds'}
+        name={boundsShape === 'radial' ? 'Radius' : 'Map bounds'}
         description={`Playable area: ${getPlayableAreaLabel()}${isDisabled ? ' (controlled by background image)' : ''}`}
       >
         {boundsShape === 'radial' ? (

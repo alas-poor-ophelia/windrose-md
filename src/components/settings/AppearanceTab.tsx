@@ -127,13 +127,13 @@ function FogOfWarSection(): VNode {
 
   return (
     <CollapsibleSection
-      title="Fog of War"
+      title="Fog of war"
       isOpen={isOpen}
       onToggle={handleToggle}
       subtitle={subtitle}
     >
       <div style={{ opacity: useGlobalSettings ? 0.5 : 1 }}>
-        <SettingItem name="Fog Color" description="Used if no image is set, or as fallback">
+        <SettingItem name="Fog color" description="Used if no image is set, or as fallback">
           <div style={{ display: 'flex', gap: '6px', alignItems: 'center', position: 'relative' }}>
             <button
               class="windrose-color-button"
@@ -166,7 +166,7 @@ function FogOfWarSection(): VNode {
               onReset={() => handleColorChange('fogOfWarColor', globalSettings.fogOfWarColor)}
               customColors={[]}
               pendingCustomColorRef={pendingCustomColorRef}
-              title="Fog Color"
+              title="Fog color"
               position="below"
               align="left"
             />
@@ -174,7 +174,7 @@ function FogOfWarSection(): VNode {
         </SettingItem>
 
         <SettingItem
-          name={`Fog Opacity: ${Math.round((overrides.fogOfWarOpacity ?? 0.9) * 100)}%`}
+          name={`Fog opacity: ${Math.round((overrides.fogOfWarOpacity ?? 0.9) * 100)}%`}
           description="Higher values make fog more opaque (10-100%)"
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -198,7 +198,7 @@ function FogOfWarSection(): VNode {
         </SettingItem>
 
         <SettingItem
-          name="Fog Texture"
+          name="Fog texture"
           description="Select a tileable image to use instead of solid color"
           vertical
         >
@@ -236,8 +236,8 @@ function FogOfWarSection(): VNode {
 
         {(overrides.fogOfWarBlurEnabled ?? false) && (
           <SettingItem
-            name={`Blur Intensity: ${Math.round((overrides.fogOfWarBlurFactor ?? THEME.fogOfWar.blurFactor) * 100)}%`}
-            description="Size of blur as percentage of cell size (5-50%)"
+            name={`Blur intensity: ${Math.round((overrides.fogOfWarBlurFactor ?? THEME.fogOfWar.blurFactor) * 100)}%`}
+            description="Size of blur as percentage of cell size (5-100%)"
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <NativeSlider
@@ -324,7 +324,7 @@ function AppearanceTab(): VNode {
         >
           <ColorPickerItem
             colorKey="gridLineColor"
-            label="Grid Lines"
+            label="Grid lines"
             defaultColor={THEME.grid.lines}
           />
           <ColorPickerItem
@@ -335,12 +335,12 @@ function AppearanceTab(): VNode {
           />
           <ColorPickerItem
             colorKey="borderColor"
-            label="Cell Border"
+            label="Cell border"
             defaultColor={THEME.cells.border}
           />
           <ColorPickerItem
             colorKey="coordinateKeyColor"
-            label="Coord Key"
+            label="Coordinate key"
             defaultColor={THEME.coordinateKey.color}
             align="right"
           />
@@ -348,7 +348,7 @@ function AppearanceTab(): VNode {
       </div>
 
       <SettingItem
-        name={`Grid Line Width: ${overrides.gridLineWidth ?? 1}px`}
+        name={`Grid line width: ${overrides.gridLineWidth ?? 1}px`}
         description="Thickness of the grid lines (1-5 pixels)"
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', opacity: useGlobalSettings ? 0.5 : 1 }}>
@@ -374,7 +374,7 @@ function AppearanceTab(): VNode {
       <FogOfWarSection />
 
       <SettingItem
-        name="Canvas Size"
+        name="Canvas size"
         description="Height in pixels (leave blank for global defaults)"
         vertical
       >
@@ -421,7 +421,7 @@ function AppearanceTab(): VNode {
       </SettingItem>
 
       <SettingItem
-        name="Picture Frame Size"
+        name="Picture frame size"
         description="Size in pixels when this map is in picture frame mode (leave blank for global defaults; blank width spans the note)"
         vertical
       >

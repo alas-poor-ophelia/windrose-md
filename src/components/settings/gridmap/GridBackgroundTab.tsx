@@ -68,7 +68,7 @@ function GridBackgroundTab(): VNode | null {
     <div class="windrose-settings-tab-content" style={{ paddingRight: '8px' }}>
       {/* Background Image Picker Section */}
       <CollapsibleSection
-        title="Background Image"
+        title="Background image"
         isOpen={imagePickerOpen}
         onToggle={setImagePickerOpen}
         subtitle={backgroundImagePath != null && backgroundImagePath !== '' ? (backgroundImageDisplayName || 'Image selected') : 'No image'}
@@ -93,13 +93,13 @@ function GridBackgroundTab(): VNode | null {
       {/* Grid Alignment Section - only show when image is selected */}
       {backgroundImagePath != null && backgroundImagePath !== '' && (
         <CollapsibleSection
-          title="Grid Alignment"
+          title="Grid alignment"
           isOpen={alignmentOpen}
           onToggle={setAlignmentOpen}
           subtitle="Align Windrose grid with background"
         >
           <SettingItem
-            name="Background Grid Size"
+            name="Background grid size"
             description="Pixel size of each grid cell on your background image. Windrose will scale to match."
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -129,7 +129,7 @@ function GridBackgroundTab(): VNode | null {
           </SettingItem>
 
           <SettingItem
-            name={`Image Opacity: ${Math.round(imageOpacity * 100)}%`}
+            name={`Image opacity: ${Math.round(imageOpacity * 100)}%`}
           >
             <NativeSlider
               min={0}
@@ -140,7 +140,7 @@ function GridBackgroundTab(): VNode | null {
             />
           </SettingItem>
 
-          <SettingItem name="Position Offset">
+          <SettingItem name="Position offset">
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
               <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>X</span>
               <input
@@ -178,7 +178,7 @@ function GridBackgroundTab(): VNode | null {
           {/* Interactive Alignment Mode Button */}
           {onOpenAlignmentMode && (
             <SettingItem
-              name="Interactive Alignment"
+              name="Interactive alignment"
               description="Drag the image to align with the grid"
             >
               <button

@@ -216,12 +216,16 @@
   &-native-modal {
     width: 520px;
     max-width: 95vw;
+    // Fixed height: sized to its content the modal re-centred (and the tab
+    // strip jumped under the pointer) on every tab switch, and a tablet got a
+    // ~300px content area. The body scrolls inside it.
+    height: min(680px, 85vh);
     display: flex;
     flex-direction: column;
     overflow: hidden;
 
     .modal-content {
-      max-height: 70vh;
+      max-height: none;
       display: flex;
       flex-direction: column;
       overflow: hidden;
@@ -243,6 +247,38 @@
       display: flex;
       flex-direction: column;
       overflow: hidden;
+    }
+
+    // SettingItem wraps every native row in its own div, so Obsidian's modal
+    // rules see each row as both :first-child and :last-child and strip its
+    // vertical padding: rows ran together. Restore the spacing between rows.
+    // (&.modal matches the specificity of Obsidian's :first-child rule.)
+    &.modal .windrose-setting-row > .setting-item:not(.setting-item-heading) {
+      padding-block: var(--size-4-2);
+    }
+
+    // Section headings sit flush with the rows, not indented by the generic
+    // setting-item inline padding.
+    .windrose-modal-body .setting-item-heading {
+      padding: var(--size-4-4) 0 var(--size-4-1);
+    }
+
+    // Delete map is last in tab order (after Cancel and Save) but stays at the left.
+    .windrose-settings-delete-btn {
+      order: -1;
+      margin-inline-end: auto;
+    }
+  }
+
+  // SettingItem `vertical`: the label above a full-width control.
+  &-native-modal .setting-item.windrose-setting-item-vertical {
+    flex-direction: column;
+    align-items: stretch;
+
+    .setting-item-control {
+      width: 100%;
+      justify-content: flex-start;
+      text-align: start;
     }
   }
 

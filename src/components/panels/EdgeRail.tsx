@@ -60,7 +60,7 @@ const EdgeRail = ({ panels, actions, openId, onOpenChange }: EdgeRailProps): VNo
   const drawerWidth = shown?.width ?? DRAWER_WIDTH;
 
   return (
-    <div className="windrose-edge-rail-root">
+    <div className={`windrose-edge-rail-root${isOpen ? ' is-open' : ''}`}>
       <div className="windrose-edge-rail">
         {panels.map(panel => (
           <button
