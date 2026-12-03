@@ -306,18 +306,39 @@ describe('stacked pins per cell', () => {
   it('offsets shared-cell pins by the slot table scaled to the cell', () => {
     const a = withId(pinAt('a', 2, 2), 'a');
     const b = withId(pinAt('b', 2, 2), 'b');
-    // Grid: one cell wide (32) — two pins sit ±0.22 cells apart, shrunk to 0.7
+    // Grid: one cell wide (32) — two pins sit ±0.22 × 1.3 cells apart, shrunk
+    // to 0.7, each lowered by half its icon height (15 native units × 0.96 × 0.7)
     const gridA = getPartyPinIconPlacement([a, b], a, grid);
     const gridB = getPartyPinIconPlacement([a, b], b, grid);
-    expect(gridA.offsetX).toBeCloseTo(-0.22 * 32);
-    expect(gridB.offsetX).toBeCloseTo(0.22 * 32);
-    expect(gridA.offsetY).toBe(0);
+    expect(gridA.offsetX).toBeCloseTo(-0.22 * 1.3 * 32);
+    expect(gridB.offsetX).toBeCloseTo(0.22 * 1.3 * 32);
+    expect(gridA.offsetY).toBeCloseTo(15 * 0.96 * 0.7);
     expect(gridA.scale).toBe(0.7);
     expect(gridA.sharesCell).toBe(true);
     // Flat hex: full hex width (2 × size) is the unit, as for objects
     const hexA = getPartyPinIconPlacement([a, b], a, flatHex);
-    expect(hexA.offsetX).toBeCloseTo(-0.22 * 80);
+    expect(hexA.offsetX).toBeCloseTo(-0.22 * 1.3 * 80);
     expect(hexA.scale).toBe(0.7);
+  });
+
+  it('keeps the heads of four pins in one cell apart and inside the cell', () => {
+    const pins = ['a', 'b', 'c', 'd'].map(id => withId(pinAt(id, 2, 2), id));
+    const s = (32 * 0.9 / 30) * 0.55;
+    const heads = pins.map(p => {
+      const placement = getPartyPinIconPlacement(pins, p, grid);
+      return { x: placement.offsetX, y: placement.offsetY - 19 * s };
+    });
+    for (let i = 0; i < heads.length; i++) {
+      for (let j = i + 1; j < heads.length; j++) {
+        expect(Math.hypot(heads[i].x - heads[j].x, heads[i].y - heads[j].y)).toBeGreaterThan(2 * 11 * s);
+      }
+    }
+    for (const p of pins) {
+      const { offsetY } = getPartyPinIconPlacement(pins, p, grid);
+      // Tip (offsetY) and head top stay within about half a cell of the centre
+      expect(offsetY).toBeLessThanOrEqual(16.5);
+      expect(offsetY - 30 * s).toBeGreaterThanOrEqual(-16.5);
+    }
   });
 
   it('hit-tests pin icons individually inside a shared cell', () => {

@@ -18,6 +18,7 @@
 import type { PartyPin } from '#types/core/map.types';
 import type { IGeometry, Point } from '#types/core/geometry.types';
 
+import { Notice } from 'obsidian';
 import { useCallback, useRef } from 'preact/hooks';
 import {
   canAddPartyPinToCell,
@@ -29,6 +30,7 @@ import {
   nextPartyPinDefaults,
   upsertPartyPin
 } from '../../objects/partyPinOperations';
+import { getMaxObjectsPerCell } from '../../objects/hexSlotPositioner';
 
 type PartyPinsChangeHandler = (partyPins: PartyPin[], suppressHistory?: boolean) => void;
 
@@ -76,6 +78,9 @@ function usePartyPinInteraction(
   // Last dragged cell, committed on release. Kept in a ref because the
   // pins prop can lag one render behind the final suppressed move.
   const dragPositionRef = useRef<Point | null>(null);
+  // The press landed in a full cell (no new pin): a release without a move
+  // says why nothing was placed.
+  const fullCellPressRef = useRef(false);
 
   /**
    * The pin a press lands on: its icon in world space when the press
@@ -107,6 +112,7 @@ function usePartyPinInteraction(
   const handlePartyPinPointerDown = useCallback((gridX: number, gridY: number, clientX?: number, clientY?: number): void => {
     const pins = pinsRef.current;
     const cell = { x: gridX, y: gridY };
+    fullCellPressRef.current = false;
     const pressed = resolvePressedPin(gridX, gridY, clientX, clientY, false);
     if (pressed) {
       beginDrag(pressed, gridX, gridY, false);
@@ -123,6 +129,7 @@ function usePartyPinInteraction(
     // Full cell: the press grabs the topmost pin rather than doing nothing
     const cellPins = getPartyPinsAt(pins, cell);
     beginDrag(cellPins[cellPins.length - 1], gridX, gridY, false);
+    fullCellPressRef.current = true;
   }, [resolvePressedPin, beginDrag, onPartyPinsChange, onActivePinChange]);
 
   // Select-tool grab: a press on a pin's icon (or a cell's sole pin) selects
@@ -169,6 +176,10 @@ function usePartyPinInteraction(
     dragPinIdRef.current = null;
     dragPositionRef.current = null;
     didDragMoveRef.current = false;
+    if (fullCellPressRef.current && !moved) {
+      new Notice(`This cell is full: one cell holds at most ${getMaxObjectsPerCell()} beacons.`);
+    }
+    fullCellPressRef.current = false;
     if (!pin || !finalPosition || !moved) {
       // No commit (no move, or the pin is gone): drop any live-move pin so the
       // next unrelated commit cannot absorb it.

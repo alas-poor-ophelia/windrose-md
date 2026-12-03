@@ -105,9 +105,17 @@ function getPartyPinIconScale(geometry: IGeometry): number {
 }
 
 /**
+ * How much wider than objects shared-cell pins spread: pins are tall, and at
+ * the object spacing their heads overlap.
+ */
+const SHARED_PIN_SPREAD = 1.3;
+
+/**
  * A pin's icon placement among the pins sharing its cell: the slot offset
  * table scaled to the cell (full hex width on hex maps, one cell on grids)
- * plus the multi-object shrink. A pin alone in its cell sits dead centre.
+ * and widened, plus the multi-object shrink. Each shared pin is centred on
+ * its slot (not stood on it), so the cluster stays inside the cell. A pin
+ * alone in its cell sits dead centre.
  */
 function getPartyPinIconPlacement(partyPins: PartyPin[] | undefined, pin: PartyPin, geometry: IGeometry): PartyPinIconPlacement {
   const cellPins = getPartyPinsAt(partyPins, pin.position);
@@ -120,7 +128,14 @@ function getPartyPinIconPlacement(partyPins: PartyPin[] | undefined, pin: PartyP
     : 'flat';
   const cellWidth = getCellWorldSize(geometry) * (isHex ? 2 : 1);
   const { offsetX, offsetY } = getSlotOffset(slot, count, orientation);
-  return { offsetX: offsetX * cellWidth, offsetY: offsetY * cellWidth, scale: getMultiObjectScale(count), sharesCell: true };
+  const scale = getMultiObjectScale(count);
+  const halfIconHeight = (PIN_ICON_NATIVE.height / 2) * getPartyPinIconScale(geometry) * scale;
+  return {
+    offsetX: offsetX * cellWidth * SHARED_PIN_SPREAD,
+    offsetY: offsetY * cellWidth * SHARED_PIN_SPREAD + halfIconHeight,
+    scale,
+    sharesCell: true
+  };
 }
 
 /** The pin head: a circle of the silhouette's half-width, centred above the tip */
