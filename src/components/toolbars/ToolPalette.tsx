@@ -146,13 +146,39 @@ function fixedContainingOffset(el: HTMLElement): { left: number; top: number } {
 }
 
 const SubMenuFlyout = ({ subTools, currentSubTool, onSelect, onClose, fixedAnchor }: SubMenuFlyoutProps): VNode => {
+  // The menu is centered on its button, so near the top or bottom of the note
+  // pane part of it would be hidden under the view header or the pane edge.
+  // Shift it back inside the area its scrolling ancestors leave visible.
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [shiftY, setShiftY] = useState(0);
+  useLayoutEffect(() => {
+    const el = menuRef.current;
+    // The fixed (vertical rail) flyout is not clipped by its ancestors.
+    if (el == null || fixedAnchor != null) { setShiftY(0); return; }
+    let top = 0;
+    let bottom = el.ownerDocument.documentElement.clientHeight;
+    for (let p = el.parentElement; p != null; p = p.parentElement) {
+      if (getComputedStyle(p).overflowY === 'visible') continue;
+      const r = p.getBoundingClientRect();
+      top = Math.max(top, r.top);
+      bottom = Math.min(bottom, r.bottom);
+    }
+    const PAD = 4;
+    const r = el.getBoundingClientRect();
+    if (r.top < top + PAD) setShiftY(top + PAD - r.top);
+    else if (r.bottom > bottom - PAD) setShiftY(Math.max(bottom - PAD - r.bottom, top + PAD - r.top));
+  }, [fixedAnchor]);
+
   // Fixed positioning escapes the vertical rail's overflow clip; left/top come from
   // the trigger button rect, and the CSS margin-left + translateY(-50%) still apply.
-  const style = fixedAnchor != null
-    ? { position: 'fixed' as const, left: `${fixedAnchor.left}px`, top: `${fixedAnchor.top}px` }
-    : undefined;
+  const style = {
+    ...(fixedAnchor != null
+      ? { position: 'fixed' as const, left: `${fixedAnchor.left}px`, top: `${fixedAnchor.top}px` }
+      : {}),
+    ...(shiftY !== 0 ? { marginTop: `${shiftY}px` } : {})
+  };
   return (
-    <div className="windrose-subtool-menu" style={style}>
+    <div ref={menuRef} className="windrose-subtool-menu" style={style}>
       {subTools.map(subTool => (
         <button
           key={subTool.id}
@@ -321,7 +347,7 @@ const toolGroups: ToolGroup[] = [
     gridOnly: true,
     subTools: [
       { id: 'rectangle', label: 'Fill Rectangle', title: 'Rectangle (click two corners)', icon: 'lucide-square', gridOnly: true },
-      { id: 'circle', label: 'Fill Circle', title: 'Circle (click edge, then center)', icon: 'lucide-circle', gridOnly: true },
+      { id: 'circle', label: 'Fill Circle', title: 'Circle (click center, then edge)', icon: 'lucide-circle', gridOnly: true },
       { id: 'diagonalFill', label: 'Diagonal Fill', title: 'Fill diagonal gaps (click two corners)', icon: 'lucide-slash', gridOnly: true }
     ]
   },
