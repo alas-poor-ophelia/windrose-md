@@ -79,7 +79,7 @@
       min-width: 0;
       height: 26px;
       padding: 2px 6px;
-      background: oklch(25% 0 0deg / 0.4);
+      background: oklch(from var(--windrose-sel-well) l c h / 0.4);
       border: 1px solid oklch(from var(--windrose-border-primary) l c h/0.35);
       border-radius: 3px;
       color: var(--windrose-text-primary);
@@ -128,7 +128,7 @@
         min-height: 28px;
         padding: 4px 8px;
         min-width: unset;
-        background: oklch(25% 0 0deg / 0.25);
+        background: oklch(from var(--windrose-sel-well) l c h / 0.25);
         border: 1px solid transparent;
         border-radius: 3px;
         color: var(--windrose-text-primary);
@@ -137,7 +137,7 @@
         transition: var(--windrose-transition);
 
         &:hover {
-          background: oklch(30% 0 0deg / 0.4);
+          background: oklch(from var(--windrose-sel-well) l c h / 0.4);
         }
 
         &.is-active {
@@ -184,7 +184,7 @@
 
     &:hover {
       opacity: 1;
-      background: oklch(30% 0 0deg / 0.3);
+      background: oklch(from var(--windrose-sel-well) l c h / 0.3);
     }
   }
 
@@ -193,7 +193,7 @@
     min-width: 0;
     height: 26px;
     padding: 2px 6px;
-    background: oklch(25% 0 0deg / 0.4);
+    background: oklch(from var(--windrose-sel-well) l c h / 0.4);
     border: 1px solid oklch(from var(--windrose-border-primary) l c h/0.35);
     border-radius: 3px;
     color: var(--windrose-text-primary);
@@ -286,7 +286,7 @@
       min-width: 0;
       height: 26px;
       padding: 2px 6px;
-      background: oklch(25% 0 0deg / 0.4);
+      background: oklch(from var(--windrose-sel-well) l c h / 0.4);
       border: 1px solid oklch(from var(--windrose-border-primary) l c h/0.35);
       border-radius: 3px;
       color: var(--windrose-text-primary);
@@ -433,7 +433,7 @@
     }
 
     &:hover {
-      background: oklch(30% 0 0deg / 0.4);
+      background: oklch(from var(--windrose-sel-well) l c h / 0.4);
     }
 
     &.is-static {

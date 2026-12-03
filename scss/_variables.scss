@@ -32,6 +32,8 @@ body {
   --windrose-gold-glow: oklch(0.74 0.07 75 / 0.35);
   --windrose-gold-contrast: oklch(0.15 0.02 75);
   --windrose-gold-surface: oklch(0.18 0.025 75);
+  /* Button wells on the selection card (lightened on the light-theme card) */
+  --windrose-sel-well: oklch(25% 0 0deg);
   --windrose-tile-panel-radius: 8px;
   --windrose-tile-panel-shadow: 0 4px 16px oklch(0 0 0 / 0.3);
 }

@@ -9,6 +9,17 @@
   box-shadow: inset 0 0 0 3px oklch(20% 0 0deg / 0.7), inset 0 0 0 4px oklch(from var(--windrose-border-primary) l c h/0.15), 0 4px 16px oklch(0% 0 0deg / 0.5);
   backdrop-filter: blur(8px);
 
+  /* The content uses the theme's text colours; under the light theme's dark
+     text the dark glass is unreadable, so the glass and its button wells turn
+     light too, and the gold darkens to keep its contrast. */
+  .theme-light & {
+    --windrose-sel-well: oklch(100% 0 0deg);
+    --windrose-border-primary: var(--windrose-border-primary-dark);
+
+    background: oklch(97% 0 0deg / 0.85);
+    box-shadow: inset 0 0 0 3px oklch(97% 0 0deg / 0.85), inset 0 0 0 4px oklch(from var(--windrose-border-primary) l c h/0.25), 0 4px 16px oklch(0% 0 0deg / 0.25);
+  }
+
   &-content {
     padding: 6px 8px;
     display: flex;
@@ -83,7 +94,7 @@
       max-height: 28px;
       min-width: unset;
       max-width: unset;
-      background: oklch(25% 0 0deg / 0.25);
+      background: oklch(from var(--windrose-sel-well) l c h / 0.25);
       border: 1px solid transparent;
       border-radius: 3px;
       color: var(--windrose-text-primary);
@@ -185,7 +196,7 @@
       max-height: 28px;
       min-width: unset;
       max-width: unset;
-      background: oklch(25% 0 0deg / 0.3);
+      background: oklch(from var(--windrose-sel-well) l c h / 0.3);
       border: 1px solid transparent;
       border-radius: 3px;
       color: var(--windrose-text-secondary);
@@ -216,7 +227,7 @@
     }
 
     &.expanded {
-      background: oklch(25% 0 0deg / 0.5);
+      background: oklch(from var(--windrose-sel-well) l c h / 0.5);
       border-color: var(--windrose-border-secondary);
     }
   }
@@ -229,7 +240,7 @@
 
     #{$sel}-action-btn {
       padding: 4px 4px;
-      background: oklch(25% 0 0deg / 0.3);
+      background: oklch(from var(--windrose-sel-well) l c h / 0.3);
     }
   }
 
@@ -319,7 +330,7 @@
   &-toggle-slider {
     position: absolute;
     inset: 0;
-    background: oklch(25% 0 0deg / 0.6);
+    background: oklch(from var(--windrose-sel-well) l c h / 0.6);
     border: 1px solid var(--windrose-border-primary);
     border-radius: 7px;
     transition: background 0.15s;
@@ -353,7 +364,7 @@
       height: 22px;
       padding: 2px 4px;
       font-size: 11px;
-      background: oklch(25% 0 0deg / 0.4);
+      background: oklch(from var(--windrose-sel-well) l c h / 0.4);
       border: 1px solid var(--windrose-border-primary);
       border-radius: 3px;
       color: var(--windrose-text-primary);
@@ -390,7 +401,7 @@
       max-width: 22px;
       max-height: 22px;
       padding: 2px;
-      background: oklch(25% 0 0deg / 0.4);
+      background: oklch(from var(--windrose-sel-well) l c h / 0.4);
       border: 1px solid var(--windrose-border-primary);
       border-radius: 3px;
       cursor: pointer;
@@ -432,7 +443,7 @@
       min-height: 24px;
       max-width: 24px;
       max-height: 24px;
-      background: oklch(25% 0 0deg / 0.6);
+      background: oklch(from var(--windrose-sel-well) l c h / 0.6);
       border: 1px solid oklch(33% 0 0deg / 0.6);
       border-radius: 3px;
       cursor: pointer;
