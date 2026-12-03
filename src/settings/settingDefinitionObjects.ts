@@ -235,7 +235,7 @@ function buildObjectSetsSections(tab: SettingsTabThis): SettingDefinitionItem[] 
           setting.addSearch(search => {
             new FolderSuggest(tab.app, search.inputEl);
             search
-              .setPlaceholder('E.g. Windrose-objects')
+              .setPlaceholder('Folder path')
               .setValue(tab.plugin.settings.objectSetsAutoLoadFolder ?? '')
               .onChange(async (value: string) => {
                 tab.plugin.settings.objectSetsAutoLoadFolder = value.trim();
@@ -598,8 +598,9 @@ function buildObjectTypesSections(tab: SettingsTabThis): SettingDefinitionItem[]
 
   const sections: SettingDefinitionItem[] = [
     {
+      // No heading: the page title already says Objects, and a heading over a
+      // lone description read as an empty section.
       type: 'group',
-      heading: 'Object types',
       items: [
         infoItem('Customize map objects: modify built-in objects, create custom objects, or hide objects you don\'t use.')
       ]

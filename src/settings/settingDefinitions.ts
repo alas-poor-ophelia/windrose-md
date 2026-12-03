@@ -4,6 +4,7 @@ import type { WindroseFeature } from '#types/settings/settings.types';
 import type { DungeonStyleName, DungeonStyleColors } from '#types/core/map.types';
 import type { InstalledPack } from '#types/content-packs/contentPack.types';
 import { THEME, DEFAULTS } from '../core/dmtConstants';
+import { MIN_CANVAS_HEIGHT, MIN_PICTURE_FRAME_HEIGHT, heightSettingError } from '../core/settingsAccessor';
 import { FEATURE_DEFINITIONS, isFeatureEnabled } from '../core/featureFlags';
 import { ContentPackBrowserModal } from '../content-packs/ContentPackBrowserModal';
 import { getInstalledPacks } from '../content-packs/installedPacksService';
@@ -88,7 +89,7 @@ function getSettingControlValue(tab: SettingsTabThis, key: string): unknown {
   }
   switch (key as PercentKey) {
     case 'fogOfWarBlurPercent':
-      return Math.round((settings.fogOfWarBlurFactor || 0.20) * 100);
+      return Math.round((settings.fogOfWarBlurFactor || THEME.fogOfWar.blurFactor) * 100);
     case 'hoverPreviewScalePercent':
       return Math.round((settings.hoverPreviewScale != null && settings.hoverPreviewScale !== 0 ? settings.hoverPreviewScale : 1.0) * 100);
     case 'hoverPreviewZoomPercent':
@@ -215,7 +216,7 @@ function buildColorGroup(): SettingDefinitionItem {
     type: 'group',
     heading: 'Color settings',
     items: [
-      infoItem('These settings control default colors and behavior for all windrosemd maps in this vault.'),
+      infoItem('These settings control default colors and behavior for all Windrose maps in this vault.'),
       colorItem('Grid line color', 'Color for grid lines',
         'gridLineColor', SETTING_DEFAULTS.DEFAULT_GRID_LINE_COLOR),
       {
@@ -253,6 +254,8 @@ function addDungeonStyleColorPickers(
   onReset: () => void
 ): void {
   const defaults = DUNGEON_STYLE_COLOR_DEFAULTS[style];
+  // Outlines the swatches: dark wall colors vanish against a dark theme.
+  setting.settingEl.addClass('windrose-dungeon-colors');
   for (const channel of DUNGEON_COLOR_CHANNELS) {
     setting.addColorPicker(picker => picker
       .setValue(tab.plugin.settings.dungeonStyleColors?.[style]?.[channel] ?? defaults[channel])
@@ -349,8 +352,9 @@ function buildFogGroup(tab: SettingsTabThis): SettingDefinitionItem {
         control: {
           type: 'slider',
           key: 'fogOfWarBlurPercent',
-          min: 5, max: 50, step: 1,
-          defaultValue: 20,
+          // Same range and default as the per-map slider (Map Settings > Appearance).
+          min: 5, max: 100, step: 1,
+          defaultValue: Math.round(THEME.fogOfWar.blurFactor * 100),
           displayFormat: (value: number) => `${value}%`
         }
       },
@@ -397,22 +401,34 @@ function buildBehaviorGroup(): SettingDefinitionItem {
       {
         name: 'Canvas height (desktop)',
         desc: 'Default height in pixels for map canvas on desktop devices',
-        control: { type: 'number', key: 'canvasHeight', placeholder: '600', step: 1 }
+        control: {
+          type: 'number', key: 'canvasHeight', placeholder: '600', step: 1,
+          validate: (value: number) => heightSettingError(value, MIN_CANVAS_HEIGHT)
+        }
       },
       {
         name: 'Canvas height (mobile/touch)',
         desc: 'Default height in pixels for map canvas on mobile and touch devices',
-        control: { type: 'number', key: 'canvasHeightMobile', placeholder: '400', step: 1 }
+        control: {
+          type: 'number', key: 'canvasHeightMobile', placeholder: '400', step: 1,
+          validate: (value: number) => heightSettingError(value, MIN_CANVAS_HEIGHT)
+        }
       },
       {
         name: 'Picture frame height (desktop)',
         desc: 'Height in pixels for embedded maps in picture frame mode on desktop devices',
-        control: { type: 'number', key: 'pictureFrameHeight', placeholder: '400', step: 1 }
+        control: {
+          type: 'number', key: 'pictureFrameHeight', placeholder: '400', step: 1,
+          validate: (value: number) => heightSettingError(value, MIN_PICTURE_FRAME_HEIGHT)
+        }
       },
       {
         name: 'Picture frame height (mobile/touch)',
         desc: 'Height in pixels for embedded maps in picture frame mode on mobile and touch devices',
-        control: { type: 'number', key: 'pictureFrameHeightMobile', placeholder: '300', step: 1 }
+        control: {
+          type: 'number', key: 'pictureFrameHeightMobile', placeholder: '300', step: 1,
+          validate: (value: number) => heightSettingError(value, MIN_PICTURE_FRAME_HEIGHT)
+        }
       },
       {
         name: 'Picture frame width (desktop)',
@@ -483,7 +499,7 @@ function buildMeasurementGroup(tab: SettingsTabThis): SettingDefinitionItem {
     items: [
       {
         name: 'Grid map: Distance per cell',
-        desc: 'Distance each cell represents on grid maps (default: 5 ft for d&d)',
+        desc: 'Distance each cell represents on grid maps (default: 5 ft for D&D)',
         control: {
           type: 'number', key: 'distancePerCellGrid', placeholder: '5', step: 'any',
           validate: (value: number) => (value > 0 ? undefined : 'Enter a distance greater than 0')
@@ -514,9 +530,9 @@ function buildMeasurementGroup(tab: SettingsTabThis): SettingDefinitionItem {
           type: 'dropdown',
           key: 'gridDiagonalRule',
           options: {
-            alternating: 'Alternating (5-10-5-10, d&d 5e)',
-            equal: 'Equal (chebyshev, all moves = 1)',
-            euclidean: 'True distance (euclidean)'
+            alternating: 'Alternating (5-10-5-10, D&D 5e)',
+            equal: 'Equal (Chebyshev, all moves = 1)',
+            euclidean: 'True distance (Euclidean)'
           }
         }
       },
@@ -869,7 +885,7 @@ function buildSettingDefinitions(tab: SettingsTabThis): SettingDefinitionItem[] 
     {
       type: 'page',
       name: 'Tile sets',
-      desc: 'Vault folders providing hex tile images',
+      desc: 'Vault folders providing tile images',
       visible: () => isFeatureEnabled('tiles'),
       displayValue: () => {
         const count = (tab.plugin.settings.tilesetFolders ?? []).filter(f => f.trim() !== '').length;

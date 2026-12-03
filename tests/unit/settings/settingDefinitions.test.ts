@@ -105,9 +105,9 @@ describe('buildSettingDefinitions', () => {
       'Color palette',
       'Dungeon generation',
       'Fog of war',
-      'Distance measurement', 'Travel packs', 'Weather',
-      'Tile sets',
-      'Object types', 'Object sets', 'Object customization'
+      'Distance measurement', 'Travel packs', 'Your travel packs', 'Weather',
+      'Tile sets', 'Tile folders',
+      'Object sets', 'Object customization'
     ];
     expect(named.slice(0, fixedPrefix.length)).toEqual(fixedPrefix);
     // The remainder is one named list per object category, then shortcuts;

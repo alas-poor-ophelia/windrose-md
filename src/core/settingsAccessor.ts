@@ -58,6 +58,31 @@ const BUILT_IN_COLORS: BuiltInColor[] = [
   { id: 'ice', color: '#14b8a6', label: 'Ice Teal' }
 ];
 
+/** Smallest map canvas height (px) a setting may ask for; less collapses the map to its header. */
+const MIN_CANVAS_HEIGHT = 200;
+/** Smallest picture frame height (px): a frame is a finished map shown inline, so it may be smaller. */
+const MIN_PICTURE_FRAME_HEIGHT = 100;
+
+/**
+ * Settings validator for a height in pixels: a whole number of at least `min`.
+ * Returns the inline error message, or undefined when valid.
+ */
+function heightSettingError(value: unknown, min: number): string | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min
+    ? undefined
+    : `Enter a height of at least ${min} pixels`;
+}
+
+/**
+ * A stored height read for layout: values saved before validation existed
+ * (0, negative, non-numeric) fall back to the default instead of collapsing
+ * the map; small positive values are raised to the minimum.
+ */
+function resolveHeight(value: unknown, min: number, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return fallback;
+  return Math.max(min, value);
+}
+
 /** Fallback settings based on theme constants */
 const FALLBACK_SETTINGS: PluginSettings = {
   version: '1.0.0',
@@ -381,5 +406,6 @@ function getTilesetFolders(): string[] {
   }
 }
 
+export { MIN_CANVAS_HEIGHT, MIN_PICTURE_FRAME_HEIGHT, heightSettingError, resolveHeight };
 export { setPlugin, clearPlugin, getApp, getDataFilePath, getSettings, getSetting, getTheme, resolveTheme, getEffectiveSettings, resolveShowParentBackdrop, mergeSettingsOverrides, getObjectSettings, getObjectSettingsForSet, getColorPaletteSettings, getTilesetFolders, FALLBACK_SETTINGS, BUILT_IN_COLORS };
 export type { WindrosePluginRef };

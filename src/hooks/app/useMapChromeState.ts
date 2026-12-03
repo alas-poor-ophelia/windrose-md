@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { OnboardingState } from '#types/settings/settings.types';
 import type { getEffectiveSettings } from '../../core/settingsAccessor';
-import { getSettings } from '../../core/settingsAccessor';
+import { MIN_CANVAS_HEIGHT, MIN_PICTURE_FRAME_HEIGHT, getSettings, resolveHeight } from '../../core/settingsAccessor';
 
 /**
  * Delay before the sub-hex breadcrumb row tweens open after a dive: the
@@ -66,15 +66,14 @@ function useCanvasFrameSize(fullPane: boolean, pictureFrameActive: boolean, effe
     return window.matchMedia('(hover: none) and (pointer: coarse)').matches;
   }, []);
 
+  // resolveHeight: a bad stored value (0, negative, NaN) must not collapse the map.
   const canvasHeight = fullPane ? null : (pictureFrameActive
     ? (isTouchDevice
-        ? (effectiveSettings?.pictureFrameHeightMobile ?? 300)
-        : (effectiveSettings?.pictureFrameHeight ?? 400))
-    : (effectiveSettings
-        ? (isTouchDevice
-            ? (effectiveSettings.canvasHeightMobile ?? 400)
-            : (effectiveSettings.canvasHeight ?? 600))
-        : (isTouchDevice ? 400 : 600)));
+        ? resolveHeight(effectiveSettings?.pictureFrameHeightMobile, MIN_PICTURE_FRAME_HEIGHT, 300)
+        : resolveHeight(effectiveSettings?.pictureFrameHeight, MIN_PICTURE_FRAME_HEIGHT, 400))
+    : (isTouchDevice
+        ? resolveHeight(effectiveSettings?.canvasHeightMobile, MIN_CANVAS_HEIGHT, 400)
+        : resolveHeight(effectiveSettings?.canvasHeight, MIN_CANVAS_HEIGHT, 600)));
 
   // Width only applies in picture frame mode; unset means the frame spans
   // the note's content column (the default embed behavior). This sizes the

@@ -177,12 +177,15 @@ function buildColorPaletteSections(tab: SettingsTabThis): SettingDefinitionItem[
 
   if (hiddenBuiltIns.length > 0) {
     sections.push({
-      type: 'group',
+      // A list like the palette above, so hidden rows line up with visible ones.
+      type: 'list',
       heading: 'Hidden colors',
       items: hiddenBuiltIns.map(c => {
         const override = tab.plugin.settings.colorPaletteOverrides?.[c.id];
+        // Hiding alone is not a modification; only edited fields are.
+        const edited = override != null && Object.keys(override).some(k => k !== 'hidden');
         const display: DisplayColor = override
-          ? { ...c, ...override, isBuiltIn: true, isModified: true }
+          ? { ...c, ...override, isBuiltIn: true, isModified: edited }
           : { ...c, isBuiltIn: true };
         return colorRow(tab, display, true);
       })
@@ -321,6 +324,9 @@ function buildTravelPackSections(tab: SettingsTabThis): SettingDefinitionItem[] 
     },
     {
       type: 'list',
+      // A heading gives the list's + button a header row to sit in; without
+      // one it floated alone between the description and the list.
+      heading: 'Your travel packs',
       visible: measurementEnabled,
       emptyState: 'No travel packs yet',
       addItem: {
@@ -756,11 +762,13 @@ function buildTilesetSections(tab: SettingsTabThis): SettingDefinitionItem[] {
       heading: 'Tile sets',
       visible: tilesEnabled,
       items: [
-        infoItem('Configure vault folders containing hex tile images. Each folder becomes a tileset available to all hex maps. Subfolders are used as tile categories. Use the add button to import a .dungeondraft_pack or a folder of images — with tier mapping and tag suggestions.')
+        infoItem('Configure vault folders containing tile images. Each folder becomes a tileset available to all maps. Subfolders are used as tile categories. Use the add button to import a .dungeondraft_pack or a folder of images — with tier mapping and tag suggestions.')
       ]
     },
     {
       type: 'list',
+      // A heading gives the list's + button a header row to sit in.
+      heading: 'Tile folders',
       visible: tilesEnabled,
       emptyState: 'No tile folders configured',
       addItem: {

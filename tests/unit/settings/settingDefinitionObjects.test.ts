@@ -56,7 +56,8 @@ describe('buildObjectTypesSections', () => {
   it('assembles intro, object sets, customization, and per-category lists', () => {
     const sections = buildObjectTypesSections(makeTab());
     const h = headings(sections);
-    expect(h[0]).toBe('Object types');
+    // The intro group has no heading: the page title already names it.
+    expect(h[0]).toBeUndefined();
     expect(h).toContain('Object sets');
     expect(h).toContain('Object customization');
     const lists = sections.filter(s => 'type' in s && s.type === 'list') as SettingDefinitionList[];
