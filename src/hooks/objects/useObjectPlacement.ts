@@ -8,6 +8,7 @@
 import type { ToolId } from '#types/tools/tool.types';
 import type { MapObject, ObjectAlignment } from '#types/objects/object.types';
 
+import { Notice } from 'obsidian';
 import { useCallback } from 'preact/hooks';
 import { useMapState } from '../../context/MapContext';
 import { useMapOperations } from '../../context/MapContext';
@@ -118,6 +119,9 @@ function useObjectPlacement(
     }
 
     if (!canPlaceObjectAt(getActiveLayer(mapData).objects, cellX, cellY, mapType, level)) {
+      new Notice(mapType === 'hex'
+        ? 'This hex is full (up to 4 objects).'
+        : 'This cell already has an object. Hold Alt+Shift to place it freely instead.');
       return true;
     }
 
