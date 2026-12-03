@@ -80,6 +80,8 @@ body {
   --windrose-gold-glow: oklch(0.74 0.07 75 / 0.35);
   --windrose-gold-contrast: oklch(0.15 0.02 75);
   --windrose-gold-surface: oklch(0.18 0.025 75);
+  /* Button wells on the selection card (lightened on the light-theme card) */
+  --windrose-sel-well: oklch(25% 0 0deg);
   --windrose-tile-panel-radius: 8px;
   --windrose-tile-panel-shadow: 0 4px 16px oklch(0 0 0 / 0.3);
 }
@@ -442,6 +444,7 @@ body {
    ============================================ */
 .windrose-footer {
   margin-top: 8px;
+  padding: 0 12px 10px;
   font-size: 11px;
   color: var(--windrose-text-disabled);
   text-align: center;
@@ -658,6 +661,15 @@ canvas.windrose-canvas-space-grab {
   box-shadow: inset 0 0 0 3px var(--windrose-bg-primary), inset 0 0 0 4px oklch(from var(--windrose-border-primary) l c h/0.3), 0 0 15px oklch(from var(--windrose-border-primary) l c h/0.15);
 }
 
+/* Horizontal palette: wrap onto extra rows whenever the pane is too narrow
+   (phone, split pane, narrow window) instead of running off the right edge
+   and taking Undo/Redo with it. Wrapping (not overflow-x scrolling) keeps the
+   sub-tool flyouts, which are absolutely positioned children, from being
+   clipped. A wide pane never wraps, so desktop layout is unchanged. */
+.windrose-tool-palette:not(.windrose-tool-palette-vertical) {
+  flex-wrap: wrap;
+}
+
 .windrose-tool-btn {
   position: relative;
   background-color: var(--windrose-bg-secondary);
@@ -810,9 +822,10 @@ canvas.windrose-canvas-space-grab {
   display: flex;
   align-items: center;
   justify-content: center;
+  /* Enabled undo/redo use the tool icon colour; muted grey read as disabled. */
 }
 .windrose-history-btn svg {
-  color: var(--windrose-text-muted);
+  color: var(--windrose-border-primary);
   width: 18px;
   height: 18px;
 }
@@ -823,12 +836,16 @@ canvas.windrose-canvas-space-grab {
 .windrose-history-btn:hover:not(:disabled) svg {
   color: var(--windrose-border-primary);
 }
+.windrose-history-btn {
+  /* Disabled: dim the theme's muted text colour rather than a fixed dark
+     grey, which vanished against the dark theme's button fill. */
+}
 .windrose-history-btn:disabled {
-  opacity: 0.3;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 .windrose-history-btn:disabled svg {
-  color: oklch(36% 0 0deg);
+  color: var(--windrose-text-muted);
 }
 
 /* Separator before dock/undock button — pushes to far right when docked */
@@ -2532,9 +2549,11 @@ button.windrose-tb-cap-edit:hover {
   flex: 1;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* Near the top, not centred: the drawer can be taller than the screen (phone),
+     where a centred message sat below the fold behind Obsidian's mobile toolbar. */
+  justify-content: flex-start;
   gap: 8px;
-  padding: 16px 8px;
+  padding: 48px 8px 16px;
   color: var(--windrose-text-muted);
   font-size: 11px;
   text-align: center;
@@ -2681,6 +2700,10 @@ button.windrose-tb-cap-edit:hover {
 
 .windrose-tb-card-meta {
   display: flex;
+  /* Wrap the count under the name rather than breaking a word that does not
+     fit beside it ("Uncategori / zed" on a narrow card). */
+  flex-wrap: wrap;
+  column-gap: 4px;
   align-items: center;
   justify-content: space-between;
   padding: 5px 7px;
@@ -2690,7 +2713,8 @@ button.windrose-tb-cap-edit:hover {
   font-size: 10.5px;
   font-weight: 600;
   color: var(--windrose-text-primary);
-  overflow-wrap: anywhere;
+  /* Break inside a word only when it is wider than the whole card. */
+  overflow-wrap: break-word;
   line-height: 1.2;
   /* Block-mode thumbnail cards: wrap a long (often merged) pack name to at most
      two rows, then clamp — otherwise it spills past the card edge. The card-name
@@ -2711,6 +2735,7 @@ button.windrose-tb-cap-edit:hover {
 .windrose-tb-card-count {
   display: flex;
   align-items: center;
+  margin-inline-start: auto;
   gap: 1px;
   font-size: 9.5px;
   color: var(--windrose-border-primary);
@@ -3657,6 +3682,15 @@ button:is(.windrose-tb-iconbtn,
   color: var(--windrose-gold-contrast);
 }
 
+/* Pane title when the switch has a single pane (image tiles turned off) */
+.windrose-cd-title {
+  margin-right: auto;
+  padding-inline: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--windrose-text-primary);
+}
+
 .windrose-cd-vtog {
   display: flex;
   gap: 1px;
@@ -4215,9 +4249,13 @@ button:is(.windrose-tb-iconbtn,
   cursor: default;
 }
 .windrose-object-hover-link.windrose-object-hover-link > * {
+  /* The link fills the object's box so hovering anywhere on the object
+     triggers Obsidian's page preview; its text stays invisible. Without the
+     explicit size, font-size: 0 shrinks the inline link to 0x0. */
+  display: block;
+  width: 100%;
+  height: 100%;
   color: transparent;
-  /* font-size: 0 collapses the child text just like the off-screen
-     text-indent hack, but is fully supported (no partial-support warning). */
   font-size: 0;
 }
 
@@ -4270,6 +4308,15 @@ button:is(.windrose-tb-iconbtn,
   border-radius: 4px;
   box-shadow: inset 0 0 0 3px oklch(20% 0 0deg / 0.7), inset 0 0 0 4px oklch(from var(--windrose-border-primary) l c h/0.15), 0 4px 16px oklch(0% 0 0deg / 0.5);
   backdrop-filter: blur(8px);
+  /* The content uses the theme's text colours; under the light theme's dark
+     text the dark glass is unreadable, so the glass and its button wells turn
+     light too, and the gold darkens to keep its contrast. */
+}
+.theme-light .windrose-selection-card {
+  --windrose-sel-well: oklch(100% 0 0deg);
+  --windrose-border-primary: var(--windrose-border-primary-dark);
+  background: oklch(97% 0 0deg / 0.85);
+  box-shadow: inset 0 0 0 3px oklch(97% 0 0deg / 0.85), inset 0 0 0 4px oklch(from var(--windrose-border-primary) l c h/0.25), 0 4px 16px oklch(0% 0 0deg / 0.25);
 }
 .windrose-selection-card-content {
   padding: 6px 8px;
@@ -4345,7 +4392,7 @@ button.windrose-sel-action-btn,
   max-height: 28px;
   min-width: unset;
   max-width: unset;
-  background: oklch(25% 0 0deg / 0.25);
+  background: oklch(from var(--windrose-sel-well) l c h/0.25);
   border: 1px solid transparent;
   border-radius: 3px;
   color: var(--windrose-text-primary);
@@ -4425,7 +4472,7 @@ button.windrose-sel-links-toggle,
   max-height: 28px;
   min-width: unset;
   max-width: unset;
-  background: oklch(25% 0 0deg / 0.3);
+  background: oklch(from var(--windrose-sel-well) l c h/0.3);
   border: 1px solid transparent;
   border-radius: 3px;
   color: var(--windrose-text-secondary);
@@ -4451,7 +4498,7 @@ button.windrose-sel-links-toggle,
   border-color: var(--windrose-border-secondary);
 }
 .windrose-sel-links-toggle.expanded {
-  background: oklch(25% 0 0deg / 0.5);
+  background: oklch(from var(--windrose-sel-well) l c h/0.5);
   border-color: var(--windrose-border-secondary);
 }
 .windrose-sel-links-panel {
@@ -4462,7 +4509,7 @@ button.windrose-sel-links-toggle,
 }
 .windrose-sel-links-panel .windrose-sel-action-btn {
   padding: 4px 4px;
-  background: oklch(25% 0 0deg / 0.3);
+  background: oklch(from var(--windrose-sel-well) l c h/0.3);
 }
 .windrose-sel-resize-row {
   display: flex;
@@ -4537,7 +4584,7 @@ button.windrose-sel-links-toggle,
 .windrose-sel-toggle-slider {
   position: absolute;
   inset: 0;
-  background: oklch(25% 0 0deg / 0.6);
+  background: oklch(from var(--windrose-sel-well) l c h/0.6);
   border: 1px solid var(--windrose-border-primary);
   border-radius: 7px;
   transition: background 0.15s;
@@ -4566,7 +4613,7 @@ input.windrose-sel-radius-input,
   height: 22px;
   padding: 2px 4px;
   font-size: 11px;
-  background: oklch(25% 0 0deg / 0.4);
+  background: oklch(from var(--windrose-sel-well) l c h/0.4);
   border: 1px solid var(--windrose-border-primary);
   border-radius: 3px;
   color: var(--windrose-text-primary);
@@ -4598,7 +4645,7 @@ button.windrose-sel-light-color-swatch,
   max-width: 22px;
   max-height: 22px;
   padding: 2px;
-  background: oklch(25% 0 0deg / 0.4);
+  background: oklch(from var(--windrose-sel-well) l c h/0.4);
   border: 1px solid var(--windrose-border-primary);
   border-radius: 3px;
   cursor: pointer;
@@ -4632,7 +4679,7 @@ button.windrose-sel-icon-btn,
   min-height: 24px;
   max-width: 24px;
   max-height: 24px;
-  background: oklch(25% 0 0deg / 0.6);
+  background: oklch(from var(--windrose-sel-well) l c h/0.6);
   border: 1px solid oklch(33% 0 0deg / 0.6);
   border-radius: 3px;
   cursor: pointer;
@@ -4809,7 +4856,7 @@ button.windrose-sel-icon-btn,
   min-width: 0;
   height: 26px;
   padding: 2px 6px;
-  background: oklch(25% 0 0deg / 0.4);
+  background: oklch(from var(--windrose-sel-well) l c h/0.4);
   border: 1px solid oklch(from var(--windrose-border-primary) l c h/0.35);
   border-radius: 3px;
   color: var(--windrose-text-primary);
@@ -4851,7 +4898,7 @@ button.windrose-sel-icon-btn,
   min-height: 28px;
   padding: 4px 8px;
   min-width: unset;
-  background: oklch(25% 0 0deg / 0.25);
+  background: oklch(from var(--windrose-sel-well) l c h/0.25);
   border: 1px solid transparent;
   border-radius: 3px;
   color: var(--windrose-text-primary);
@@ -4861,7 +4908,7 @@ button.windrose-sel-icon-btn,
 }
 .is-tablet button.windrose-party-controls-styles button:hover,
 .windrose-party-controls-styles button:hover {
-  background: oklch(30% 0 0deg / 0.4);
+  background: oklch(from var(--windrose-sel-well) l c h/0.4);
 }
 .is-tablet button.windrose-party-controls-styles button.is-active,
 .windrose-party-controls-styles button.is-active {
@@ -4899,7 +4946,7 @@ button.windrose-sel-icon-btn,
 }
 .is-tablet button.windrose-party-controls-filters-toggle:hover, button.windrose-party-controls-filters-toggle:hover, .windrose-party-controls-filters-toggle:hover {
   opacity: 1;
-  background: oklch(30% 0 0deg / 0.3);
+  background: oklch(from var(--windrose-sel-well) l c h/0.3);
 }
 
 .windrose-party-controls-field select {
@@ -4907,7 +4954,7 @@ button.windrose-sel-icon-btn,
   min-width: 0;
   height: 26px;
   padding: 2px 6px;
-  background: oklch(25% 0 0deg / 0.4);
+  background: oklch(from var(--windrose-sel-well) l c h/0.4);
   border: 1px solid oklch(from var(--windrose-border-primary) l c h/0.35);
   border-radius: 3px;
   color: var(--windrose-text-primary);
@@ -5000,7 +5047,7 @@ button.windrose-sel-icon-btn,
   min-width: 0;
   height: 26px;
   padding: 2px 6px;
-  background: oklch(25% 0 0deg / 0.4);
+  background: oklch(from var(--windrose-sel-well) l c h/0.4);
   border: 1px solid oklch(from var(--windrose-border-primary) l c h/0.35);
   border-radius: 3px;
   color: var(--windrose-text-primary);
@@ -5135,7 +5182,7 @@ button.windrose-sel-icon-btn,
   white-space: nowrap;
 }
 .is-tablet button.windrose-party-controls-nearby-row:hover, button.windrose-party-controls-nearby-row:hover, .windrose-party-controls-nearby-row:hover {
-  background: oklch(30% 0 0deg / 0.4);
+  background: oklch(from var(--windrose-sel-well) l c h/0.4);
 }
 .is-tablet button.windrose-party-controls-nearby-row.is-static, button.windrose-party-controls-nearby-row.is-static, .windrose-party-controls-nearby-row.is-static {
   cursor: default;
@@ -5864,12 +5911,13 @@ button.windrose-sel-icon-btn,
 .windrose-settings-native-modal {
   width: 520px;
   max-width: 95vw;
+  height: min(680px, 85vh);
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 .windrose-settings-native-modal .modal-content {
-  max-height: 70vh;
+  max-height: none;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -5889,6 +5937,25 @@ button.windrose-sel-icon-btn,
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+.windrose-settings-native-modal.modal .windrose-setting-row > .setting-item:not(.setting-item-heading) {
+  padding-block: var(--size-4-2);
+}
+.windrose-settings-native-modal .windrose-modal-body .setting-item-heading {
+  padding: var(--size-4-4) 0 var(--size-4-1);
+}
+.windrose-settings-native-modal .windrose-settings-delete-btn {
+  order: -1;
+  margin-inline-end: auto;
+}
+.windrose-settings-native-modal .setting-item.windrose-setting-item-vertical {
+  flex-direction: column;
+  align-items: stretch;
+}
+.windrose-settings-native-modal .setting-item.windrose-setting-item-vertical .setting-item-control {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: start;
 }
 .windrose-settings-section-header {
   margin-bottom: 12px;
@@ -6834,6 +6901,12 @@ input.windrose-color-input-as-button {
   overflow-wrap: break-word;
   border: 1px solid var(--background-modifier-border);
   margin-top: 8px;
+  /* The map outlines labels in black (textLabelRenderer), so the default
+     white text needs the outline here too to be readable */
+}
+.windrose-text-editor-preview > span {
+  -webkit-text-stroke: 2px oklch(0% 0 0deg);
+  paint-order: stroke fill;
 }
 
 .windrose-native-color-swatches {
@@ -6925,7 +6998,9 @@ input.windrose-color-input-as-button {
   width: 100%;
   height: 100%;
   pointer-events: none;
-  z-index: 15; /* Above drawing/objects, below UI controls */
+  /* Above the canvas, below every map control: the left rail and its drawer
+     (.windrose-edge-rail-root, z-index 9) included. */
+  z-index: 8;
   overflow: hidden;
 }
 
@@ -7302,6 +7377,14 @@ button.windrose-fow-tool-btn:disabled svg,
   display: flex;
 }
 
+/* An open flyout must sit above the map's floating controls (expand, compass,
+   zoom, recenter: .windrose-controls, z-index 100), which otherwise paint over
+   a wide panel in a narrow pane and take its clicks. Closed, the rail stays low
+   so it never covers other canvas chrome. */
+.windrose-edge-rail-root.is-open {
+  z-index: 101;
+}
+
 .windrose-edge-rail {
   width: 40px;
   height: 100%;
@@ -7454,6 +7537,15 @@ button.windrose-edge-rail-btn.on {
   letter-spacing: 0.5px;
 }
 
+.windrose-region-panel-empty {
+  max-width: 160px;
+  padding: 4px 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--windrose-text-muted);
+  white-space: normal;
+}
+
 .is-tablet button.windrose-region-item,
 button.windrose-region-item {
   display: flex;
@@ -7466,8 +7558,9 @@ button.windrose-region-item {
   color: var(--windrose-text-primary);
   cursor: pointer;
   font-size: 11px;
+  width: 100%;
   min-width: 80px;
-  max-width: 160px;
+  height: auto;
   transition: all 150ms ease;
   white-space: nowrap;
 }
@@ -7538,6 +7631,10 @@ button.windrose-region-visibility-btn {
   color: var(--windrose-text-muted);
   cursor: pointer;
   padding: 0 2px;
+  /* Obsidian's button height and shadow would make it taller than its row. */
+  height: auto;
+  min-height: 0;
+  box-shadow: none;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -7700,6 +7797,8 @@ button.windrose-ladder-chip,
 button.windrose-ladder-chip:hover,
 .windrose-ladder-chip:hover {
   background: var(--windrose-bg-tertiary);
+  /* Explicit: a host surface may set a light text colour the light hover fill would swallow. */
+  color: var(--windrose-text-primary);
   text-decoration: none;
 }
 
@@ -7726,6 +7825,14 @@ button.windrose-ladder-chip.is-locked,
   border-color: oklch(from var(--windrose-border-primary) l c h/0.8);
 }
 
+/* Lock set deeper than the camera: not the rung being edited right now. */
+.is-tablet button.windrose-ladder-chip.is-lock-paused,
+button.windrose-ladder-chip.is-lock-paused,
+.windrose-ladder-chip.is-lock-paused {
+  border-style: dashed;
+  border-color: oklch(from var(--windrose-border-primary) l c h/0.5);
+}
+
 .is-tablet button.windrose-ladder-lock,
 button.windrose-ladder-lock {
   display: inline-flex;
@@ -7749,6 +7856,10 @@ button.windrose-ladder-lock:hover {
 .is-tablet button.windrose-ladder-lock.is-locked,
 button.windrose-ladder-lock.is-locked {
   color: var(--windrose-gold-bright);
+}
+.is-tablet button.windrose-ladder-lock.is-locked.is-paused,
+button.windrose-ladder-lock.is-locked.is-paused {
+  opacity: 0.55;
 }
 
 .windrose-ladder-readout {
@@ -8103,7 +8214,7 @@ body {
   display: flex;
   justify-content: center;
   padding: 12px;
-  background: oklch(0% 0 0deg / 0.3);
+  background: var(--windrose-bg-secondary);
   border-radius: 6px;
 }
 .windrose-layer-preview-btn {
@@ -8114,7 +8225,9 @@ body {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  background: oklch(0% 0 0deg / 0.7);
+  /* Theme surfaces: the text is the theme's, so a fixed dark pill was
+     dark on dark in the light theme */
+  background: var(--windrose-bg-primary);
   border: 2px solid oklch(from var(--windrose-border-primary) l c h/0.6);
   border-radius: 17.5px;
   color: var(--windrose-text-primary);
@@ -8227,11 +8340,6 @@ body {
 }
 .windrose-reroll-confirm-buttons.windrose-reroll-three-buttons {
   justify-content: center;
-}
-
-.windrose-reroll-warning.windrose-reroll-warning {
-  color: var(--text-error, #e74c3c);
-  font-weight: 500;
 }
 
 .windrose-btn {
@@ -8699,6 +8807,14 @@ body {
 }
 
 /* ===========================================
+ * Export as Image Modal
+ * =========================================== */
+/* Obsidian pads headings for setting groups; these rows are not in one. */
+.windrose-export-image-modal .setting-item-heading {
+  padding-inline: 0;
+}
+
+/* ===========================================
  * Insert Map Modal
  * =========================================== */
 .windrose-insert-map-modal {
@@ -8900,6 +9016,9 @@ body {
 
 .windrose-dungeon-style-btn {
   flex: 1;
+  /* Swatches sit under the label, not run into it */
+  flex-direction: column;
+  height: auto;
   min-width: 70px;
   padding: 10px 12px;
   border: 2px solid var(--background-modifier-border);
@@ -8935,7 +9054,15 @@ body {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  border: 1px solid var(--background-modifier-border);
+  /* Muted text colour, not the border token: a dark wall or water dot
+     vanished against the dark theme's button. */
+  border: 1px solid var(--text-muted);
+}
+
+/* Settings > Dungeon generation: the same for the native color pickers. */
+.windrose-dungeon-colors input[type=color] {
+  border-radius: var(--radius-s);
+  box-shadow: 0 0 0 1px var(--text-muted);
 }
 
 .windrose-dungeon-distance-row {
@@ -8943,6 +9070,18 @@ body {
   gap: 8px;
   align-items: center;
   margin-top: 8px;
+  font-size: var(--font-ui-small);
+}
+
+/* The advanced options make the modal taller than the window: the actions
+   stay pinned to the bottom of the scrolling modal. */
+.windrose-insert-dungeon-modal > .windrose-modal-buttons {
+  position: sticky;
+  /* Into the modal's bottom padding, so nothing scrolls by beneath it */
+  bottom: calc(-1 * var(--size-4-4));
+  z-index: 1;
+  padding-bottom: var(--size-4-4);
+  background: var(--modal-background);
 }
 
 .windrose-dungeon-distance-row input[type=number] {
@@ -9312,6 +9451,18 @@ input.windrose-ladder-number {
   padding: 0 0 var(--size-4-2);
 }
 
+/* Create/edit object > Icon library: the shared icon picker is a 252px popover
+   by default; inline in the modal it fills the modal width instead of leaving
+   the right half blank and wrapping the category chips into many rows. */
+.windrose-icon-picker-container .windrose-icon-picker {
+  width: auto;
+  box-shadow: none;
+  animation: none;
+}
+.windrose-icon-picker-container .windrose-icon-picker .windrose-icon-picker-grid {
+  max-height: 280px;
+}
+
 .windrose-content-pack-modal .windrose-content-pack-tabs {
   display: flex;
   gap: 8px;
@@ -9492,6 +9643,7 @@ input.windrose-ladder-number {
 }
 .windrose-add-tiles-modal .windrose-wz-src {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   align-items: flex-start;
   padding: 13px;
@@ -9509,6 +9661,12 @@ input.windrose-ladder-number {
 }
 .windrose-add-tiles-modal .windrose-wz-src .windrose-wz-src-main {
   flex: 1;
+  min-width: 0;
+}
+.windrose-add-tiles-modal .windrose-wz-src > .windrose-wz-folderin,
+.windrose-add-tiles-modal .windrose-wz-src > .windrose-wz-packprev {
+  flex-basis: 100%;
+  margin-top: 0;
 }
 .windrose-add-tiles-modal .windrose-wz-src .windrose-wz-src-title {
   font-size: 13.5px;
@@ -9575,6 +9733,7 @@ input.windrose-ladder-number {
   padding: 2px 7px;
   border-radius: 999px;
   margin-top: 7px;
+  white-space: nowrap;
   color: var(--color-green);
   border: 1px solid var(--color-green);
 }
@@ -9583,6 +9742,23 @@ input.windrose-ladder-number {
 }
 .windrose-add-tiles-modal .windrose-wz-folderin input {
   width: 100%;
+}
+.windrose-add-tiles-modal .windrose-wz-folderin input[type=file] {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+.windrose-add-tiles-modal .windrose-wz-folderin input[type=file]::file-selector-button {
+  margin-inline-end: 10px;
+  padding: var(--size-4-1) var(--size-4-3);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--button-radius, var(--radius-s));
+  background: var(--interactive-normal);
+  color: var(--text-normal);
+  font: inherit;
+  cursor: pointer;
+}
+.windrose-add-tiles-modal .windrose-wz-folderin input[type=file]::file-selector-button:hover {
+  background: var(--interactive-hover);
 }
 .windrose-add-tiles-modal .windrose-wz-packprev {
   margin-top: 8px;
@@ -9776,9 +9952,9 @@ input.windrose-ladder-number {
 .windrose-onb-overlay {
   position: absolute;
   inset: 0;
-  z-index: 60;
+  z-index: 2200;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   background: color-mix(in srgb, var(--background-primary) 94%, transparent);
   backdrop-filter: blur(2px);
@@ -9791,6 +9967,9 @@ input.windrose-ladder-number {
 }
 
 .windrose-onb-card {
+  position: sticky;
+  top: 16px;
+  margin-top: 16px;
   width: min(440px, 100% - 32px);
   max-height: calc(100% - 32px);
   display: flex;
@@ -9871,7 +10050,8 @@ input.windrose-ladder-number {
   overflow-y: auto;
   scrollbar-width: thin;
   overscroll-behavior: contain;
-  padding: 12px 0 4px;
+  padding: 12px 4px 4px;
+  margin-inline: -4px;
 }
 
 .windrose-onb-prompt {
@@ -9907,6 +10087,8 @@ input.windrose-ladder-number {
   cursor: pointer;
   box-shadow: none;
   height: auto;
+  width: 100%;
+  white-space: normal;
 }
 .windrose-onb-option:hover {
   border-color: var(--interactive-accent);
@@ -9977,6 +10159,18 @@ input.windrose-ladder-number {
 .windrose-onb-foot .windrose-onb-btn {
   padding: 6px 16px;
   font-size: 12.5px;
+}
+
+.windrose-onb-anchor {
+  display: none;
+}
+
+.windrose-onb-option:focus-visible,
+.windrose-onb-skip:focus-visible,
+.windrose-onb-btn:focus-visible,
+.windrose-onb-feature-row input[type=checkbox]:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
 }
 
 .windrose-whatsnew {
@@ -10109,8 +10303,15 @@ input.windrose-ladder-number {
   padding: 8px 14px;
   box-shadow: 0 4px 12px oklch(0% 0 0deg / 0.4);
   white-space: nowrap;
+  /* Stays inside the map frame and clear of its side rails: the name and the
+     trailing hint truncate, nothing else shrinks. */
+  max-width: calc(100% - 96px);
+  overflow: hidden;
   pointer-events: auto;
   z-index: 1000;
+}
+.windrose-floating-bar > * {
+  flex-shrink: 0;
 }
 .windrose-floating-bar-btn {
   padding: 4px 10px;
@@ -10131,6 +10332,13 @@ input.windrose-ladder-number {
 }
 .windrose-floating-bar-btn.is-accent {
   color: var(--text-accent);
+}
+.windrose-floating-bar > span.windrose-floating-bar-label:last-of-type,
+.windrose-floating-bar > .windrose-floating-bar-name {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .windrose-floating-bar-label {
   color: var(--text-muted);
@@ -10819,6 +11027,8 @@ button.windrose-dock-panel-collapse:hover {
 .windrose-dock-layer-row {
   border-bottom: 1px solid oklch(from var(--windrose-border-primary) l c h/0.15);
   cursor: pointer;
+  /* Rows are click and drag targets; dragging one must not select its text */
+  user-select: none;
   transition: background 0.1s ease;
 }
 .windrose-dock-layer-row:hover {
@@ -10944,6 +11154,8 @@ button.windrose-dock-panel-collapse:hover {
 
 .windrose-dock-layer-actions {
   display: flex;
+  /* Wrap rather than push Delete past the drawer's clipped edge */
+  flex-wrap: wrap;
   gap: 2px;
 }
 
@@ -10999,7 +11211,9 @@ button.windrose-dock-panel-collapse:hover {
    ========================================================================== */
 .windrose-dock-board-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 4px;
   padding: 4px 6px;
   border-bottom: 1px solid oklch(from var(--windrose-border-primary) l c h/0.2);
@@ -11024,6 +11238,7 @@ button.windrose-dock-panel-collapse:hover {
 
 .windrose-dock-floor-row {
   display: flex;
+  user-select: none;
   align-items: center;
   gap: 8px;
   padding: 7px 10px;
@@ -11085,9 +11300,11 @@ button.windrose-dock-panel-collapse:hover {
   scrollbar-width: thin;
 }
 
-/* Board (floor) switcher — a compact dropdown, not a button row. */
+/* Board (floor) switcher — a compact dropdown, not a button row. It takes
+   its own row: beside the four floor actions in the 198px drawer it clipped
+   names like "Ground Floor" mid-word. */
 .windrose-dock-board-select {
-  flex: 1;
+  flex: 1 1 100%;
   min-width: 0;
   background: var(--windrose-bg-secondary);
   color: var(--windrose-text-primary);
@@ -11243,10 +11460,12 @@ button.windrose-dock-panel-collapse:hover {
   height: 34px;
 }
 :is(.windrose-dock-right, .windrose-floating-panel-content, .windrose-edge-rail-drawer-body) .windrose-color-picker {
-  /* Flatten opacity into single compact row: Label ──── Value */
+  /* Label · value on one row, the slider full width below it (squeezed
+     beside them it was too short to drag) */
 }
 :is(.windrose-dock-right, .windrose-floating-panel-content, .windrose-edge-rail-drawer-body) .windrose-color-picker .windrose-color-opacity-section {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-top: 8px;
@@ -11277,18 +11496,20 @@ button.windrose-dock-panel-collapse:hover {
   min-width: 28px;
 }
 :is(.windrose-dock-right, .windrose-floating-panel-content, .windrose-edge-rail-drawer-body) .windrose-color-picker .windrose-color-opacity-slider {
-  flex: 1;
+  flex: 1 1 100%;
   min-width: 0;
-  height: 3px;
+  height: 6px;
+  /* Keep the thumb off the drawer edge at 0% and 100% */
+  margin: 4px 7px;
 }
 :is(.windrose-dock-right, .windrose-floating-panel-content, .windrose-edge-rail-drawer-body) .windrose-color-picker .windrose-color-opacity-slider::-webkit-slider-thumb {
-  width: 10px;
-  height: 10px;
+  width: 14px;
+  height: 14px;
   border-width: 1px;
 }
 :is(.windrose-dock-right, .windrose-floating-panel-content, .windrose-edge-rail-drawer-body) .windrose-color-picker .windrose-color-opacity-slider::-moz-range-thumb {
-  width: 10px;
-  height: 10px;
+  width: 14px;
+  height: 14px;
   border-width: 1px;
 }
 
@@ -12106,14 +12327,6 @@ button.windrose-dock-settings-btn:hover {
    tablets and desktop are untouched. No layout redesign belongs here.
    ============================================ */
 .is-phone {
-  /* Horizontal tool palette: wrap onto extra rows instead of running off the
-     right edge. Wrapping (not overflow-x scrolling) keeps the sub-tool flyouts,
-     which are absolutely positioned children, from being clipped. */
-}
-.is-phone .windrose-tool-palette:not(.windrose-tool-palette-vertical) {
-  flex-wrap: wrap;
-}
-.is-phone {
   /* Block-mode tile drawer: as a 240px flex item it leaves the map a 40-70px
      sliver while open. Cap its in-flow box at the folded ribbon width (46px,
      BlockTileDrawer ribbonWidth; max-width beats the inline width) so the folded
@@ -12153,8 +12366,19 @@ button.windrose-dock-settings-btn:hover {
      Obsidian's stacked phone buttons leave the scrolling body ~180px tall.
      The phone modal is already bounded by the screen, so drop the cap. */
 }
+.is-phone .windrose-settings-native-modal {
+  height: 100%;
+}
 .is-phone .windrose-settings-native-modal .modal-content {
   max-height: none;
+}
+.is-phone .windrose-settings-native-modal .modal-button-container {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+.is-phone .windrose-settings-native-modal .modal-button-container button {
+  flex: 1 1 auto;
+  width: auto;
 }
 .is-phone {
   /* Four style buttons in one row clip their label and swatches; go two by two. */
