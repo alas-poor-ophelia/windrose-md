@@ -238,6 +238,8 @@ button.windrose-dock-panel-collapse {
 .windrose-dock-layer-row {
   border-bottom: 1px solid oklch(from var(--windrose-border-primary) l c h / 0.15);
   cursor: pointer;
+  /* Rows are click and drag targets; dragging one must not select its text */
+  user-select: none;
   transition: background 0.1s ease;
 
   &:hover {
@@ -436,7 +438,9 @@ button.windrose-dock-panel-collapse {
    ========================================================================== */
 .windrose-dock-board-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 4px;
   padding: 4px 6px;
   border-bottom: 1px solid oklch(from var(--windrose-border-primary) l c h / 0.2);
@@ -462,6 +466,7 @@ button.windrose-dock-panel-collapse {
 
 .windrose-dock-floor-row {
   display: flex;
+  user-select: none;
   align-items: center;
   gap: 8px;
   padding: 7px 10px;
@@ -528,9 +533,11 @@ button.windrose-dock-panel-collapse {
   scrollbar-width: thin;
 }
 
-/* Board (floor) switcher — a compact dropdown, not a button row. */
+/* Board (floor) switcher — a compact dropdown, not a button row. It takes
+   its own row: beside the four floor actions in the 198px drawer it clipped
+   names like "Ground Floor" mid-word. */
 .windrose-dock-board-select {
-  flex: 1;
+  flex: 1 1 100%;
   min-width: 0;
   background: var(--windrose-bg-secondary);
   color: var(--windrose-text-primary);
@@ -697,9 +704,11 @@ button.windrose-dock-panel-collapse {
     height: 34px;
   }
 
-  /* Flatten opacity into single compact row: Label ──── Value */
+  /* Label · value on one row, the slider full width below it (squeezed
+     beside them it was too short to drag) */
   .windrose-color-opacity-section {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     margin-top: 8px;
@@ -732,19 +741,21 @@ button.windrose-dock-panel-collapse {
   }
 
   .windrose-color-opacity-slider {
-    flex: 1;
+    flex: 1 1 100%;
     min-width: 0;
-    height: 3px;
+    height: 6px;
+    /* Keep the thumb off the drawer edge at 0% and 100% */
+    margin: 4px 7px;
 
     &::-webkit-slider-thumb {
-      width: 10px;
-      height: 10px;
+      width: 14px;
+      height: 14px;
       border-width: 1px;
     }
 
     &::-moz-range-thumb {
-      width: 10px;
-      height: 10px;
+      width: 14px;
+      height: 14px;
       border-width: 1px;
     }
   }
