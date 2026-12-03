@@ -789,6 +789,8 @@ button.windrose-ladder-chip,
 button.windrose-ladder-chip:hover,
 .windrose-ladder-chip:hover {
   background: var(--windrose-bg-tertiary);
+  /* Explicit: a host surface may set a light text colour the light hover fill would swallow. */
+  color: var(--windrose-text-primary);
   text-decoration: none;
 }
 
