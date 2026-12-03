@@ -1,5 +1,5 @@
 import type { Setting, SettingDefinitionItem, SettingGroupItem } from 'obsidian';
-import { Notice, Platform } from 'obsidian';
+import { Notice, Platform, Scope } from 'obsidian';
 import type { WindroseFeature } from '#types/settings/settings.types';
 import type { DungeonStyleName, DungeonStyleColors } from '#types/core/map.types';
 import type { InstalledPack } from '#types/content-packs/contentPack.types';
@@ -658,7 +658,7 @@ function shortcutRow(tab: SettingsTabThis, action: ShortcutAction): SettingGroup
     desc: action.scope,
     render: (setting) => {
       const shortcuts = tab.plugin.settings.keyboardShortcuts ?? {};
-      const currentKey = shortcuts[action.id] || DEFAULT_SHORTCUTS[action.id] || '';
+      let currentKey = shortcuts[action.id] || DEFAULT_SHORTCUTS[action.id] || '';
 
       const kbdEl = setting.controlEl.createDiv({ cls: 'windrose-kbd-container' }).createEl('kbd', {
         text: formatKeyLabel(currentKey),
@@ -682,6 +682,9 @@ function shortcutRow(tab: SettingsTabThis, action: ShortcutAction): SettingGroup
       const captureWin = kbdEl.ownerDocument.defaultView ?? window;
       let isCapturing = false;
       let activeHandler: ((e: KeyboardEvent) => void) | null = null;
+      // While capturing, this scope owns Escape: Obsidian's keymap handles it
+      // before any DOM listener and would leave the settings page.
+      let captureScope: Scope | null = null;
 
       kbdEl.addEventListener('click', () => {
         if (isCapturing) return;
@@ -689,18 +692,23 @@ function shortcutRow(tab: SettingsTabThis, action: ShortcutAction): SettingGroup
         kbdEl.textContent = 'Press a key...';
         kbdEl.setCssStyles({ color: 'var(--text-accent)', borderColor: 'var(--text-accent)' });
 
+        const stopCapture = (shownKey: string): void => {
+          kbdEl.textContent = formatKeyLabel(shownKey);
+          kbdEl.setCssStyles({ color: '', borderColor: 'var(--background-modifier-border)' });
+          isCapturing = false;
+          captureWin.removeEventListener('keydown', captureHandler, true);
+          activeHandler = null;
+          if (captureScope != null) tab.app.keymap.popScope(captureScope);
+          captureScope = null;
+        };
+
         const captureHandler = (e: KeyboardEvent): void => {
           e.preventDefault();
           e.stopPropagation();
 
-          if (e.key === 'Escape') {
-            kbdEl.textContent = formatKeyLabel(currentKey);
-            kbdEl.setCssStyles({ color: '', borderColor: 'var(--background-modifier-border)' });
-            isCapturing = false;
-            captureWin.removeEventListener('keydown', captureHandler, true);
-            activeHandler = null;
-            return;
-          }
+          // Escape is left to captureScope, which must still be pushed when
+          // the keymap sees the key.
+          if (e.key === 'Escape') return;
 
           if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
 
@@ -713,20 +721,30 @@ function shortcutRow(tab: SettingsTabThis, action: ShortcutAction): SettingGroup
           else if (e.key.length === 1) newKey += e.key.toLowerCase();
           else newKey += e.key;
 
+          // Map shortcuts all live in one key space; a key bound twice would
+          // silently trigger only the first action, so refuse it.
+          const bound = tab.plugin.settings.keyboardShortcuts ?? {};
+          const clash = SHORTCUT_ACTIONS.find(other => other.id !== action.id &&
+            (bound[other.id] || DEFAULT_SHORTCUTS[other.id] || '').toLowerCase() === newKey.toLowerCase());
+          if (clash != null) {
+            new Notice(`${formatKeyLabel(newKey)} is already used by "${clash.label}". Choose another key.`);
+            stopCapture(currentKey);
+            return;
+          }
+
           tab.plugin.settings.keyboardShortcuts ??= Object.assign({}, DEFAULT_SHORTCUTS);
           tab.plugin.settings.keyboardShortcuts[action.id] = newKey;
           tab.settingsChanged = true;
           void tab.plugin.saveSettings();
-
-          kbdEl.textContent = formatKeyLabel(newKey);
-          kbdEl.setCssStyles({ color: '', borderColor: 'var(--background-modifier-border)' });
-          isCapturing = false;
-          captureWin.removeEventListener('keydown', captureHandler, true);
-          activeHandler = null;
+          currentKey = newKey;
+          stopCapture(newKey);
         };
 
         activeHandler = captureHandler;
         captureWin.addEventListener('keydown', captureHandler, true);
+        captureScope = new Scope(tab.app.scope);
+        captureScope.register(null, 'Escape', () => { stopCapture(currentKey); return false; });
+        tab.app.keymap.pushScope(captureScope);
       });
 
       setting.addExtraButton(btn => btn
@@ -745,6 +763,7 @@ function shortcutRow(tab: SettingsTabThis, action: ShortcutAction): SettingGroup
         if (activeHandler != null) {
           captureWin.removeEventListener('keydown', activeHandler, true);
         }
+        if (captureScope != null) tab.app.keymap.popScope(captureScope);
       };
     }
   };
