@@ -19,7 +19,8 @@ import { useState } from 'preact/hooks';
 import type { VNode } from 'preact';
 import { useModalShell, useAppearance } from '../../context/MapSettingsContext';
 import { useApp } from '../../context/AppContext';
-import { saveMapImageToVault } from '../../persistence/exportOperations';
+import { exportLadderFor, saveMapImageToVault } from '../../persistence/exportOperations';
+import { deepestAuthoredRungOfLayers } from '../../core/lodFlags';
 import { ExportImageModal } from '../modals/ExportImageModal';
 import { SettingItem, SettingHeading } from './SettingItem';
 import { NativeToggle } from './NativeControls';
@@ -47,7 +48,12 @@ function PreferencesTab(): VNode {
       return;
     }
 
-    const options = await new ExportImageModal(app, { mapData, visibility: layerVisibility }).openAndGetValue();
+    // Detail-levels map: offer the levels holding content, defaulting to the one on screen.
+    const ladder = exportLadderFor(mapData, geometry);
+    const levels = ladder !== null
+      ? { current: ladder.activeLevel(mapData.viewState?.zoom ?? 1), deepest: deepestAuthoredRungOfLayers(mapData.layers) }
+      : undefined;
+    const options = await new ExportImageModal(app, { mapData, visibility: layerVisibility, ...(levels !== undefined ? { levels } : {}) }).openAndGetValue();
     if (options == null) return;
 
     setIsExporting(true);

@@ -450,6 +450,16 @@ function levelZeroElementsOnly(mapData: MapData): MapData {
 }
 
 /**
+ * The rung a ladder export paints: the requested level, capped at the deepest
+ * rung holding content on the exported layers (a deeper rung adds no detail,
+ * only pixels), or that deepest rung when no level is requested.
+ */
+function exportRungFor(requested: number | undefined, deepestAuthored: number): number {
+  if (requested === undefined || !Number.isFinite(requested)) return deepestAuthored;
+  return Math.max(0, Math.min(Math.floor(requested), deepestAuthored));
+}
+
+/**
  * Export map as PNG image
  */
 async function exportMapAsImage(
@@ -472,13 +482,14 @@ async function exportMapAsImage(
     ? mapData
     : { ...mapData, activeLayerId: exportLayers[exportLayers.length - 1].id };
 
-  // Deep export (design 06 s19 item 8): paint the deepest rung holding depth
-  // content (rung cells or homed elements) on the exported layers. A
-  // quarantined or non-ladder map renders level 0 as usual. The frame is
-  // measured at the rung that will be painted, so elements the band rule hides
-  // there leave no blank margin.
+  // Deep export (design 06 s19 item 8): paint the chosen rung (the dialog
+  // offers the current one), capped at the deepest rung holding depth content
+  // (rung cells or homed elements) on the exported layers; with no choice,
+  // that deepest rung. A quarantined or non-ladder map renders level 0 as
+  // usual. The frame is measured at the rung that will be painted, so
+  // elements the band rule hides there leave no blank margin.
   const ladder = exportLadderFor(mapData, geometry);
-  const deepLevel = ladder !== null ? deepestAuthoredRungOfLayers(exportLayers) : 0;
+  const deepLevel = ladder !== null ? exportRungFor(options.level, deepestAuthoredRungOfLayers(exportLayers)) : 0;
   const frameAt = (level: number): { bounds: BoundingBox; zoom: number } | null => {
     const content = level > 0 && ladder !== null
       ? calculateExportBounds(mapData, exportLayers, geometry, ladder, level)
@@ -591,4 +602,4 @@ async function saveMapImageToVault(
 // Exports
 // ===========================================
 
-export { calculateContentBounds, calculateExportBounds, exportLadderFor, exportZoomForLevel, exportViewStateForBounds, getExportTheme, saveMapImageToVault };
+export { calculateContentBounds, calculateExportBounds, exportLadderFor, exportRungFor, exportZoomForLevel, exportViewStateForBounds, getExportTheme, saveMapImageToVault };

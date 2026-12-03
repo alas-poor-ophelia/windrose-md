@@ -8,7 +8,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { Platform } from "obsidian";
 
-import { exportZoomForLevel } from "../../../src/persistence/exportOperations";
+import { exportRungFor, exportZoomForLevel } from "../../../src/persistence/exportOperations";
 import { deepestAuthoredRungOfLayers } from "../../../src/core/lodFlags";
 import { LADDER_DEFAULTS, crossingZoom } from "../../../src/geometry/core/lattice";
 
@@ -70,5 +70,21 @@ describe("exportZoomForLevel", () => {
     const mobileZoom = exportZoomForLevel(params.maxLevel, params, w, h);
     expect(Math.ceil(w * mobileZoom) * Math.ceil(h * mobileZoom)).toBeLessThanOrEqual(8_000_000);
     expect(mobileZoom).toBeLessThan(zoom);
+  });
+});
+
+describe("exportRungFor (the level the export dialog chose)", () => {
+  it("with no choice paints the deepest authored rung", () => {
+    expect(exportRungFor(undefined, 2)).toBe(2);
+  });
+
+  it("paints the chosen rung, level 0 included", () => {
+    expect(exportRungFor(0, 2)).toBe(0);
+    expect(exportRungFor(1, 2)).toBe(1);
+  });
+
+  it("never paints deeper than the deepest authored rung", () => {
+    expect(exportRungFor(3, 1)).toBe(1);
+    expect(exportRungFor(2, 0)).toBe(0);
   });
 });

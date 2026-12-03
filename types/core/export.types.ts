@@ -51,4 +51,10 @@ export interface ExportImageOptions {
   visibility: LayerVisibility;
   /** Padding in world units added around the content bounds */
   buffer?: number;
+  /**
+   * Detail level (ladder rung) to paint on a detail-levels map, capped at the
+   * deepest rung holding content. Absent: that deepest rung. Ignored on
+   * classic maps.
+   */
+  level?: number;
 }

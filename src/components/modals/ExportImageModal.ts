@@ -21,6 +21,12 @@ interface ExportImageModalConfig {
   mapData: MapData;
   /** Current live content visibility; seeds the content toggles */
   visibility: LayerVisibility;
+  /**
+   * Detail-levels map: the camera's level (the default choice) and the deepest
+   * level holding content (the last one offered). Absent on classic maps, or
+   * when nothing sits below level 0: no level choice is shown.
+   */
+  levels?: { current: number; deepest: number };
 }
 
 /** Content categories the export renderer honours, in display order */
@@ -29,7 +35,7 @@ const CONTENT_TOGGLES: { key: keyof LayerVisibility; name: string; desc: string;
   { key: 'objects', name: 'Objects', desc: 'Include placed objects', hexOnly: false },
   { key: 'textLabels', name: 'Text labels', desc: 'Include text labels', hexOnly: false },
   { key: 'regions', name: 'Regions', desc: 'Include named region fills', hexOnly: true },
-  { key: 'outlines', name: 'Outlines', desc: 'Include hex outlines', hexOnly: true }
+  { key: 'outlines', name: 'Outlines', desc: 'Include drawn outline shapes', hexOnly: true }
 ];
 
 class ExportImageModal extends Modal {
@@ -37,6 +43,8 @@ class ExportImageModal extends Modal {
   private visibility: LayerVisibility;
   private included: Set<LayerId>;
   private opacities: Map<LayerId, number>;
+  private levels: { current: number; deepest: number } | null;
+  private level: number | undefined;
   private resolved: boolean;
   private resolvePromise!: (value: ExportImageOptions | null) => void;
   private exportButton: HTMLButtonElement | null = null;
@@ -47,6 +55,8 @@ class ExportImageModal extends Modal {
     this.visibility = { ...config.visibility };
     this.included = new Set(getDefaultExportLayers(config.mapData).map(layer => layer.id));
     this.opacities = new Map(getLayersOrdered(config.mapData).map(layer => [layer.id, 1]));
+    this.levels = config.levels !== undefined && config.levels.deepest > 0 ? config.levels : null;
+    this.level = this.levels !== null ? Math.min(this.levels.current, this.levels.deepest) : undefined;
     this.resolved = false;
   }
 
@@ -72,6 +82,20 @@ class ExportImageModal extends Modal {
         .addToggle(toggle => {
           toggle.setValue(this.visibility[toggleDef.key] !== false);
           toggle.onChange(value => { this.visibility[toggleDef.key] = value; });
+        });
+    }
+
+    const levels = this.levels;
+    if (levels !== null) {
+      new Setting(contentEl)
+        .setName('Detail level')
+        .setDesc('The level to draw. Deeper levels show finer detail and make a larger image.')
+        .addDropdown(dropdown => {
+          for (let level = 0; level <= levels.deepest; level++) {
+            dropdown.addOption(String(level), level === levels.current ? `L${level} (current)` : `L${level}`);
+          }
+          dropdown.setValue(String(this.level ?? levels.deepest));
+          dropdown.onChange(value => { this.level = Number(value); });
         });
     }
 
@@ -124,7 +148,8 @@ class ExportImageModal extends Modal {
   private buildOptions(): ExportImageOptions {
     return {
       layers: [...this.included].map(id => ({ id, opacity: this.opacities.get(id) ?? 1 })),
-      visibility: { ...this.visibility }
+      visibility: { ...this.visibility },
+      ...(this.level !== undefined ? { level: this.level } : {})
     };
   }
 
