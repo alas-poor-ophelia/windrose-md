@@ -348,6 +348,18 @@ function addBoard(mapData: MapData, name: string | null = null): MapData {
 }
 
 /**
+ * True when the layer holds anything the user made: cells (any rung), edges,
+ * curves, objects, labels, tiles, walls/paths, terrain strokes or fog.
+ */
+function layerHasContent(layer: MapLayer): boolean {
+  return layer.cells.length > 0 || layer.curves.length > 0 || layer.edges.length > 0 ||
+    layer.objects.length > 0 || layer.textLabels.length > 0 || layer.fogOfWar != null ||
+    (layer.tiles?.length ?? 0) > 0 || (layer.wallPaths?.length ?? 0) > 0 ||
+    (layer.terrainStrokes?.length ?? 0) > 0 ||
+    Object.values(layer.levels ?? {}).some(cells => cells.length > 0);
+}
+
+/**
  * Remove a board (floor) and all its layers. Refuses to remove the last board
  * or to leave the map with zero layers. Reassigns active board/layer if needed.
  */
@@ -1080,7 +1092,7 @@ function needsMigration(mapData: MapData | LegacyMapData | null | undefined): bo
 export { generateLayerId, getActiveLayer, getLayersOrdered, getLayerById, getLayerIndex, getLayerBelow, updateLayer, updateActiveLayer, setActiveLayer, addLayer, cloneLayer, removeLayer, reorderLayers, // Ladder levels (the only `levels` reader/writer)
   authoredCells, allAuthoredCells, authoredLevels, setLevelCells, normaliseLevels, levelsShapeIsValid,
   migrateToLayerSchema, needsMigration, LAYER_SCHEMA_VERSION, // Board (floor) projection
-  DEFAULT_BOARD_ID, layerBoardId, getBoardsOrdered, getActiveBoardId, getBoardLayers, getActiveBoardLayers, getBoardBelow, updateBoard, getRenderLayers, getExportLayers, getDefaultExportLayers, ensureBoards, addBoard, removeBoard, setActiveBoard, promoteToStrata, setLayerMode };
+  DEFAULT_BOARD_ID, layerBoardId, getBoardsOrdered, getActiveBoardId, getBoardLayers, getActiveBoardLayers, getBoardBelow, updateBoard, getRenderLayers, getExportLayers, getDefaultExportLayers, ensureBoards, addBoard, removeBoard, layerHasContent, setActiveBoard, promoteToStrata, setLayerMode };
 
 export {
   initializeFogOfWar, isCellFogged, fogCell, revealCell,

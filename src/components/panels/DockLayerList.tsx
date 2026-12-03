@@ -3,12 +3,14 @@ import type { MapData, MapLayer } from '#types/core/map.types';
 import type { TileLayerRole } from '#types/tiles/tile.types';
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { getLayersOrdered, getActiveBoardId, getActiveBoardLayers, getBoardsOrdered, getBoardBelow } from '../../persistence/layerAccessor';
+import { getLayersOrdered, getActiveBoardId, getActiveBoardLayers, getBoardsOrdered, getBoardBelow, layerBoardId, layerHasContent } from '../../persistence/layerAccessor';
 import { ROLE_META } from '../../assets/tileRoles';
 import { getIconInfo } from '../../assets/rpgAwesomeIcons';
 import { Icon } from '../shared/Icon';
 import { tooltipRef } from '../shared/obsidianTooltip';
 import { useFeatureFlags } from '../../hooks/state/useFeatureFlags';
+import { useApp } from '../../context/AppContext';
+import { ConfirmModal } from '../../settings/modals/ConfirmModal';
 
 interface DragState {
   layerId: string;
@@ -59,6 +61,7 @@ const DockLayerList = ({
   const [dragState, setDragState] = useState<DragState | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const featureFlags = useFeatureFlags();
+  const app = useApp();
 
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -124,11 +127,31 @@ const DockLayerList = ({
     setExpandedLayerId(expandedLayerId === layerId ? null : layerId);
   };
 
+  // Deleting a layer or floor is not undoable, so ask first unless it is empty.
+  const confirmDelete = (kind: 'layer' | 'floor', name: string, hasContent: boolean, onConfirmed: () => void): void => {
+    if (!hasContent) { onConfirmed(); return; }
+    void new ConfirmModal(app, {
+      title: `Delete ${kind}`,
+      message: `Delete the ${kind} "${name}" and everything on it? This cannot be undone.`,
+      confirmText: `Delete ${kind}`,
+      isDestructive: true,
+    }).openAndGetValue().then(confirmed => { if (confirmed) onConfirmed(); });
+  };
+
   const handleDelete = (layerId: string, e: TargetedMouseEvent<HTMLButtonElement>, canDelete: boolean): void => {
     e.stopPropagation();
     if (!canDelete) return;
     setExpandedLayerId(null);
-    onLayerDelete(layerId);
+    const layer = layers.find(l => l.id === layerId);
+    const name = layerInfo.get(layerId)?.displayName ?? '';
+    confirmDelete('layer', name, layer != null && layerHasContent(layer), () => onLayerDelete(layerId));
+  };
+
+  const handleBoardDelete = (boardId: string): void => {
+    if (onBoardDelete == null) return;
+    const name = boards.find(b => b.id === boardId)?.name ?? '';
+    const hasContent = (mapData?.layers ?? []).some(l => layerBoardId(l) === boardId && layerHasContent(l));
+    confirmDelete('floor', name, hasContent, () => onBoardDelete(boardId));
   };
 
   const handleEdit = (layerId: string, e: TargetedMouseEvent<HTMLButtonElement>): void => {
@@ -386,7 +409,7 @@ const DockLayerList = ({
             {canDeleteBoard && onBoardDelete != null && (
               <button
                 className="windrose-dock-board-btn delete"
-                onClick={() => onBoardDelete(activeBoardId)}
+                onClick={() => handleBoardDelete(activeBoardId)}
                 ref={tooltipRef('Delete this floor')}
               >
                 <Icon icon="lucide-trash-2" size={14} />
@@ -473,7 +496,7 @@ const DockLayerList = ({
               {canDeleteBoard && onBoardDelete != null && (
                 <button
                   className="windrose-dock-floor-del"
-                  onClick={(e) => { e.stopPropagation(); onBoardDelete(board.id); }}
+                  onClick={(e) => { e.stopPropagation(); handleBoardDelete(board.id); }}
                   ref={tooltipRef('Delete this floor')}
                 >
                   <Icon icon="lucide-trash-2" size={12} />
