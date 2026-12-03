@@ -522,6 +522,15 @@ button.windrose-edge-rail-btn {
   letter-spacing: 0.5px;
 }
 
+.windrose-region-panel-empty {
+  max-width: 160px;
+  padding: 4px 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--windrose-text-muted);
+  white-space: normal;
+}
+
 .is-tablet button.windrose-region-item,
 button.windrose-region-item {
   display: flex;
@@ -534,8 +543,9 @@ button.windrose-region-item {
   color: var(--windrose-text-primary);
   cursor: pointer;
   font-size: 11px;
+  width: 100%;
   min-width: 80px;
-  max-width: 160px;
+  height: auto;
   transition: all 150ms ease;
   white-space: nowrap;
 }
@@ -606,6 +616,10 @@ button.windrose-region-visibility-btn {
   color: var(--windrose-text-muted);
   cursor: pointer;
   padding: 0 2px;
+  /* Obsidian's button height and shadow would make it taller than its row. */
+  height: auto;
+  min-height: 0;
+  box-shadow: none;
   flex-shrink: 0;
   display: flex;
   align-items: center;

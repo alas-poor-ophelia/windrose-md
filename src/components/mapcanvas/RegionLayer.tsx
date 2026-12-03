@@ -469,7 +469,7 @@ const RegionLayer = ({
           </span>
           <span className="windrose-floating-bar-separator">|</span>
           <span className="windrose-floating-bar-label">
-            Click hexes to add/remove
+            Click or drag hexes to add or remove
           </span>
           <button
             onClick={() => {

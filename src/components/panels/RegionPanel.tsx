@@ -10,6 +10,7 @@ import type { Region } from '#types/core/map.types';
 import type { VNode } from 'preact';
 
 import { useMemo } from 'preact/hooks';
+import { Menu } from 'obsidian';
 import { Icon } from '../shared/Icon';
 import { tooltipRef } from '../shared/obsidianTooltip';
 import { useWeatherStore } from '../../context/WeatherContext';
@@ -58,6 +59,25 @@ const RegionPanel = ({
     }));
   };
 
+  // The row's own menu; without it the right-click reaches the note editor's.
+  const handleRegionContextMenu = (region: Region, e: MouseEvent): void => {
+    e.preventDefault();
+    e.stopPropagation();
+    const doc = e.currentTarget instanceof Node ? (e.currentTarget.ownerDocument ?? activeDocument) : activeDocument;
+    const menu = new Menu();
+    menu.addItem(item => item
+      .setTitle(`Edit region: ${region.name}`)
+      .setIcon('lucide-pencil')
+      .onClick(() => {
+        doc.dispatchEvent(new CustomEvent('windrose:edit-region', { detail: { regionId: region.id, instanceId } }));
+      }));
+    menu.addItem(item => item
+      .setTitle(region.visible ? 'Hide region' : 'Show region')
+      .setIcon(region.visible ? 'lucide-eye-off' : 'lucide-eye')
+      .onClick(() => handleToggleVisibility(region.id, e)));
+    menu.showAtMouseEvent(e);
+  };
+
   const sortedRegions = useMemo(() => {
     return [...regions].sort((a, b) => a.order - b.order);
   }, [regions]);
@@ -79,8 +99,6 @@ const RegionPanel = ({
     return lines;
   }, [weather, revealedAreas]);
 
-  if (regions.length === 0) return null;
-
   return (
     <div
       className={`windrose-region-panel ${isOpen ? 'windrose-region-panel-open' : ''}`}
@@ -90,11 +108,18 @@ const RegionPanel = ({
         <span>Regions</span>
       </div>
 
+      {sortedRegions.length === 0 && (
+        <div className="windrose-region-panel-empty">
+          No regions yet. Choose the region tool and click or drag across hexes to make one.
+        </div>
+      )}
+
       {sortedRegions.map(region => (
         <button
           key={region.id}
           className={`windrose-region-item ${!region.visible ? 'windrose-region-item-hidden' : ''}`}
           onClick={(e) => handleRegionClick(region.id, e)}
+          onContextMenu={(e) => handleRegionContextMenu(region, e)}
           ref={tooltipRef(weatherLines.has(region.id)
             ? `${region.name} (${region.hexes.length} hexes) — ${weatherLines.get(region.id) ?? ''}`
             : `${region.name} (${region.hexes.length} hexes)`)}

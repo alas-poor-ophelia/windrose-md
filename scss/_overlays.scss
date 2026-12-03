@@ -80,8 +80,16 @@
   padding: 8px 14px;
   box-shadow: 0 4px 12px oklch(0% 0 0deg / 0.4);
   white-space: nowrap;
+  /* Stays inside the map frame and clear of its side rails: the name and the
+     trailing hint truncate, nothing else shrinks. */
+  max-width: calc(100% - 96px);
+  overflow: hidden;
   pointer-events: auto;
   z-index: 1000;
+
+  > * {
+    flex-shrink: 0;
+  }
 
   &-btn {
     padding: 4px 10px;
@@ -105,6 +113,14 @@
     &.is-accent {
       color: var(--text-accent);
     }
+  }
+
+  > span.windrose-floating-bar-label:last-of-type,
+  > .windrose-floating-bar-name {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   &-label {

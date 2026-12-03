@@ -3,7 +3,8 @@
  *
  * Hook for region creation and editing on hex maps.
  * Supports two modes:
- * - Paint: click hexes to toggle them in/out of a pending selection
+ * - Paint: click or drag across hexes to add them to (or remove them from) a
+ *   pending selection, or the region being edited
  * - Boundary: click to place polygon vertices, close to select enclosed hexes
  */
 
@@ -102,6 +103,10 @@ function useRegionTools(options: RegionToolsOptions): UseRegionToolsResult {
   const labelDragDocRef = useRef<Document | null>(null);
   // Regions after the last live label-drag move; committed once at drop.
   const labelDragRegionsRef = useRef<Region[] | null>(null);
+  // Paint drag: whether this stroke adds or removes, and the last hex it touched.
+  const paintDragRef = useRef<{ adding: boolean; lastKey: string } | null>(null);
+  // Edited region's regions after the stroke's last hex; committed once at release.
+  const paintDragRegionsRef = useRef<Region[] | null>(null);
   const handlePointerMoveRef = useRef<((e: PointerEvent) => void) | null>(null);
   const handlePointerUpRef = useRef<((e: PointerEvent) => void) | null>(null);
 
@@ -159,6 +164,63 @@ function useRegionTools(options: RegionToolsOptions): UseRegionToolsResult {
     return null;
   }, [mapData?.regions, geometry]);
 
+  /**
+   * Add (or remove) one hex to the region being edited. Live, history
+   * suppressed: the stroke commits one undo step at release.
+   */
+  const paintEditedRegionHex = useCallback((q: number, r: number, adding: boolean): void => {
+    if (editingRegionId == null || editingRegionId === '' || !mapData) return;
+    const key = hexKey(q, r);
+    const regions = paintDragRegionsRef.current ?? mapData.regions ?? [];
+    const regionIdx = regions.findIndex(reg => reg.id === editingRegionId);
+    if (regionIdx === -1) return;
+    const region = regions[regionIdx];
+    const hexInRegion = region.hexes.some(h => hexKey(h.x, h.y) === key);
+    if (hexInRegion === adding) return;
+    const updatedRegions = regions.map((reg, i) => {
+      if (i === regionIdx) {
+        return { ...reg, hexes: adding ? [...reg.hexes, { x: q, y: r }] : reg.hexes.filter(h => hexKey(h.x, h.y) !== key) };
+      }
+      // Adding takes the hex from any other region (exclusive)
+      return adding ? { ...reg, hexes: reg.hexes.filter(h => hexKey(h.x, h.y) !== key) } : reg;
+    });
+    paintDragRegionsRef.current = updatedRegions;
+    onRegionsChange(updatedRegions, true);
+  }, [editingRegionId, mapData, onRegionsChange]);
+
+  const paintPendingHex = useCallback((q: number, r: number, adding: boolean): void => {
+    const key = hexKey(q, r);
+    setPendingHexes(prev => {
+      const exists = prev.some(h => hexKey(h.x, h.y) === key);
+      if (exists === adding) return prev;
+      return adding ? [...prev, { x: q, y: r }] : prev.filter(h => hexKey(h.x, h.y) !== key);
+    });
+  }, []);
+
+  /** End a paint stroke: commit the edited region's stroke as one undo step. */
+  const endPaintDrag = useCallback((): void => {
+    if (paintDragRef.current === null) return;
+    paintDragRef.current = null;
+    const painted = paintDragRegionsRef.current;
+    paintDragRegionsRef.current = null;
+    if (painted != null) onRegionsChange(painted, false);
+  }, [onRegionsChange]);
+  const endPaintDragRef = useRef(endPaintDrag);
+  endPaintDragRef.current = endPaintDrag;
+
+  /** Start a paint stroke: the rest of the drag repeats this press's add or remove. */
+  const beginPaintDrag = (e: PointerEvent, adding: boolean, key: string): void => {
+    paintDragRef.current = { adding, lastKey: key };
+    const doc = e.target instanceof Node ? (e.target.ownerDocument ?? activeDocument) : activeDocument;
+    const onUp = (): void => {
+      doc.removeEventListener('pointerup', onUp);
+      doc.removeEventListener('pointercancel', onUp);
+      endPaintDragRef.current();
+    };
+    doc.addEventListener('pointerup', onUp);
+    doc.addEventListener('pointercancel', onUp);
+  };
+
   const handlePaintPointerDown = useCallback((e: PointerEvent) => {
     // Check for label drag first
     const world = getWorldCoords(e);
@@ -178,33 +240,16 @@ function useRegionTools(options: RegionToolsOptions): UseRegionToolsResult {
 
     if (!geometry.isWithinBounds(hex.q, hex.r)) return;
 
+    const key = hexKey(hex.q, hex.r);
+
     // If editing an existing region, add/remove hex from it directly
     if (editingRegionId != null && editingRegionId !== '' && mapData) {
-      const key = hexKey(hex.q, hex.r);
-      const regions = mapData.regions ?? [];
-      const regionIdx = regions.findIndex(r => r.id === editingRegionId);
-      if (regionIdx === -1) return;
-
-      const region = regions[regionIdx];
-      const hexInRegion = region.hexes.some(h => hexKey(h.x, h.y) === key);
-
-      const updatedRegion = {
-        ...region,
-        hexes: hexInRegion
-          ? region.hexes.filter(h => hexKey(h.x, h.y) !== key)
-          : [...region.hexes, { x: hex.q, y: hex.r }]
-      };
-
-      // If adding, remove hex from any other region (exclusive)
-      const updatedRegions = regions.map((r, i) => {
-        if (i === regionIdx) return updatedRegion;
-        if (!hexInRegion) {
-          return { ...r, hexes: r.hexes.filter(h => hexKey(h.x, h.y) !== key) };
-        }
-        return r;
-      });
-
-      onRegionsChange(updatedRegions);
+      const region = (mapData.regions ?? []).find(r => r.id === editingRegionId);
+      if (!region) return;
+      const adding = !region.hexes.some(h => hexKey(h.x, h.y) === key);
+      paintDragRegionsRef.current = null;
+      paintEditedRegionHex(hex.q, hex.r, adding);
+      beginPaintDrag(e, adding, key);
       return;
     }
 
@@ -218,15 +263,10 @@ function useRegionTools(options: RegionToolsOptions): UseRegionToolsResult {
     }
 
     // Normal pending hex toggle for new region creation
-    setPendingHexes(prev => {
-      const key = hexKey(hex.q, hex.r);
-      const exists = prev.some(h => hexKey(h.x, h.y) === key);
-      if (exists) {
-        return prev.filter(h => hexKey(h.x, h.y) !== key);
-      }
-      return [...prev, { x: hex.q, y: hex.r }];
-    });
-  }, [getHexCoords, getWorldCoords, checkLabelHit, geometry, editingRegionId, mapData, pendingHexes.length, findRegionForHex, onRegionsChange]);
+    const adding = !pendingHexes.some(h => hexKey(h.x, h.y) === key);
+    paintPendingHex(hex.q, hex.r, adding);
+    beginPaintDrag(e, adding, key);
+  }, [getHexCoords, getWorldCoords, checkLabelHit, geometry, editingRegionId, mapData, pendingHexes, findRegionForHex, paintEditedRegionHex, paintPendingHex]);
 
   // ── Boundary Mode Handlers ─────────────────────────────────────────
 
@@ -282,6 +322,17 @@ function useRegionTools(options: RegionToolsOptions): UseRegionToolsResult {
   }, [isActive, isPaintMode, isBoundaryMode, handlePaintPointerDown, handleBoundaryPointerDown]);
 
   const handlePointerMove = useCallback((e: PointerEvent) => {
+    const paintDrag = paintDragRef.current;
+    if (paintDrag !== null && isPaintMode) {
+      const hex = getHexCoords(e);
+      if (!hex || geometry?.type !== 'hex' || !geometry.isWithinBounds(hex.q, hex.r)) return;
+      const key = hexKey(hex.q, hex.r);
+      if (key === paintDrag.lastKey) return;
+      paintDrag.lastKey = key;
+      if (editingRegionId != null && editingRegionId !== '') paintEditedRegionHex(hex.q, hex.r, paintDrag.adding);
+      else paintPendingHex(hex.q, hex.r, paintDrag.adding);
+      return;
+    }
     if (draggingLabelRegionId == null || draggingLabelRegionId === '' || !labelDragStartRef.current) return;
     const world = getWorldCoords(e);
     if (!world || !mapData?.regions || !geometry || geometry.type !== 'hex') return;
@@ -328,7 +379,7 @@ function useRegionTools(options: RegionToolsOptions): UseRegionToolsResult {
     const regions = updateById<Region>(mapData.regions, draggingLabelRegionId, { labelPosition: newPos });
     labelDragRegionsRef.current = regions;
     onRegionsChange(regions, true);
-  }, [draggingLabelRegionId, getWorldCoords, mapData, geometry, onRegionsChange]);
+  }, [draggingLabelRegionId, getWorldCoords, mapData, geometry, onRegionsChange, isPaintMode, getHexCoords, editingRegionId, paintEditedRegionHex, paintPendingHex]);
 
   const handlePointerUp = useCallback((_e: PointerEvent): void => {
     if (draggingLabelRegionId != null && draggingLabelRegionId !== '') {

@@ -86,7 +86,7 @@ function renderRegionBorder(
   if (edges.length === 0) return;
 
   ctx.strokeStyle = region.borderColor;
-  ctx.lineWidth = region.borderWidth * viewState.zoom;
+  ctx.lineWidth = region.borderWidth * Math.min(viewState.zoom, MAX_BORDER_ZOOM);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
@@ -112,9 +112,14 @@ function renderRegionBorder(
 
 const LABEL_PAD_Y = 3;
 
-/** Label font size in canvas px: scales with zoom, clamped to a readable minimum */
+/** Largest label font size in canvas px: zoomed deep in, the plate would outgrow the view. */
+const MAX_LABEL_FONT_PX = 28;
+/** A border never grows past this multiple of its own width, however deep the zoom. */
+const MAX_BORDER_ZOOM = 3;
+
+/** Label font size in canvas px: scales with zoom, clamped to a readable range */
 function getRegionLabelFontSize(zoom: number): number {
-  return Math.max(12, 14 * zoom);
+  return Math.min(MAX_LABEL_FONT_PX, Math.max(12, 14 * zoom));
 }
 
 /**
