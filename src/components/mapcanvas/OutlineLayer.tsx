@@ -23,7 +23,7 @@ import { useOutlineTools } from '../../hooks/interactions/useOutlineTools';
 import type { MenuItem } from 'obsidian';
 import { Modal, Menu } from 'obsidian';
 import { useApp } from '../../context/AppContext';
-import type { HexContextMenuDetail } from '../../core/windroseEvents';
+import type { SelectionContextMenuDetail } from '../../core/windroseEvents';
 import { isForeignInstanceEvent } from '../../core/windroseEvents';
 import { mintId } from '../../core/ids';
 import { tooltipRef } from '../shared/obsidianTooltip';
@@ -152,8 +152,13 @@ const OutlineLayer = ({
 
   const isOutlineTool = currentTool === 'outline';
 
+  // Repaints the overlay outside a render: rubber-band moves and colour-drag frames.
+  const repaintOverlayRef = useRef<() => void>(() => undefined);
+  const repaintOverlayFrame = useCallback(() => { repaintOverlayRef.current(); }, []);
+
   const {
     drawingVertices,
+    drawingCursorRef,
     selectedOutlineId,
     handlePointerDown,
     handlePointerMove,
@@ -171,7 +176,8 @@ const OutlineLayer = ({
     mapData,
     geometry,
     screenToWorld,
-    onOutlinesChange
+    onOutlinesChange,
+    onDrawingCursorMove: repaintOverlayFrame
   });
 
   const showClearAllConfirm = useCallback((count: number) => {
@@ -223,12 +229,15 @@ const OutlineLayer = ({
     return () => doc.removeEventListener('keydown', handler);
   }, [isOutlineTool, cancelDrawing, selectedOutlineId, deleteOutline, canvasRef]);
 
-  // Context menu via windrose:hex-context-menu
+  // Context menu: answers the claimable selection-context-menu event, which
+  // the coordinator dispatches before the hex menu, so a hit outline's menu
+  // replaces the hex menu instead of opening on top of it.
   useEffect(() => {
     if (!isOutlineTool) return undefined;
 
-    const handler = (e: CustomEvent<HexContextMenuDetail>): void => {
+    const handler = (e: CustomEvent<SelectionContextMenuDetail>): void => {
       if (isForeignInstanceEvent(e.detail, instanceId)) return;
+      if (e.detail.handled) return;
       const { screenX, screenY } = e.detail;
       if (!mapData?.outlines) return;
 
@@ -258,6 +267,7 @@ const OutlineLayer = ({
       }
 
       if (!hitOutline) return;
+      e.detail.handled = true;
 
       const menu = new Menu();
       const outlineRef = hitOutline;
@@ -294,17 +304,14 @@ const OutlineLayer = ({
     };
 
     const doc = canvasRef.current?.ownerDocument ?? activeDocument;
-    doc.addEventListener('windrose:hex-context-menu', handler);
-    return () => doc.removeEventListener('windrose:hex-context-menu', handler);
+    doc.addEventListener('windrose:selection-context-menu', handler);
+    return () => doc.removeEventListener('windrose:selection-context-menu', handler);
   }, [isOutlineTool, mapData?.outlines, geometry, screenToWorld, deleteOutline, updateOutline, onOutlinesChange, instanceId, canvasRef]);
 
   // ── Live-drag inputs (colour dialog, fill-opacity sliders) ────────
   // See useLiveInputCommit: each of these fires `input` on every pointer move
   // and used to commit — with a history push — on every one of them.
   const selectedOutline = mapData?.outlines?.find(o => o.id === selectedOutlineId) ?? null;
-
-  const repaintOverlayRef = useRef<() => void>(() => undefined);
-  const repaintOverlayFrame = useCallback(() => { repaintOverlayRef.current(); }, []);
 
   const commitOutlineColor = useCallback((value: string) => {
     if (!selectedOutline || value === '' || value === selectedOutline.color) return;
@@ -406,6 +413,19 @@ const OutlineLayer = ({
         ctx.lineTo(screenVerts[i].screenX, screenVerts[i].screenY);
       }
       ctx.stroke();
+
+      // Rubber band from the last vertex to the pointer, fainter than the placed edges.
+      const cursor = drawingCursorRef.current;
+      if (cursor) {
+        const sc = hexGeom.worldToScreen(cursor.x, cursor.y, offsetX, offsetY, viewState.zoom);
+        const last = screenVerts[screenVerts.length - 1];
+        ctx.globalAlpha = 0.5;
+        ctx.beginPath();
+        ctx.moveTo(last.screenX, last.screenY);
+        ctx.lineTo(sc.screenX, sc.screenY);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
       ctx.setLineDash([]);
 
       ctx.fillStyle = selectedColor;
@@ -438,7 +458,7 @@ const OutlineLayer = ({
     }
 
     if (northDirection !== 0) ctx.restore();
-  }, [drawingVertices, selectedOutlineId, sizedOverlay, geometry, mapData, selectedColor, outlineSettings, outlineColorDrag]);
+  }, [drawingVertices, drawingCursorRef, selectedOutlineId, sizedOverlay, geometry, mapData, selectedColor, outlineSettings, outlineColorDrag]);
 
   const repaintOverlay = useCallback(() => {
     const vs = viewController?.getLive() ?? mapData?.viewState;
@@ -465,7 +485,7 @@ const OutlineLayer = ({
       {isOutlineTool && drawingVertices.length > 0 && (
         <div className="windrose-floating-bar">
           <span className="windrose-floating-bar-label">
-            {drawingVertices.length} vertices — double-click to close
+            {drawingVertices.length} {drawingVertices.length === 1 ? 'vertex' : 'vertices'} — click the first vertex or double-click to close
           </span>
           <button onClick={cancelDrawing} className="windrose-floating-bar-btn">
             Cancel

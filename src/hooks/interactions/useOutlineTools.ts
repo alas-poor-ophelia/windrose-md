@@ -2,7 +2,8 @@
  * useOutlineTools.ts
  *
  * Hook for drawing and editing polygon outlines on hex maps.
- * Handles vertex placement, double-click closure, selection, and editing.
+ * Handles vertex placement, closure (a click on the first vertex or a
+ * double-click), selection, and editing.
  */
 
 import type { ToolId } from '#types/tools/tool.types';
@@ -21,10 +22,14 @@ interface OutlineToolsOptions {
   geometry: ExtendedGeometry | null;
   screenToWorld: (clientX: number, clientY: number) => { worldX: number; worldY: number } | null;
   onOutlinesChange: (outlines: Outline[]) => void;
+  /** Called when the drawing cursor moves, so the overlay can repaint its rubber band. */
+  onDrawingCursorMove?: () => void;
 }
 
 interface UseOutlineToolsResult {
   drawingVertices: Point[];
+  /** World position of the pointer while drawing (rubber-band end), null otherwise. */
+  drawingCursorRef: { current: Point | null };
   selectedOutlineId: string | null;
   isActive: boolean;
   handlePointerDown: (e: PointerEvent) => void;
@@ -72,6 +77,28 @@ function distanceToSegment(px: number, py: number, ax: number, ay: number, bx: n
   return Math.sqrt((px - projX) * (px - projX) + (py - projY) * (py - projY));
 }
 
+/** Screen pixels within which a click on the first vertex closes the outline. */
+const CLOSE_RADIUS_PX = 12;
+/** Screen pixels within which two consecutive vertices count as one. */
+const DUPLICATE_RADIUS_PX = 3;
+
+/**
+ * The vertices an outline is saved with: consecutive near-duplicates collapse
+ * (the presses of a double-click land on the same spot) and a closing vertex
+ * that repeats the first is dropped (the polygon closes itself). `epsilon` is
+ * in world units.
+ */
+function finalizeOutlineVertices(vertices: Point[], epsilon: number): Point[] {
+  const near = (a: Point, b: Point): boolean => Math.hypot(a.x - b.x, a.y - b.y) <= epsilon;
+  const out: Point[] = [];
+  for (const v of vertices) {
+    if (out.length > 0 && near(out[out.length - 1], v)) continue;
+    out.push(v);
+  }
+  while (out.length > 1 && near(out[out.length - 1], out[0])) out.pop();
+  return out;
+}
+
 function useOutlineTools(options: OutlineToolsOptions): UseOutlineToolsResult {
   const {
     currentTool,
@@ -79,7 +106,8 @@ function useOutlineTools(options: OutlineToolsOptions): UseOutlineToolsResult {
     mapData,
     geometry,
     screenToWorld,
-    onOutlinesChange
+    onOutlinesChange,
+    onDrawingCursorMove
   } = options;
 
   const isActive = currentTool === 'outline';
@@ -89,9 +117,11 @@ function useOutlineTools(options: OutlineToolsOptions): UseOutlineToolsResult {
   const [outlineSettings, setOutlineSettingsState] = useState<OutlineSettings>(DEFAULT_SETTINGS);
   const [draggingVertexIndex, setDraggingVertexIndex] = useState<number>(-1);
   const dragStartRef = useRef<{ worldX: number; worldY: number } | null>(null);
+  const drawingCursorRef = useRef<Point | null>(null);
 
   useEffect(() => {
     if (!isActive) {
+      drawingCursorRef.current = null;
       setDrawingVertices([]);
       setSelectedOutlineId(null);
       setDraggingVertexIndex(-1);
@@ -149,6 +179,39 @@ function useOutlineTools(options: OutlineToolsOptions): UseOutlineToolsResult {
     return -1;
   }, [geometry]);
 
+  /** World units per screen pixel at the current zoom. */
+  const worldPerPixel = useCallback((): number => 1 / (mapData?.viewState?.zoom ?? 1), [mapData?.viewState?.zoom]);
+
+  /**
+   * Save the outline being drawn. Fewer than three distinct vertices cannot
+   * close, so the drawing stays open (minus any duplicate vertices).
+   */
+  const finishDrawing = useCallback((): void => {
+    if (!mapData) return;
+    const vertices = finalizeOutlineVertices(drawingVertices, DUPLICATE_RADIUS_PX * worldPerPixel());
+    if (vertices.length < 3) {
+      if (vertices.length !== drawingVertices.length) setDrawingVertices(vertices);
+      return;
+    }
+
+    const newOutline: Outline = {
+      id: generateOutlineId(),
+      vertices,
+      color: selectedColor,
+      lineStyle: outlineSettings.lineStyle,
+      lineWidth: outlineSettings.lineWidth,
+      filled: outlineSettings.filled,
+      fillOpacity: outlineSettings.fillOpacity,
+      snapMode: outlineSettings.snapMode,
+      visible: true,
+      order: (mapData.outlines ?? []).length
+    };
+
+    onOutlinesChange([...(mapData.outlines ?? []), newOutline]);
+    drawingCursorRef.current = null;
+    setDrawingVertices([]);
+  }, [drawingVertices, mapData, selectedColor, outlineSettings, onOutlinesChange, worldPerPixel]);
+
   const handlePointerDown = useCallback((e: PointerEvent) => {
     const world = getWorldCoords(e);
     if (!world) return;
@@ -167,8 +230,18 @@ function useOutlineTools(options: OutlineToolsOptions): UseOutlineToolsResult {
       }
     }
 
-    // If currently drawing, add vertex
+    // The second press of a double-click: the dblclick that follows closes
+    // the outline, so this press must not add a vertex or start a new outline.
+    if (e.detail > 1) return;
+
     if (drawingVertices.length > 0) {
+      // A click on the first vertex closes the outline; any other click adds a vertex.
+      const first = drawingVertices[0];
+      const closeRadius = CLOSE_RADIUS_PX * worldPerPixel();
+      if (drawingVertices.length >= 3 && Math.hypot(world.worldX - first.x, world.worldY - first.y) <= closeRadius) {
+        finishDrawing();
+        return;
+      }
       setDrawingVertices(prev => [...prev, { x: world.worldX, y: world.worldY }]);
       return;
     }
@@ -195,9 +268,15 @@ function useOutlineTools(options: OutlineToolsOptions): UseOutlineToolsResult {
 
     // Start new outline drawing
     setDrawingVertices([{ x: world.worldX, y: world.worldY }]);
-  }, [getWorldCoords, drawingVertices.length, selectedOutlineId, mapData, findOutlineAtPoint, findVertexAtPoint]);
+  }, [getWorldCoords, drawingVertices, selectedOutlineId, mapData, findOutlineAtPoint, findVertexAtPoint, worldPerPixel, finishDrawing]);
 
   const handlePointerMove = useCallback((e: PointerEvent) => {
+    if (drawingVertices.length > 0) {
+      const cursor = getWorldCoords(e);
+      drawingCursorRef.current = cursor ? { x: cursor.worldX, y: cursor.worldY } : null;
+      onDrawingCursorMove?.();
+      return;
+    }
     if (draggingVertexIndex < 0 || !dragStartRef.current || selectedOutlineId == null || mapData?.outlines == null) return;
     const world = getWorldCoords(e);
     if (!world) return;
@@ -214,7 +293,7 @@ function useOutlineTools(options: OutlineToolsOptions): UseOutlineToolsResult {
       return { ...o, vertices: newVertices };
     });
     onOutlinesChange(outlines);
-  }, [draggingVertexIndex, selectedOutlineId, mapData, getWorldCoords, onOutlinesChange]);
+  }, [drawingVertices.length, draggingVertexIndex, selectedOutlineId, mapData, getWorldCoords, onOutlinesChange, onDrawingCursorMove]);
 
   const handlePointerUp = useCallback((_e: PointerEvent) => {
     if (draggingVertexIndex >= 0) {
@@ -224,30 +303,15 @@ function useOutlineTools(options: OutlineToolsOptions): UseOutlineToolsResult {
   }, [draggingVertexIndex]);
 
   const handleDoubleClick = useCallback((_e: MouseEvent) => {
-    if (drawingVertices.length < 3 || !mapData) return;
-
-    const newOutline: Outline = {
-      id: generateOutlineId(),
-      vertices: [...drawingVertices],
-      color: selectedColor,
-      lineStyle: outlineSettings.lineStyle,
-      lineWidth: outlineSettings.lineWidth,
-      filled: outlineSettings.filled,
-      fillOpacity: outlineSettings.fillOpacity,
-      snapMode: outlineSettings.snapMode,
-      visible: true,
-      order: (mapData.outlines ?? []).length
-    };
-
-    onOutlinesChange([...(mapData.outlines ?? []), newOutline]);
-    setDrawingVertices([]);
-  }, [drawingVertices, mapData, selectedColor, outlineSettings, onOutlinesChange]);
+    finishDrawing();
+  }, [finishDrawing]);
 
   const handleContextMenu = useCallback((_e: MouseEvent) => {
     // Context menu handled by OutlineLayer via windrose:hex-context-menu
   }, []);
 
   const cancelDrawing = useCallback(() => {
+    drawingCursorRef.current = null;
     setDrawingVertices([]);
     setSelectedOutlineId(null);
     setDraggingVertexIndex(-1);
@@ -272,6 +336,7 @@ function useOutlineTools(options: OutlineToolsOptions): UseOutlineToolsResult {
 
   return {
     drawingVertices,
+    drawingCursorRef,
     selectedOutlineId,
     isActive,
     handlePointerDown,
@@ -288,4 +353,4 @@ function useOutlineTools(options: OutlineToolsOptions): UseOutlineToolsResult {
   };
 }
 
-export { useOutlineTools };
+export { useOutlineTools, finalizeOutlineVertices };
