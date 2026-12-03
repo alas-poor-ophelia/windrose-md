@@ -310,7 +310,14 @@ export default class WindrosePlugin extends Plugin {
     this.addCommand({
       id: 'rescan-tile-classification',
       name: 'Rescan tile classification (fill missing)',
-      callback: () => { void this.rescanTileClassification(); },
+      // Offered only once a tileset folder is registered: without one the
+      // command has nothing to scan.
+      checkCallback: (checking) => {
+        if ((this.settings.tilesetFolders ?? []).length === 0) return false;
+        if (checking) return true;
+        void this.rescanTileClassification();
+        return true;
+      },
     });
 
     // Data-loss guards. Obsidian awaits the promises added to the quit Tasks
