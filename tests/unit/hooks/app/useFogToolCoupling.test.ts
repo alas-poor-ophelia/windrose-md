@@ -72,7 +72,7 @@ function Harness({ fullPane }: { fullPane: boolean }): VNode {
       mapType: 'grid', showFogTools: fog.showFogTools, onFogToolsToggle: fog.handleFogToolsToggle,
     },
     fogToolbar: fullPane ? null : {
-      isOpen: fog.showFogTools && showVisibilityToolbar, fogOfWarState: fog.currentFogState,
+      isOpen: fog.showFogTools, fogOfWarState: fog.currentFogState,
       onFogToolSelect: fog.handleFogToolSelect, onFogVisibilityToggle: fog.handleFogVisibilityToggle,
       onFogFillAll: fog.handleFogFillAll, onFogClearAll: fog.handleFogClearAll,
     },
@@ -158,7 +158,11 @@ describe('fog pseudo-tool coupling (block mode, fog toolbar)', () => {
   it('closing the visibility toolbar leaves fog mode', () => {
     const el = mount(false);
     armFogPaintFromToolbar(el);
-    act(() => { ctl.setShowVisibilityToolbar(false); });
+    // The corner control closes the fog tools along with the visibility toolbar.
+    act(() => {
+      el.querySelector<HTMLButtonElement>('.windrose-fow-toggle-btn')!.click();
+      ctl.setShowVisibilityToolbar(false);
+    });
     expect(ctl.fogActiveTool).toBeNull();
     expect(ctl.showFogTools).toBe(false);
   });
@@ -204,9 +208,9 @@ describe('fog pseudo-tool coupling (full-pane dock View section)', () => {
 
 describe('isFogSurfaceOpen', () => {
   const base = { fullPane: false, showVisibilityToolbar: false, showFogTools: false, railOpenId: null, viewDockOpen: false, viewFloating: false };
-  it('block: fog toolbar needs both the visibility toolbar and the fog toggle', () => {
+  it('block: the fog toolbar or the View flyout', () => {
     expect(isFogSurfaceOpen({ ...base, showVisibilityToolbar: true })).toBe(false);
-    expect(isFogSurfaceOpen({ ...base, showVisibilityToolbar: true, showFogTools: true })).toBe(true);
+    expect(isFogSurfaceOpen({ ...base, showFogTools: true })).toBe(true);
     expect(isFogSurfaceOpen({ ...base, railOpenId: 'view' })).toBe(true);
     expect(isFogSurfaceOpen({ ...base, railOpenId: 'layers' })).toBe(false);
   });

@@ -6,9 +6,10 @@
 // Two transitions leave fog mode:
 //  1. Any normal tool pick (palette, keyboard shortcut, drawer, tile coupling,
 //     MCP) goes through the wrapped setCurrentTool, which releases fog first.
-//  2. Every surface that shows the fog tools closes (block: the fog toolbar or
-//     the left rail's View flyout; full-pane: the dock's View section; either:
-//     a floated View panel), so an armed tool is never left with no UI.
+//  2. Every surface that shows the fog tools closes (block: the fog toolbar,
+//     which closing the View flyout hands an armed tool to, or the left rail's
+//     View flyout; full-pane: the dock's View section; either: a floated View
+//     panel), so an armed tool is never left with no UI.
 
 import { useCallback, useEffect, useRef } from 'preact/hooks';
 import type { MutableRef } from 'preact/hooks';
@@ -39,9 +40,10 @@ function useFogAwareToolState<T extends ToolSetterHolder>(raw: T): FogAwareToolS
 
 interface FogSurfaceState {
   fullPane: boolean;
-  /** Block: visibility toolbar open (the fog toolbar renders only inside it). */
+  /** Block: visibility toolbar open (holds the fog toolbar's toggle). */
   showVisibilityToolbar: boolean;
-  /** Block: fog toolbar toggled on. */
+  /** Block: fog toolbar shown (toggled from the visibility toolbar, or handed
+   *  the armed tool when the View flyout closes). */
   showFogTools: boolean;
   /** Block: which left-rail flyout is open. */
   railOpenId: string | null;
@@ -55,7 +57,7 @@ interface FogSurfaceState {
 function isFogSurfaceOpen(s: FogSurfaceState): boolean {
   if (s.viewFloating) return true;
   if (s.fullPane) return s.viewDockOpen;
-  return (s.showVisibilityToolbar && s.showFogTools) || s.railOpenId === 'view';
+  return s.showFogTools || s.railOpenId === 'view';
 }
 
 /** Releases fog whenever the last fog surface closes. */

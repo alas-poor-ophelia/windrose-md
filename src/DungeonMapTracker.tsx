@@ -383,6 +383,20 @@ const DungeonMapTracker = ({ mapId = 'default-map', mapName = '', mapType = 'gri
     viewDockOpen: !dock.collapsed && !(dock.sectionCollapsed['view'] ?? true),
     viewFloating: isFloating('view'),
   }, fog.releaseFog);
+  // Closing the left rail's View flyout with a fog tool armed hands the tool
+  // to the fog toolbar above the canvas instead of releasing it: the flyout
+  // covers much of the map, so users close it to paint fog.
+  const handleRailOpenChange = useCallback((id: string | null): void => {
+    if (railOpenId === 'view' && id !== 'view' && fogActiveTool != null && !showFogTools) {
+      handleFogToolsToggle();
+    }
+    setRailOpenId(id);
+  }, [railOpenId, fogActiveTool, showFogTools, handleFogToolsToggle]);
+  // That toolbar only carries the armed tool: once it is disarmed there, it goes.
+  const releaseFog = fog.releaseFog;
+  useEffect(() => {
+    if (!fullPane && showFogTools && fogActiveTool == null && railOpenId !== 'view' && !showVisibilityToolbar) releaseFog();
+  }, [fullPane, showFogTools, fogActiveTool, railOpenId, showVisibilityToolbar, releaseFog]);
 
   // Effective settings (global + map overrides), fetched fresh each render.
   const effectiveSettings = mapData ? getEffectiveSettings(mapData.settings) : null;
@@ -702,7 +716,7 @@ const DungeonMapTracker = ({ mapId = 'default-map', mapName = '', mapType = 'gri
               viewLocked: rootMapData?.lockedViewState != null, onToggleViewLock: handleToggleViewLock,
             }}
             fogToolbar={fullPane || !featureFlags.fogOfWar ? null : {
-              isOpen: showFogTools && showVisibilityToolbar, fogOfWarState: currentFogState,
+              isOpen: showFogTools, fogOfWarState: currentFogState,
               onFogToolSelect: handleFogToolSelect, onFogVisibilityToggle: handleFogVisibilityToggle,
               onFogFillAll: handleFogFillAll, onFogClearAll: handleFogClearAll,
             }}
@@ -734,7 +748,7 @@ const DungeonMapTracker = ({ mapId = 'default-map', mapName = '', mapType = 'gri
             <BlockEdgeRail
               bags={bags}
               openId={railOpenId}
-              onOpenChange={setRailOpenId}
+              onOpenChange={handleRailOpenChange}
               regions={mapData.mapType === 'hex' && featureFlags.regions
                 ? { regions: mapData.regions ?? [], onRegionsChange: handleRegionsChange, instanceId }
                 : null}
