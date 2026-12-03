@@ -33,6 +33,7 @@ import {
 import { clearSubHexBackdrop, pruneSubHexBackdrops, relabelSubHexBackdrop } from '../../core/subHexBackdropStore';
 import { calculateFitZoom, subHexAnchorToChildCenter, subHexChildPointToParentOffset, subHexContinuityZoom } from '../../geometry/core/hexMeasurements';
 import { createGeometry } from '../../geometry/core/createGeometry';
+import { hexCellLabel } from '../../geometry/core/offsetCoordinates';
 import { traceZoom } from '../../utils/zoomTraceProbe';
 import { resolveSubHexDistanceSettings } from '../../drawing/distanceOperations';
 
@@ -210,7 +211,7 @@ function createSubHexMapData(parentMapData: MapData, q: number, r: number): SubH
     maxRing: subdivisionRings
   };
 
-  const mapData = buildMapEntry(`Hex (${q}, ${r})`, 'hex', {
+  const mapData = buildMapEntry(`Hex ${hexCellLabel(q, r, orientation, parentMapData.settings?.coordinateDisplayMode)}`, 'hex', {
     hexSize,
     orientation,
     hexBounds,

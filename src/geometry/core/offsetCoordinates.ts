@@ -148,4 +148,15 @@ function rowToLabel(row: number): string {
   return String(row + 1);
 }
 
-export { axialToOffset, offsetToAxial, isWithinOffsetBounds, isAxialInHexBounds, isOffsetInHexBounds, columnToLabel, rowToLabel };
+/**
+ * A hex's name for people: its rectangular coordinate label ("K12"), as the
+ * coordinate overlay shows it, or the axial pair ("(12, -2)") when the map shows
+ * radial coordinates or the hex lies left of or above column A / row 1.
+ */
+function hexCellLabel(q: number, r: number, orientation: HexOrientation, displayMode: string | undefined): string {
+  const { col, row } = axialToOffset(q, r, orientation);
+  if ((displayMode ?? 'rectangular') !== 'rectangular' || col < 0 || row < 0) return `(${q}, ${r})`;
+  return columnToLabel(col) + rowToLabel(row);
+}
+
+export { axialToOffset, offsetToAxial, isWithinOffsetBounds, isAxialInHexBounds, isOffsetInHexBounds, columnToLabel, rowToLabel, hexCellLabel };

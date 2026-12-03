@@ -121,6 +121,38 @@ function captureSubHexBackdrop({
   const paintedView = getPaintedView(canvas) ?? parentView;
   traceZoom('capture', { liveZoom: parentView.zoom, paintedZoom: paintedView.zoom });
 
+  // The parent marks this hex with its "has a sub-map" diamond, which would sit
+  // in the middle of the sub-map we are entering. Paint over it with the hex's
+  // own colour, sampled just beside it. An object on the hex is drawn over the
+  // diamond, so the snapshot is left alone then.
+  const hasObjectHere = parentMapData.layers.some(layer =>
+    layer.objects.some(obj => obj.position?.x === q && obj.position?.y === r));
+  if (subHex != null && !hasObjectHere) {
+    // Hex view math (calculateViewportOffset): the centre is in world units.
+    const sx = canvas.width / 2 + (hexCenter.worldX - paintedView.center.x) * paintedView.zoom;
+    const sy = canvas.height / 2 + (hexCenter.worldY - paintedView.center.y) * paintedView.zoom;
+    // Same size as renderSubHexIndicators' diamond, plus its stroke.
+    const size = Math.max(4, parentHexSize * paintedView.zoom * 0.12) + 1.5;
+    const sampleX = Math.round(sx + size * 1.5);
+    const sampleY = Math.round(sy);
+    let sample: Uint8ClampedArray | null = null;
+    if (sampleX >= 0 && sampleX < snapshot.width && sampleY >= 0 && sampleY < snapshot.height) {
+      // A canvas tainted by a cross-origin image cannot be read: keep the diamond then.
+      try { sample = ctx.getImageData(sampleX, sampleY, 1, 1).data; } catch { sample = null; }
+    }
+    if (sample !== null) {
+      const [red, green, blue] = sample;
+      ctx.fillStyle = `rgb(${red}, ${green}, ${blue})`;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - size);
+      ctx.lineTo(sx + size, sy);
+      ctx.lineTo(sx, sy + size);
+      ctx.lineTo(sx - size, sy);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
   let pathMap = entries.get(canvas);
   if (pathMap == null) {
     pathMap = new Map();

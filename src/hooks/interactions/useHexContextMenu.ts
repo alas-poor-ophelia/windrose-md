@@ -11,6 +11,7 @@ import { ConfirmModal } from '../../settings/modals/ConfirmModal';
 import { isFeatureEnabled } from '../../core/featureFlags';
 import { DEFAULTS } from '../../core/dmtConstants';
 import { calculateFitZoom } from '../../geometry/core/hexMeasurements';
+import { hexCellLabel } from '../../geometry/core/offsetCoordinates';
 import type { HexContextMenuDetail } from '../../core/windroseEvents';
 import { isForeignInstanceEvent } from '../../core/windroseEvents';
 
@@ -88,6 +89,18 @@ function useHexContextMenu({
       const { q, r, screenX, screenY, canvasSize } = event.detail;
       const hexKey = `${q},${r}`;
       const hasSubHex = mapData.subHexMaps != null && mapData.subHexMaps[hexKey] != null;
+      const region = (mapData.regions ?? []).find((reg: Region) =>
+        reg.hexes.some((h: { x: number; y: number }) => h.x === q && h.y === r)
+      );
+
+      // A detail-levels map has no sub-maps (depth is the ladder), so a plain
+      // hex has no menu: say why instead of showing nothing.
+      if (mapData.lod !== undefined && !hasSubHex && !region) {
+        new Notice('Sub-maps are off on a map with detail levels: zoom in to add detail.');
+        return;
+      }
+
+      const hexName = hexCellLabel(q, r, mapData.orientation ?? DEFAULTS.hexOrientation, mapData.settings?.coordinateDisplayMode);
 
       const menu = new Menu();
 
@@ -96,7 +109,7 @@ function useHexContextMenu({
       // depth is the ladder (design 06, s19 item 2).
       if (mapData.lod === undefined && (hasSubHex || isFeatureEnabled('subMaps'))) {
         menu.addItem((item: MenuItem) => {
-          item.setTitle(hasSubHex ? `Enter Sub-Hex (${q}, ${r})` : `Create Sub-Hex (${q}, ${r})`);
+          item.setTitle(hasSubHex ? `Enter Sub-Hex ${hexName}` : `Create Sub-Hex ${hexName}`);
           item.setIcon(hasSubHex ? 'lucide-arrow-down-right' : 'lucide-plus-circle');
           item.onClick(() => {
             // Open at a fit zoom computed against the LIVE canvas — the
@@ -150,7 +163,7 @@ function useHexContextMenu({
       // no undo, so the destructive confirm is mandatory.
       if (hasSubHex) {
         menu.addItem((item: MenuItem) => {
-          item.setTitle(`Delete Sub-Hex (${q}, ${r})`);
+          item.setTitle(`Delete Sub-Hex ${hexName}`);
           item.setIcon('lucide-trash-2');
           item.setWarning(true);
           item.onClick(() => {
@@ -167,7 +180,7 @@ function useHexContextMenu({
               if (s.nested > 0) parts.push(`${s.nested} nested sub-hex map${s.nested === 1 ? '' : 's'}`);
               const contents = parts.length > 0 ? `It contains ${parts.join(', ')}.` : 'It is empty.';
               const confirmed = await new ConfirmModal(app, {
-                message: `Delete the sub-hex map at (${q}, ${r})?\n${contents}\nThis cannot be undone. Links into this sub-map will open the nearest remaining level instead.`,
+                message: `Delete the sub-hex map at ${hexName}?\n${contents}\nThis cannot be undone. Links into this sub-map will open the nearest remaining level instead.`,
                 confirmText: 'Delete',
                 isDestructive: true
               }).openAndGetValue();
@@ -189,15 +202,12 @@ function useHexContextMenu({
                 delete remaining[hexKey];
                 return { ...prev, subHexMaps: remaining };
               });
-              new Notice(`Sub-hex map (${q}, ${r}) deleted`);
+              new Notice(`Sub-hex map ${hexName} deleted`);
             })();
           });
         });
       }
 
-      const region = (mapData.regions ?? []).find((reg: Region) =>
-        reg.hexes.some((h: { x: number; y: number }) => h.x === q && h.y === r)
-      );
       if (region) {
         menu.addSeparator();
 
