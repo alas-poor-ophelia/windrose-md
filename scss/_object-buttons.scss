@@ -82,9 +82,13 @@
   cursor: default;
 
   > * {
+    /* The link fills the object's box so hovering anywhere on the object
+       triggers Obsidian's page preview; its text stays invisible. Without the
+       explicit size, font-size: 0 shrinks the inline link to 0x0. */
+    display: block;
+    width: 100%;
+    height: 100%;
     color: transparent;
-    /* font-size: 0 collapses the child text just like the off-screen
-       text-indent hack, but is fully supported (no partial-support warning). */
     font-size: 0;
   }
 }
