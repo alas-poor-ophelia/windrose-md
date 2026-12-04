@@ -1,5 +1,5 @@
 diff --git a/lib/index.js b/lib/index.js
-index 5c02743..d1c34e9 100644
+index 5c027431944edc5e380b85250751e34bc5da527a..8712c5e4d93ae98f431984727d732459b174f8c8 100644
 --- a/lib/index.js
 +++ b/lib/index.js
 @@ -7,7 +7,8 @@ import { randomBytes } from "crypto";
@@ -87,7 +87,7 @@ index 5c02743..d1c34e9 100644
              await electronApp.firstWindow();
              await run(electronApp);
              await electronApp.close();
-@@ -95,6 +135,35 @@ export const test = base.extend({
+@@ -95,6 +135,49 @@ export const test = base.extend({
              // console.log("windows", windows);
              let page = windows[windows.length - 1];
              await page.waitForLoadState("domcontentloaded");
@@ -120,11 +120,25 @@ index 5c02743..d1c34e9 100644
 +                // Modal didn't appear, that's fine - vault may already be trusted
 +            }
 +
++            // Obsidian 1.15+ can open Settings in its own window after plugins
++            // are enabled, and it stays the active window: every modal a test
++            // opens (Modal, command palette) then lands there, unseen by `page`.
++            // Close any extra window; it appears shortly after the click.
++            for (const deadline = Date.now() + 2000; Date.now() < deadline;) {
++                const extra = electronApp.windows().filter((w) => w !== page);
++                if (extra.length > 0) {
++                    for (const w of extra) await w.close().catch(() => { });
++                    console.log(`Closed ${extra.length} extra Obsidian window(s)`);
++                    break;
++                }
++                await page.waitForTimeout(100);
++            }
++
              try {
                  await waitForIndexingComplete(page);
              }
 diff --git a/lib/util.js b/lib/util.js
-index 298045f..2e01e6d 100644
+index 298045fb3bd25577ac4bedec1aabded7e4595026..2e01e6d1bfc01ac027345d2c184ee21fdefb5efc 100644
 --- a/lib/util.js
 +++ b/lib/util.js
 @@ -111,12 +111,18 @@ export function waitForIndexingComplete(page) {
