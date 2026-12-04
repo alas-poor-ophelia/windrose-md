@@ -99,6 +99,9 @@
     contain: none;
     overflow: visible;
     animation: none;
+    /* The block's hover outline traces its normal-width box, which ran as two
+       grey lines through the wider map (a callout's edges). */
+    box-shadow: none;
   }
 }
 

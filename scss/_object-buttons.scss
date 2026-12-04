@@ -3,7 +3,8 @@
    ============================================ */
 .windrose-object-tooltip {
   background-color: oklch(25% 0 0deg / 0.95);
-  color: var(--windrose-text-primary);
+  // The pill is dark in every theme, so its text stays light.
+  color: oklch(95% 0 0deg);
   font-size: 11pt;
   padding: 6px 10px;
   border-radius: 4px;

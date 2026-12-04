@@ -352,7 +352,7 @@ function AppearanceTab(): VNode {
         name={`Grid line width: ${overrides.gridLineWidth ?? 1}px`}
         description="Thickness of the grid lines (1-5 pixels)"
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', opacity: useGlobalSettings ? 0.5 : 1 }}>
+        <div className="windrose-slider-reset-row" style={{ display: 'flex', alignItems: 'center', gap: '8px', opacity: useGlobalSettings ? 0.5 : 1 }}>
           <NativeSlider
             min={1}
             max={5}

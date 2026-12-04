@@ -69,4 +69,27 @@
   .windrose-dungeon-style-btn {
     flex-basis: calc(50% - 4px);
   }
+
+  /* Map Settings slider rows (grid line width): the control drops to its own
+     line on a phone, so let the slider take it, and keep the reset button the
+     small square it is elsewhere (Obsidian's phone rule for buttons in modal
+     setting controls makes them full width). */
+  .modal .setting-item-control .windrose-slider-reset-row {
+    width: 100%;
+
+    > :first-child {
+      flex: 1;
+    }
+
+    .slider {
+      width: 100%;
+    }
+
+    button.windrose-color-reset-btn {
+      flex: 0 0 auto;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+    }
+  }
 }

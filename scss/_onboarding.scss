@@ -34,7 +34,10 @@
   top: 16px;
   margin-top: 16px;
   width: min(440px, calc(100% - 32px));
-  max-height: calc(100% - 32px);
+  // Never taller than the window either (a phone, or a map taller than the
+  // screen): the body scrolls and the head and Back / Start mapping stay in
+  // view. 160px leaves room for the view header and the phone's bottom bar.
+  max-height: min(calc(100% - 32px), calc(100dvh - 160px));
   display: flex;
   flex-direction: column;
   background: var(--background-primary);
