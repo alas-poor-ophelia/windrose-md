@@ -60,6 +60,13 @@ if ! bd version 2>/dev/null | grep -Fq "bd version $BD_VERSION "; then
 fi
 bd version
 git config beads.role maintainer
+# A local DB made without the origin remote has history unrelated to refs/dolt/data,
+# so set it aside (not deleted, in case it holds unpushed issues) and clone instead.
+if [ -d .beads/embeddeddolt ] && ! bd dolt remote list 2>/dev/null | grep -q '^origin ' &&
+  git ls-remote --exit-code origin refs/dolt/data >/dev/null 2>&1; then
+  mkdir -p .beads/backup
+  mv .beads/embeddeddolt ".beads/backup/embeddeddolt-$(date +%Y%m%d%H%M%S)"
+fi
 # Clones the database from origin on a fresh orb; validates and keeps an existing one.
 BD_NON_INTERACTIVE=1 timed bd bootstrap --yes
 

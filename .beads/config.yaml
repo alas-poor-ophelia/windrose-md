@@ -65,5 +65,7 @@
 # - linear.api_key  → use LINEAR_API_KEY env var instead
 # - github.token    → use GITHUB_TOKEN env var instead
 
+import:
+    auto: false
 sync:
     remote: "git+https://github.com/alas-poor-ophelia/windrose-md.git"
