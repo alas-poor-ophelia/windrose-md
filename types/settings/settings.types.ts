@@ -244,6 +244,13 @@ export interface PluginSettings {
   // does not affect the vault-root WINDROSE-DEBUG.json mechanism.
   developerMode?: boolean;
 
+  // Automatic map-data backups. Absent = on (FALLBACK_SETTINGS).
+  autoBackup?: boolean;
+
+  // Vault-relative folder for those backups. Empty or absent = the plugin's own
+  // `backups` folder under the config directory.
+  backupFolder?: string;
+
   // Capability flag for detail levels (internally the lattice ladder:
   // zoom-native depth for hex maps). Absent = on (FALLBACK_SETTINGS). Whether a given map IS a ladder map is a property of
   // the map (mapData.lod), not of this flag; the flag only gates whether the

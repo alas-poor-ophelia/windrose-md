@@ -202,7 +202,7 @@ describe('store cache: corrupt and restore', () => {
     const s = makeStore(storeWith({}));
     await saveMapData(s.app, 'c10', mapNamed('x'));
     expect(hasStoreCache()).toBe(true);
-    const result = await restoreFromBackup(s.app, { path: 'windrose-md-data.bak1.json', content: storeWith({ old: mapNamed('old') }), mapCount: 1, mtime: 0 } as Parameters<typeof restoreFromBackup>[1]);
+    const result = await restoreFromBackup(s.app, { path: '.obsidian/plugins/windrose-md/backups/windrose-md-data.bak1.json', content: storeWith({ old: mapNamed('old') }), mapCount: 1, mtime: 0 } as Parameters<typeof restoreFromBackup>[1]);
     expect(result.ok).toBe(true);
     expect(hasStoreCache()).toBe(false);
     await saveMapData(s.app, 'c10', mapNamed('after'));

@@ -27,6 +27,7 @@ interface WindrosePluginRef {
   app: App;
   settings: Partial<PluginSettings>;
   dataFilePath: string;
+  manifest?: { id: string; dir?: string };
 }
 
 let _plugin: WindrosePluginRef | null = null;
@@ -155,6 +156,10 @@ const FALLBACK_SETTINGS: PluginSettings = {
   // Debug/diagnostic command palette entries hidden by default
   developerMode: false,
 
+  // Map-data backups: on, in the plugin's own folder
+  autoBackup: true,
+  backupFolder: '',
+
   // Detail levels (zoom-native depth for hex maps): on by default; absent reads as on
   lodLadder: true,
   // Weather travel rules: Windrose's own interpreter
@@ -183,6 +188,11 @@ function getApp(): App {
 
 function getDataFilePath(): string {
   return _plugin?.dataFilePath ?? 'windrose-md-data.json';
+}
+
+/** The plugin's own folder, vault-relative (e.g. .obsidian/plugins/windrose-md), or null before onload. */
+function getPluginDir(): string | null {
+  return _plugin?.manifest?.dir ?? null;
 }
 
 // ===========================================
@@ -432,5 +442,5 @@ function getTilesetFolders(): string[] {
 }
 
 export { MIN_CANVAS_HEIGHT, MIN_PICTURE_FRAME_HEIGHT, heightSettingError, resolveHeight, frameWidthSettingError, resolveFrameWidth };
-export { setPlugin, clearPlugin, getApp, getDataFilePath, getSettings, getSetting, getTheme, resolveTheme, getEffectiveSettings, resolveShowParentBackdrop, mergeSettingsOverrides, getObjectSettings, getObjectSettingsForSet, getColorPaletteSettings, getTilesetFolders, FALLBACK_SETTINGS, BUILT_IN_COLORS };
+export { setPlugin, clearPlugin, getApp, getDataFilePath, getPluginDir, getSettings, getSetting, getTheme, resolveTheme, getEffectiveSettings, resolveShowParentBackdrop, mergeSettingsOverrides, getObjectSettings, getObjectSettingsForSet, getColorPaletteSettings, getTilesetFolders, FALLBACK_SETTINGS, BUILT_IN_COLORS };
 export type { WindrosePluginRef };

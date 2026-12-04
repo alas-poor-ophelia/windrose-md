@@ -19,9 +19,12 @@ function makeApp(initialContent: string | null, siblingPaths: string[] = []): Ap
   const files = new Map<string, TFile>();
   const contents = new Map<string, string>();
   for (const path of siblingPaths) {
-    const sibling = new TFile();
-    sibling.path = path;
-    files.set(path, sibling);
+    // Backups in the plugin folder sit outside the vault index: only the adapter sees them.
+    if (!path.startsWith('.obsidian/')) {
+      const sibling = new TFile();
+      sibling.path = path;
+      files.set(path, sibling);
+    }
     contents.set(path, '{"maps":{}}');
   }
 
@@ -38,6 +41,8 @@ function makeApp(initialContent: string | null, siblingPaths: string[] = []): Ap
     modify: async (file: TFile, data: string) => { contents.set(file.path, data); },
     create: async (path: string, data: string) => { creates.push(path); contents.set(path, data); },
     createFolder: async () => { /* unused */ },
+    configDir: '.obsidian',
+    adapter: { exists: async (path: string) => contents.has(path) },
   };
   return { vault } as unknown as App;
 }
@@ -72,9 +77,9 @@ describe('loadMapData refuses unreadable data files', () => {
     await expect(loadMapData(app, 'a')).rejects.toBeInstanceOf(MapDataUnreadableError);
   });
 
-  it('throws MapDataFileMissingError when the data file is absent with a backup beside it, and writes nothing', async () => {
+  it('throws MapDataFileMissingError when the data file is absent with a backup in the plugin folder, and writes nothing', async () => {
     creates.length = 0;
-    const app = makeApp(null, ['windrose-md-data.bak1.json']);
+    const app = makeApp(null, ['.obsidian/plugins/windrose-md/backups/windrose-md-data.bak1.json']);
     const modify = vi.spyOn(app.vault, 'modify');
 
     const error = await loadMapData(app, 'a', 'Brand new', 'grid').catch((e: unknown) => e);

@@ -62,6 +62,8 @@ type DirectSettingKey =
   | 'distanceDisplayFormat'
   | 'showSubHexBackdrop'
   | 'developerMode'
+  | 'autoBackup'
+  | 'backupFolder'
   | 'lodLadder'
   | 'weatherTravelInterpreter';
 
@@ -73,6 +75,7 @@ const DIRECT_KEYS = new Set<string>([
   'pictureFrameWidth', 'pictureFrameWidthMobile',
   'distancePerCellGrid', 'distanceUnitGrid', 'distancePerCellHex', 'distanceUnitHex',
   'gridDiagonalRule', 'distanceDisplayFormat', 'showSubHexBackdrop', 'developerMode',
+  'autoBackup', 'backupFolder',
   'lodLadder',
   'weatherTravelInterpreter',
 ] satisfies DirectSettingKey[]);
@@ -819,6 +822,25 @@ function buildKeyboardShortcutsGroup(tab: SettingsTabThis): SettingDefinitionIte
   };
 }
 
+function buildBackupsGroup(): SettingDefinitionItem {
+  return {
+    type: 'group',
+    heading: 'Backups',
+    items: [
+      {
+        name: 'Automatic backups',
+        desc: 'Keep rolling copies of your map data so a damaged file can be restored.',
+        control: { type: 'toggle', key: 'autoBackup' }
+      },
+      {
+        name: 'Backup folder',
+        desc: 'Vault folder for the copies. Leave empty to keep them in the plugin folder.',
+        control: { type: 'text', key: 'backupFolder', placeholder: 'Plugin folder' }
+      }
+    ]
+  };
+}
+
 function buildAdvancedGroup(): SettingDefinitionItem {
   return {
     type: 'group',
@@ -917,6 +939,7 @@ function buildSettingDefinitions(tab: SettingsTabThis): SettingDefinitionItem[] 
       desc: 'Rebind map tool shortcuts',
       items: [buildKeyboardShortcutsGroup(tab)]
     },
+    buildBackupsGroup(),
     buildAdvancedGroup()
   ];
 }

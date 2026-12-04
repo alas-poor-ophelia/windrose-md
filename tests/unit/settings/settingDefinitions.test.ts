@@ -89,6 +89,7 @@ describe('buildSettingDefinitions', () => {
       'page:Tile sets',
       'page:Objects',
       'page:Keyboard shortcuts',
+      'group:Backups',
       'group:Developer'
     ]);
   });
@@ -114,7 +115,8 @@ describe('buildSettingDefinitions', () => {
     // no hidden-objects group on default settings.
     const rest = named.slice(fixedPrefix.length);
     expect(rest.length).toBeGreaterThan(1);
-    expect(rest[rest.length - 2]).toBe('Keyboard shortcuts');
+    expect(rest[rest.length - 3]).toBe('Keyboard shortcuts');
+    expect(rest[rest.length - 2]).toBe('Backups');
     expect(rest[rest.length - 1]).toBe('Developer');
     expect(rest.some(h => h.startsWith('Hidden objects'))).toBe(false);
   });
@@ -154,6 +156,8 @@ describe('buildSettingDefinitions', () => {
     expect(getSettingControlValue(makeTab(), 'lodLadder')).toBe(true);
     const dev = groupByHeading(buildSettingDefinitions(makeTab()), 'Developer');
     expect(controlItems(dev).map(item => item.control.key)).toEqual(['developerMode']);
+    const backups = groupByHeading(buildSettingDefinitions(makeTab()), 'Backups');
+    expect(controlItems(backups).map(item => item.control.key)).toEqual(['autoBackup', 'backupFolder']);
   });
 
   it('gates hex, dungeon generation, fog, and measurement groups on their feature flags', () => {

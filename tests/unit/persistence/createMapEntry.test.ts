@@ -33,6 +33,14 @@ function makeApp(initial: string | null): { app: App; files: Map<string, string>
       read: async (f: TFile) => files.get(f.path) ?? '',
       modify: async (f: TFile, data: string) => { files.set(f.path, data); },
       create: async (p: string, data: string) => { put(p, data); },
+      configDir: '.obsidian',
+      adapter: {
+        exists: async (p: string) => files.has(p),
+        stat: async () => null,
+        read: async (p: string) => files.get(p) ?? '',
+        write: async (p: string, data: string) => { files.set(p, data); },
+        mkdir: async () => undefined,
+      },
     },
   } as unknown as App;
   return { app, files };
@@ -121,7 +129,7 @@ describe('createMapEntry persists through the guarded save path', () => {
     expect(written.includes('\n')).toBe(false);
     const parsed = JSON.parse(written) as { maps: Record<string, MapData> };
     expect(Object.keys(parsed.maps).sort()).toEqual(['gen-dungeon', 'other']);
-    expect(files.get('windrose-md-data.bak1.json')).toBe(existing);
+    expect(files.get('.obsidian/plugins/windrose-md/backups/windrose-md-data.bak1.json')).toBe(existing);
     expect(getEntryGeneration('gen-dungeon')).toBe(1);
   });
 

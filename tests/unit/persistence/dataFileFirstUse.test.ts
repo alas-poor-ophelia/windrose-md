@@ -39,6 +39,8 @@ function makeVault(initial: Record<string, string> = {}): FakeVault {
     modify: async (file: TFile, data: string) => { contents.set(file.path, data); },
     create: async (path: string, data: string) => { creates.push(path); add(path, data); },
     createFolder: async () => { /* unused */ },
+    configDir: '.obsidian',
+    adapter: { exists: async (path: string) => contents.has(path) },
   };
   return {
     app: { vault } as unknown as App,
@@ -57,6 +59,14 @@ describe('first use: a fresh vault never lands on the missing-store panel', () =
 
   it('a missing store with a daily backup beside it refuses first-use creation', async () => {
     const v = makeVault({ 'windrose-md-data.bak-daily.json': '{"maps":{}}' });
+    expect(await ensureDataFileForNewMap(v.app)).toBe(false);
+    await expect(loadMapData(v.app, 'a')).rejects.toBeInstanceOf(MapDataFileMissingError);
+    expect(v.creates).toEqual([]);
+  });
+
+  it('a backup in the plugin folder (outside the vault index) is prior-store evidence', async () => {
+    const v = makeVault();
+    v.contents.set('.obsidian/plugins/windrose-md/backups/windrose-md-data.bak2.json', '{"maps":{}}');
     expect(await ensureDataFileForNewMap(v.app)).toBe(false);
     await expect(loadMapData(v.app, 'a')).rejects.toBeInstanceOf(MapDataFileMissingError);
     expect(v.creates).toEqual([]);

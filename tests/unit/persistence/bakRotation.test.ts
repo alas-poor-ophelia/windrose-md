@@ -15,6 +15,7 @@ import type { BakSlot } from '../../../src/persistence/fileOperations';
 import type { MapData } from '../../../types/core/map.types';
 
 const DATA_PATH = 'windrose-md-data.json';
+const BAK1 = '.obsidian/plugins/windrose-md/backups/windrose-md-data.bak1.json';
 
 describe('backup rotation decision', () => {
   it('the first save of a session always rotates', () => {
@@ -34,11 +35,11 @@ describe('backup rotation decision', () => {
   it('a save after the throttle window rotates again', () => {
     const t0 = 1_700_000_000_000;
     expect(shouldRotateBak(t0, t0 + BAK_THROTTLE_MS + 1)).toBe(true);
-    expect(shouldRotateBak(t0, t0 + 60 * 60 * 1000)).toBe(true);
+    expect(shouldRotateBak(t0, t0 + 2 * 60 * 60 * 1000)).toBe(true);
   });
 
-  it('the throttle is 15 minutes', () => {
-    expect(BAK_THROTTLE_MS).toBe(15 * 60 * 1000);
+  it('the throttle is one hour', () => {
+    expect(BAK_THROTTLE_MS).toBe(60 * 60 * 1000);
   });
 });
 
@@ -56,7 +57,7 @@ describe('backup slot alternation', () => {
     expect(written).toEqual([1, 2, 1, 2]);
   });
 
-  it('names the slot files next to the data file', () => {
+  it('names the legacy slot files next to the data file (the file name is reused in the backup folder)', () => {
     expect(bakPathForSlot('windrose-md-data.json', 1)).toBe('windrose-md-data.bak1.json');
     expect(bakPathForSlot('windrose-md-data.json', 2)).toBe('windrose-md-data.bak2.json');
     expect(bakPathForSlot('Garden/90 - Data/dungeon-maps-data.json', 1))
@@ -101,7 +102,16 @@ function makeApp(initialContent: string): FakeVault {
     },
   };
 
-  return { app: { vault } as unknown as App, contents };
+  // Backups live in the plugin folder, outside the vault index: adapter I/O.
+  const adapter = {
+    exists: async (p: string) => contents.has(p),
+    stat: async (p: string) => contents.has(p) ? { type: 'file', ctime: 0, mtime: Date.now(), size: (contents.get(p) as string).length } : null,
+    read: async (p: string) => contents.get(p) ?? '',
+    write: async (p: string, data: string) => { contents.set(p, data); },
+    mkdir: async () => undefined,
+    remove: async (p: string) => { contents.delete(p); },
+  };
+  return { app: { vault: { ...vault, adapter, configDir: '.obsidian' } } as unknown as App, contents };
 }
 
 function fileWith(maps: Record<string, MapData>): string {
@@ -117,12 +127,13 @@ describe('saveMapData backup rotation', () => {
     // First save of the module's lifetime: rotates into slot 1 and captures the
     // content it just read and parsed — NOT the merged output.
     await saveMapData(app, 'bak-1', createNewMap('Second', 'grid'));
-    expect(contents.get('windrose-md-data.bak1.json')).toBe(original);
+    expect(contents.get(BAK1)).toBe(original);
     expect(contents.get(DATA_PATH)).not.toBe(original);
 
     // Immediately afterwards: inside the throttle window, so slot 2 stays unwritten.
     await saveMapData(app, 'bak-1', createNewMap('Third', 'grid'));
-    expect(contents.has('windrose-md-data.bak2.json')).toBe(false);
-    expect(contents.get('windrose-md-data.bak1.json')).toBe(original);
+    expect(contents.has(BAK1.replace('bak1', 'bak2'))).toBe(false);
+    expect(contents.get(BAK1)).toBe(original);
+    expect(contents.has('windrose-md-data.bak1.json')).toBe(false); // nothing beside the data file
   });
 });

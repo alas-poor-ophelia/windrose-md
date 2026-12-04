@@ -28,8 +28,8 @@ const WORKSPACE_TARGET = path.join(TEST_VAULT, ".obsidian", "workspace.json");
 
 /**
  * Remove run artifacts the plugin writes into the test vault: rotated data-file
- * backups (`dungeon-maps-data.bak<N>.json`, `.bak-daily.json`) next to the data
- * file, and Beacon notes (`<label> - Nearby.md`) created at the vault root by
+ * backups (`dungeon-maps-data.bak<N>.json`, `.bak-daily.json`) in the plugin's
+ * `backups` folder (and legacy copies next to the data file), and Beacon notes (`<label> - Nearby.md`) created at the vault root by
  * the party-pin tests. Left behind they dirty the tree, and a stale backup or
  * note can change what the next run sees.
  */
@@ -47,7 +47,9 @@ function cleanRunArtifacts(): void {
       }
     }
   };
-  sweep(TEST_DATA_DIR, (n) => /^dungeon-maps-data\.bak(\d+|-daily)\.json$/.test(n), "_test-data/");
+  const isBackup = (n: string) => /^dungeon-maps-data\.bak(\d+|-daily)\.json$/.test(n);
+  sweep(path.join(PLUGIN_TARGET, "backups"), isBackup, "backups/");
+  sweep(TEST_DATA_DIR, isBackup, "_test-data/");
   sweep(TEST_VAULT, (n) => n.endsWith(" - Nearby.md"), "");
   if (removed.length > 0) console.log(`  Removed run artifacts: ${removed.join(", ")}`);
 }

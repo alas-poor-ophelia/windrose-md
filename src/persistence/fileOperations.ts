@@ -11,7 +11,7 @@ import type { App } from 'obsidian';
 import { TFile, Notice } from 'obsidian';
 
 import { DEFAULTS, SCHEMA_VERSION } from '../core/dmtConstants';
-import { getDataFilePath } from '../core/settingsAccessor';
+import { getDataFilePath, getPluginDir, getSetting } from '../core/settingsAccessor';
 import { offsetToAxial } from '../geometry/core/offsetCoordinates';
 import { getSettings } from '../core/settingsAccessor';
 import { generateLayerId, DEFAULT_BOARD_ID } from './layerAccessor';
@@ -184,14 +184,19 @@ function markStoreObserved(dataPath: string): void {
 
 /**
  * Whether anything says a store existed at `dataPath` before: this session
- * saw it, or a backup / daily backup / quarantined corrupt copy sits beside
+ * saw it, or a backup / daily backup sits in the backup folder (configured or
+ * default) or beside it (legacy), or a quarantined corrupt copy sits beside
  * it. No evidence means a fresh install (first map), where creating an empty
- * store is safe. Call inside the data-file mutex.
+ * store is safe. Backups live outside the vault index, so they are checked
+ * through the adapter. Call inside the data-file mutex.
  */
-function hasPriorStoreEvidence(app: App, dataPath: string, includeElsewhere: boolean = true): boolean {
+async function hasPriorStoreEvidence(app: App, dataPath: string, includeElsewhere: boolean = true): Promise<boolean> {
   if (observedStorePaths.has(dataPath)) return true;
-  const siblings = [bakPathForSlot(dataPath, 1), bakPathForSlot(dataPath, 2), dailyBakPath(dataPath)];
-  if (siblings.some(p => app.vault.getAbstractFileByPath(p) != null)) return true;
+  const legacy = legacyBackupPaths(dataPath);
+  const candidates = new Set([...legacy, ...backupPathsIn(backupDir(app), legacy), ...backupPathsIn(defaultBackupDir(app), legacy)]);
+  for (const p of candidates) {
+    if (app.vault.getAbstractFileByPath(p) != null || await adapterExists(app, p)) return true;
+  }
   const corruptPrefix = `${dataPath}.corrupt-`;
   if (vaultFiles(app).some(f => f.path.startsWith(corruptPrefix))) return true;
   return includeElsewhere && storeFoundElsewhere(app, dataPath) != null;
@@ -246,18 +251,19 @@ interface DataFile {
  * A backup is itself a vault write. Autosave can fire in a tight burst while a
  * tool is dragged — this repo once logged ~47 saves/sec — so backing up "on
  * every save that had changes" would turn the safety net into the exact I/O
- * storm it is meant to survive. One rotation per 15 minutes is enough to keep a
+ * storm it is meant to survive. One rotation per hour is enough to keep a
  * recent known-good copy without adding measurable write load.
  */
-const BAK_THROTTLE_MS = 15 * 60 * 1000;
+const BAK_THROTTLE_MS = 60 * 60 * 1000;
 
 type BakSlot = 1 | 2;
-const BAK_SLOTS: readonly BakSlot[] = [1, 2];
 
 /** null until the first rotation of this plugin session (which always happens). */
 let lastBakAt: number | null = null;
 /** The slot the NEXT rotation writes. Alternates so a torn .bak can't be the only copy. */
 let nextBakSlot: BakSlot = 1;
+/** Whether this session already moved old sibling backups into the backup folder. */
+let legacyBackupsMigrated = false;
 
 /**
  * Whether a backup rotation is due. Pure — the caller owns `lastBakAt`.
@@ -288,6 +294,61 @@ function dailyBakPath(dataPath: string): string {
   return `${base}.bak-daily.json`;
 }
 
+/** Legacy sibling backup paths in the order slot 1, slot 2, daily. Their file names are the backup names in every folder. */
+function legacyBackupPaths(dataPath: string): string[] {
+  return [bakPathForSlot(dataPath, 1), bakPathForSlot(dataPath, 2), dailyBakPath(dataPath)];
+}
+
+/** The backup files named by `legacy` (slot 1, slot 2, daily order) as they sit in `dir`. */
+function backupPathsIn(dir: string, legacy: string[]): string[] {
+  return legacy.map(p => dir === '' ? baseName(p) : `${dir}/${baseName(p)}`);
+}
+
+/** The plugin's own `backups` folder: outside the vault index, so only adapter I/O reaches it. */
+function defaultBackupDir(app: App): string {
+  const pluginDir = getPluginDir() ?? `${app.vault.configDir}/plugins/windrose-md`;
+  return `${pluginDir}/backups`;
+}
+
+/** The folder backups are written to: the configured vault folder, else the plugin's own. */
+function backupDir(app: App): string {
+  const custom = (getSetting('backupFolder') ?? '').trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+  return custom !== '' ? custom : defaultBackupDir(app);
+}
+
+async function adapterExists(app: App, path: string): Promise<boolean> {
+  try { return await app.vault.adapter.exists(path); } catch { return false; /* minimal vault (tests): no adapter */ }
+}
+
+/**
+ * Move backups from beside the data file into the backup folder (first
+ * rotation of a session, inside the mutex). A slot absent from the folder is
+ * moved; when both exist the newer by mtime stays and the other is removed. The
+ * old file is removed only after the copy in the folder was written. A failure
+ * is logged and leaves that old file where it was.
+ */
+async function migrateLegacyBackups(app: App, dataPath: string, dir: string): Promise<void> {
+  if (dir === dirName(dataPath)) return;
+  const adapter = app.vault.adapter;
+  const legacy = legacyBackupPaths(dataPath);
+  const dests = backupPathsIn(dir, legacy);
+  for (let i = 0; i < legacy.length; i++) {
+    try {
+      const oldStat = await adapter.stat(legacy[i]);
+      if (oldStat == null) continue;
+      const destStat = await adapter.stat(dests[i]);
+      if (destStat == null || oldStat.mtime > destStat.mtime) {
+        const content = await adapter.read(legacy[i]);
+        if (!(await adapter.exists(dir))) await adapter.mkdir(dir);
+        await adapter.write(dests[i], content, { mtime: oldStat.mtime });
+      }
+      await adapter.remove(legacy[i]);
+    } catch (error) {
+      console.error('[saveMapData] Could not move an old backup into the backup folder:', legacy[i], error);
+    }
+  }
+}
+
 /**
  * A rotation that would replace a backup with content less than this
  * fraction of its size is suspicious (DATA-11: a wipe or bulk delete that
@@ -312,16 +373,14 @@ function sameLocalDay(a: number, b: number): boolean {
   return da.getFullYear() === db.getFullYear() && da.getMonth() === db.getMonth() && da.getDate() === db.getDate();
 }
 
-/** Byte size of a backup file: a fresh adapter stat, else the TFile stat; null when unknown. */
-async function backupByteSize(app: App, file: TFile): Promise<number | null> {
-  const adapter = (app.vault as { adapter?: { stat?: (p: string) => Promise<{ size: number } | null> } }).adapter;
-  if (adapter != null && typeof adapter.stat === 'function') {
-    try {
-      const stat = await adapter.stat(file.path);
-      if (stat != null && typeof stat.size === 'number') return stat.size;
-    } catch { /* fall through to the TFile stat */ }
+/** Stat of a backup through the adapter (backups sit outside the vault index); null when absent or unreadable. */
+async function backupStat(app: App, path: string): Promise<{ size: number; mtime: number } | null> {
+  try {
+    const stat = await app.vault.adapter.stat(path);
+    return stat != null ? { size: stat.size, mtime: stat.mtime } : null;
+  } catch {
+    return null;
   }
-  return typeof file.stat?.size === 'number' ? file.stat.size : null;
 }
 
 /**
@@ -330,19 +389,16 @@ async function backupByteSize(app: App, file: TFile): Promise<number | null> {
  * young enough to be guarded; parses it only when the size check trips.
  */
 async function backupIsGuarded(app: App, path: string, content: string, mapCount: number, now: number): Promise<boolean> {
-  const existing = app.vault.getAbstractFileByPath(path);
-  if (!(existing instanceof TFile)) return false;
-  if (now - existing.stat.mtime > BAK_GUARD_MAX_AGE_MS) return false;
+  const stat = await backupStat(app, path);
+  if (stat == null) return false;
+  if (now - stat.mtime > BAK_GUARD_MAX_AGE_MS) return false;
   try {
     // Cheap pre-check from the stat (bytes): an unchanged size cannot be a
     // shrink, and a byte size that clears the ratio cannot trip it, so the
     // (multi-MB) old backup is read only when it might actually be guarded.
-    const oldBytes = await backupByteSize(app, existing);
-    if (oldBytes != null) {
-      const newBytes = utf8ByteLength(content);
-      if (newBytes === oldBytes || newBytes >= oldBytes * BAK_SHRINK_RATIO) return false;
-    }
-    const old = await app.vault.read(existing);
+    const newBytes = utf8ByteLength(content);
+    if (newBytes === stat.size || newBytes >= stat.size * BAK_SHRINK_RATIO) return false;
+    const old = await app.vault.adapter.read(path);
     if (content.length >= old.length * BAK_SHRINK_RATIO) return false; // cheap size check before any parse
     const parsed = JSON.parse(old) as DataFile;
     const oldMaps = parsed.maps != null && typeof parsed.maps === 'object' ? Object.keys(parsed.maps).length : 0;
@@ -364,37 +420,44 @@ async function backupIsGuarded(app: App, path: string, content: string, mapCount
  * larger; on a tie the older) and the other still rolls: "both guarded" must
  * never mean "nothing rolls", or a legitimate shrink at the same map count
  * leaves no fresh backup for up to BAK_GUARD_MAX_AGE_MS (wave-5 finding 3).
- * The daily slot is written at most once per local day.
+ * The daily slot is written at most once per local day. The first round of a
+ * session first moves old sibling backups into the backup folder.
  */
 async function rotateBackups(app: App, dataPath: string, content: string, mapCount: number, now: number): Promise<void> {
+  const dir = backupDir(app);
+  if (!legacyBackupsMigrated) {
+    legacyBackupsMigrated = true;
+    await migrateLegacyBackups(app, dataPath, dir);
+  }
+  const [slot1, slot2, dailyPath] = backupPathsIn(dir, legacyBackupPaths(dataPath));
+  const slotPath = (s: BakSlot): string => s === 1 ? slot1 : slot2;
   let slot: BakSlot = nextBakSlot;
-  if (await backupIsGuarded(app, bakPathForSlot(dataPath, slot), content, mapCount, now)) {
+  if (await backupIsGuarded(app, slotPath(slot), content, mapCount, now)) {
     const other = otherBakSlot(slot);
-    if (await backupIsGuarded(app, bakPathForSlot(dataPath, other), content, mapCount, now)) {
-      slot = slotToRollWhenBothGuarded(app, dataPath, slot);
+    if (await backupIsGuarded(app, slotPath(other), content, mapCount, now)) {
+      slot = await slotToRollWhenBothGuarded(app, slotPath, slot);
     } else {
       slot = other;
     }
     console.warn('[saveMapData] The data file shrank sharply; preserving the larger backup, rolling slot', slot);
   }
   nextBakSlot = otherBakSlot(slot);
-  await writeBackupSlot(app, dataPath, slot, content);
+  await writeBackupFile(app, slotPath(slot), content);
 
-  const dailyPath = dailyBakPath(dataPath);
-  const daily = app.vault.getAbstractFileByPath(dailyPath);
-  if (daily instanceof TFile && sameLocalDay(daily.stat.mtime, now)) return;
+  const daily = await backupStat(app, dailyPath);
+  if (daily != null && sameLocalDay(daily.mtime, now)) return;
   if (await backupIsGuarded(app, dailyPath, content, mapCount, now)) return;
   await writeBackupFile(app, dailyPath, content);
 }
 
 /** Both rolling slots guarded: roll the smaller one; on a size tie roll the newer (keep the older). */
-function slotToRollWhenBothGuarded(app: App, dataPath: string, preferred: BakSlot): BakSlot {
+async function slotToRollWhenBothGuarded(app: App, slotPath: (s: BakSlot) => string, preferred: BakSlot): Promise<BakSlot> {
   const other = otherBakSlot(preferred);
-  const a = app.vault.getAbstractFileByPath(bakPathForSlot(dataPath, preferred));
-  const b = app.vault.getAbstractFileByPath(bakPathForSlot(dataPath, other));
-  if (!(a instanceof TFile) || !(b instanceof TFile)) return preferred;
-  if (a.stat.size !== b.stat.size) return a.stat.size < b.stat.size ? preferred : other;
-  return a.stat.mtime >= b.stat.mtime ? preferred : other;
+  const a = await backupStat(app, slotPath(preferred));
+  const b = await backupStat(app, slotPath(other));
+  if (a == null || b == null) return preferred;
+  if (a.size !== b.size) return a.size < b.size ? preferred : other;
+  return a.mtime >= b.mtime ? preferred : other;
 }
 
 /** `yyyymmdd-hhmmss` in local time, for the preserved-corrupt-file suffix. */
@@ -413,18 +476,12 @@ function backupTimestamp(when: Date): string {
  * file operation, but a failure NEVER aborts the save it protects — a missing
  * backup is a smaller problem than a skipped save.
  */
-async function writeBackupSlot(app: App, dataPath: string, slot: BakSlot, knownGood: string): Promise<void> {
-  await writeBackupFile(app, bakPathForSlot(dataPath, slot), knownGood);
-}
-
 async function writeBackupFile(app: App, bakPath: string, knownGood: string): Promise<void> {
   try {
-    const existing = app.vault.getAbstractFileByPath(bakPath);
-    if (existing instanceof TFile) {
-      await app.vault.modify(existing, knownGood);
-    } else {
-      await app.vault.create(bakPath, knownGood);
-    }
+    const adapter = app.vault.adapter;
+    const dir = dirName(bakPath);
+    if (dir !== '' && !(await adapter.exists(dir))) await adapter.mkdir(dir);
+    await adapter.write(bakPath, knownGood);
   } catch (error) {
     console.error('[saveMapData] Backup rotation failed (the save itself continues):', error);
   }
@@ -455,7 +512,9 @@ async function findBestBackup(app: App): Promise<DataFileBackup | null> {
 
   // The daily slot is a last resort: older by design, so only chosen when it
   // is the newest that still parses.
-  for (const path of [...BAK_SLOTS.map(slot => bakPathForSlot(dataPath, slot)), dailyBakPath(dataPath)]) {
+  // Backup folder first (ties keep the earlier path), then legacy sibling names.
+  const legacy = legacyBackupPaths(dataPath);
+  for (const path of new Set([...backupPathsIn(backupDir(app), legacy), ...backupPathsIn(defaultBackupDir(app), legacy), ...legacy])) {
     try {
       if (!(await adapter.exists(path))) continue;
       const content = await adapter.read(path);
@@ -578,7 +637,7 @@ async function loadMapDataWithGeneration(app: App, mapId: string, mapName: strin
     if (!(file instanceof TFile)) {
       invalidateStoreCache();
       // A store that existed before and is gone now: recovery panel, no write.
-      if (hasPriorStoreEvidence(app, dataPath)) throw new MapDataFileMissingError(dataPath, storeFoundElsewhere(app, dataPath));
+      if (await hasPriorStoreEvidence(app, dataPath)) throw new MapDataFileMissingError(dataPath, storeFoundElsewhere(app, dataPath));
       // Fresh install (no store, no backups, never seen): a blank map. Nothing
       // is written here; the new-map flows create the store up front and the
       // first save creates it otherwise.
@@ -688,7 +747,7 @@ async function ensureDataFileForNewMap(app: App): Promise<boolean> {
     // Evidence AT the configured path (seen this session, .bak*/.corrupt-*
     // siblings) refuses. A same-named file only ELSEWHERE does not: a user who
     // moved or archived their store must still be able to start a new one.
-    if (hasPriorStoreEvidence(app, dataPath, false)) return { kind: 'refuse' as const };
+    if (await hasPriorStoreEvidence(app, dataPath, false)) return { kind: 'refuse' as const };
     return { kind: 'create' as const, elsewhere: storeFoundElsewhere(app, dataPath) };
   });
   if (proceed === 'exists') return true;
@@ -951,12 +1010,12 @@ async function writeMapEntryLocked(app: App, mapId: string, mapData: MapData, wr
   // Creating a file here would hold only this map and could sync over the
   // real store. Refuse; the journal keeps the edits. Only a true first use
   // (no evidence) may create the store.
-  if (file == null && (basedOnSavedEntry || hasPriorStoreEvidence(app, dataPath))) {
+  if (file == null && (basedOnSavedEntry || await hasPriorStoreEvidence(app, dataPath))) {
     console.error(`[saveMapData] Data file ${dataPath} is missing; refusing to create a one-map store for "${mapId}".`);
     return { status: 'failed' } as const;
   }
   const now = Date.now();
-  const rotateDue = file != null && shouldRotateBak(lastBakAt, now);
+  const rotateDue = file != null && getSetting('autoBackup') !== false && shouldRotateBak(lastBakAt, now);
   // Warm path (MEM-12): the file on disk is still exactly what this session
   // last wrote (a fresh stat matches), so the other entries' text is reused
   // and nothing is read or parsed. A due backup rotation needs the on-disk
