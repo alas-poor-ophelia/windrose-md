@@ -23,7 +23,7 @@ PLUGIN_DIR=/tmp/wr-242 bash scripts/shakedown/launch.sh 3   # an older build, fo
 Each launch wipes `~/shakedown/N/` and starts from `scripts/shakedown/vault/` (a grid note, a
 hex note, a map inside a callout, a lore note to link, an empty scratch note). The window
 is 1440x960, light theme. One instance uses about 700 MB of RAM, so an a1.small orb holds
-two and an a1.medium holds four.
+two and an a1.medium holds four. On an a1.small, run four lanes as two waves of two.
 
 ## Drive it
 
@@ -34,7 +34,10 @@ $S 1 eval 'app.workspace.getLeaf().openFile(app.vault.getAbstractFileByPath("Map
 scripts/shakedown/click.sh 1 '^Map settings$' # click a visible control by label, real pointer events
 $S 1 mouse move 640 460; $S 1 mouse down; $S 1 mouse move 700 460; $S 1 mouse up   # drag
 SD_WINDOW=Settings $S 1 screenshot ...        # Obsidian 1.15 opens Settings in its own window
+node scripts/shakedown/wheel.mjs 1 700 500 -100 3   # 3 wheel notches up at 700,500 (zoom in)
 ```
+
+`agent-browser mouse wheel` always fires at (0,0), so use `wheel.mjs` for wheel zoom and scroll.
 
 Rules learned the hard way:
 
