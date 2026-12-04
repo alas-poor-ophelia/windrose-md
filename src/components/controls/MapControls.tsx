@@ -39,8 +39,7 @@ interface MapControlsProps {
   hideExpand?: boolean;
   /** Block mode: float compass + zoom + the expand button. The Layers/Region/
       Visibility/Settings toggles are redundant with the left EdgeRail, so they're
-      dropped here per the block spec. The expand button is kept — it reserves the
-      space above the compass that the compass's -33px reveal lift compensates for. */
+      dropped here per the block spec. The expand button is kept, last in the drawer. */
   minimalControls?: boolean;
 }
 
@@ -104,13 +103,18 @@ const MapControls = ({
       }, delay);
     };
     
-    // Hover handlers - work on any device with hover capability
-    const handleMouseEnter = (): void => {
+    // Hover handlers - work on any device with hover capability. Pointer
+    // events, not mouse events: a tap fires compatibility mouseenter before
+    // its click, which would reveal and then rotate in one tap. Touch reveals
+    // through the compass tap instead.
+    const handlePointerEnter = (e: PointerEvent): void => {
+      if (e.pointerType === 'touch') return;
       clearCollapseTimer();
       setControlsRevealed(true);
     };
     
-    const handleMouseLeave = (): void => {
+    const handlePointerLeave = (e: PointerEvent): void => {
+      if (e.pointerType === 'touch') return;
       startCollapseTimer(false); // desktop timing
     };
     
@@ -201,24 +205,13 @@ ${wind.label}` : '';
         
         <div 
           className="windrose-controls"
-          onMouseEnter={handleMouseEnter}
-          onMouseLeave={handleMouseLeave}
+          onPointerEnter={handlePointerEnter}
+          onPointerLeave={handlePointerLeave}
         >
-          {/* Expand/Collapse Button - Above compass, animates last */}
-          {!hideExpand && (
-            <button
-              className={`windrose-expand-btn windrose-drawer-item windrose-drawer-item-up ${controlsRevealed ? 'windrose-drawer-item-visible' : ''}`}
-              style={getExpandStyle()}
-              onClick={handleControlInteraction(onToggleExpand)}
-              ref={tooltipRef(isExpanded ? "Collapse to normal width" : "Expand to full width")}
-            >
-              <Icon icon={isExpanded ? "lucide-minimize" : "lucide-expand"} />
-            </button>
-          )}
-          
-          {/* Compass Rose - Always visible anchor, slides down on reveal */}
+          {/* Compass Rose - Always visible anchor; it never moves, so revealing
+              the controls cannot put another control under the pointer */}
           <div 
-            className={`windrose-compass windrose-compass-animated ${controlsRevealed ? 'windrose-compass-revealed' : ''}`}
+            className="windrose-compass"
             onClick={handleCompassClick}
             ref={tooltipRef(getCompassTitle())}
           >
@@ -305,6 +298,18 @@ ${wind.label}` : '';
               <Icon icon="lucide-settings" />
             </button>
             </>)}
+
+            {/* Expand/Collapse Button - last in the drawer, animates last */}
+            {!hideExpand && (
+              <button
+                className={`windrose-expand-btn windrose-drawer-item ${controlsRevealed ? 'windrose-drawer-item-visible' : ''}`}
+                style={getExpandStyle()}
+                onClick={handleControlInteraction(onToggleExpand)}
+                ref={tooltipRef(isExpanded ? "Collapse to normal width" : "Expand to full width")}
+              >
+                <Icon icon={isExpanded ? "lucide-minimize" : "lucide-expand"} />
+              </button>
+            )}
           </div>
         </div>
       </>
