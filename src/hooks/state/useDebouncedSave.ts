@@ -5,8 +5,8 @@ import type { SaveMapResult } from '../../persistence/fileOperations';
 
 import { Notice } from 'obsidian';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import { saveMapData } from '../../persistence/fileOperations';
-import { notifySaveLanded, onSaveLanded, registerSaveInstance, unregisterSaveInstance } from '../../persistence/saveCoordinator';
+import { isStaleBase, saveMapData } from '../../persistence/fileOperations';
+import { claimLatest, notifySaveLanded, onSaveLanded, registerSaveInstance, unregisterSaveInstance } from '../../persistence/saveCoordinator';
 import { clearJournal, dropRestoredSlot, journalPending, moveJournalToConflict } from '../../persistence/saveJournal';
 import { mintId } from '../../core/ids';
 import { carryLiveTileLists } from '../../assets/tilesetOperations';
@@ -89,6 +89,12 @@ interface UseDebouncedSaveResult {
    * skipped (parallax wave-7 finding 4).
    */
   applyRestored: (data: MapData) => void;
+  /**
+   * Call before the user edits this view (pointer down on the map): another
+   * view of this map holding unsaved edits saves them now and this view
+   * continues from them, so its own edit is not refused as stale.
+   */
+  claimLatest: () => void;
 }
 
 /**
@@ -166,6 +172,9 @@ function useDebouncedSave(
   // forceSave) would otherwise rewrite the deleted entry. Every save path
   // checks this ref before writing; saveMapData also refuses tombstoned ids.
   const deletedRef = useRef(false);
+  // Set by claimLatest until the handed-over tree's save settles: saves of
+  // this view wait for it, then use the generation it landed at.
+  const awaitBaseRef = useRef<Promise<void> | null>(null);
 
   // Per-instance id: keys the shutdown registry below AND identifies this
   // mount as the writer in saveMapData's generation registry, so an instance
@@ -266,6 +275,11 @@ function useDebouncedSave(
     // power loss during the async write leaves a recoverable copy. Cleared
     // by settleResult once this version lands.
     journalNow(data, version);
+
+    // This view continued from another view's unsaved tree (claimLatest):
+    // write against the generation that tree lands at, not the older base.
+    if (awaitBaseRef.current != null) await awaitBaseRef.current;
+    if (deletedRef.current) return;
 
     if (!unmountedRef.current) setSaveStatus('Saving...');
     const promise = saveMapData(app, mapId, data, baseGenRef.current, instanceIdRef.current);
@@ -577,9 +591,53 @@ function useDebouncedSave(
         return { mapId: m, data: pd, writerId: id, version: saveVersionRef.current };
       },
       flush: async () => { await forceSaveRef.current(); },
+      handOff: (m) => handOffRef.current(m),
     });
     return () => unregisterSaveInstance(id);
   }, []);
+
+  // Hand this view's unsaved tree to another view of the map that is about to
+  // be edited, saving it now instead of after the debounce.
+  const handOffRef = useRef<(m: string) => { data: MapData; landed: Promise<number | null> } | null>(() => null);
+  handOffRef.current = (m: string) => {
+    // Only real edits are worth handing over, and only ones whose save would
+    // land: a tree built on an older store than the latest write would undo
+    // that write in the claiming view. Refused here, it raises the conflict
+    // panel in this view instead.
+    if (m !== flushRef.current.mapId || deletedRef.current || !hasRealEditRef.current) return null;
+    if (isStaleBase(m, baseGenRef.current, instanceIdRef.current)) return null;
+    const data = flushRef.current.pendingData ?? inFlightRef.current?.data ?? null;
+    if (data == null) return null;
+    const landed = forceSaveRef.current().then(
+      () => (lastLandedRef.current === data ? baseGenRef.current : null),
+      () => null
+    );
+    return { data, landed };
+  };
+
+  const claimLatestView = useCallback((): void => {
+    // Edits of this view's own, or a write of it still landing: continuing
+    // from another tree would drop or race them; the conflict panel decides.
+    if (deletedRef.current || unmountedRef.current || hasRealEditRef.current || inFlightRef.current != null) return;
+    const handOff = claimLatest(flushRef.current.mapId, instanceIdRef.current);
+    if (handOff == null) return;
+    // A pending pan/zoom of this view belongs to the older tree: drop it (the
+    // view itself is kept below and saves with the next edit).
+    if (flushRef.current.pendingData != null) {
+      clearTimers();
+      setPendingData(null);
+      setSaveStatus('Saved');
+    }
+    // Invalidates an adoptStore read in flight (it would install the older store).
+    saveVersionRef.current++;
+    setMapData((prev) => (prev?.viewState != null ? { ...handOff.data, viewState: prev.viewState } : handOff.data));
+    const wait = handOff.landed.then((generation) => {
+      if (generation != null && generation > baseGenRef.current) baseGenRef.current = generation;
+    }).finally(() => {
+      if (awaitBaseRef.current === wait) awaitBaseRef.current = null;
+    });
+    awaitBaseRef.current = wait;
+  }, [setMapData, baseGenRef]);
 
   // Another view's save of this map landed: this mount's base predates it.
   // Follow the store unless the user edited here.
@@ -599,7 +657,7 @@ function useDebouncedSave(
     });
   }, [updateMapData]);
 
-  return { saveStatus, updateMapData, forceSave, markDeleted, mapDeleted, staleConflict, acknowledgeStaleConflict, writerId: instanceIdRef.current, applyRestored };
+  return { saveStatus, updateMapData, forceSave, markDeleted, mapDeleted, staleConflict, acknowledgeStaleConflict, writerId: instanceIdRef.current, applyRestored, claimLatest: claimLatestView };
 }
 
 export { useDebouncedSave, retryDelayMs, MAX_SAVE_RETRIES, nextWriterId, WRITER_BOOT_NONCE };

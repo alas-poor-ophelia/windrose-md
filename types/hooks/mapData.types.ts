@@ -114,6 +114,12 @@ export interface UseMapDataResult {
   acknowledgeStaleConflict: () => void;
 
   /**
+   * Call before the user edits this view: another view of the map holding
+   * unsaved edits saves them now and this view continues from them.
+   */
+  claimLatest: () => void;
+
+  /**
    * Bumped when plugin settings change. Exposed so the caller can drive
    * useImagePreloading against the ACTIVE map (root or sub-hex) — preloading
    * deliberately does not live in this root-scoped hook (windrose-1mc).

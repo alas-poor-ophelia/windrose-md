@@ -20,6 +20,19 @@ interface SaveInstance {
   getPending: () => { mapId: string; data: MapData; writerId?: string; version?: number } | null;
   /** Cancel the debounce and run the pending save now. Resolves when it lands. */
   flush: () => Promise<void>;
+  /**
+   * Another view of `mapId` is about to be edited: when this instance holds
+   * unsaved (or in-flight) edits of that map, save them now and return the
+   * tree being saved plus the write generation it lands at (null when it does
+   * not land). Null when there is nothing to hand over.
+   */
+  handOff?: (mapId: string) => MapHandOff | null;
+}
+
+/** An unsaved tree one view hands to another view of the same map. */
+interface MapHandOff {
+  data: MapData;
+  landed: Promise<number | null>;
 }
 
 const instances = new Map<string, SaveInstance>();
@@ -142,6 +155,32 @@ function notifySaveLanded(mapId: string, writerId: string): void {
   }
 }
 
+/**
+ * A view of `mapId` is about to be edited (the user pressed in it). Another
+ * view of the same map may still hold edits waiting on its save debounce; an
+ * edit made here on top of the older store would be refused as stale and
+ * lost. Returns that view's unsaved tree, which it now saves immediately, so
+ * the caller can continue from it. Null when no other view has unsaved edits,
+ * or when more than one has (a real conflict, left to the conflict panel).
+ */
+function claimLatest(mapId: string, writerId: string): MapHandOff | null {
+  const candidates: SaveInstance[] = [];
+  for (const [id, instance] of instances) {
+    if (id === writerId || instance.handOff == null) continue;
+    const pending = instance.getPending();
+    if (pending != null && pending.mapId !== mapId) continue;
+    candidates.push(instance);
+  }
+  let found: MapHandOff | null = null;
+  for (const instance of candidates) {
+    const handOff = instance.handOff?.(mapId) ?? null;
+    if (handOff == null) continue;
+    if (found != null) return null;
+    found = handOff;
+  }
+  return found;
+}
+
 /** Test/diagnostic helper: how many instances are currently registered. */
 function registeredInstanceCount(): number {
   return instances.size;
@@ -156,5 +195,7 @@ export {
   registeredInstanceCount,
   onSaveLanded,
   notifySaveLanded,
+  claimLatest,
 };
+export type { MapHandOff };
 

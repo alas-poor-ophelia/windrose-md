@@ -136,7 +136,7 @@ function useMapData(
     }
   }, [app, mapId, mapName, mapType]);
 
-  const { saveStatus, updateMapData, forceSave, markDeleted, mapDeleted: saveDeleted, staleConflict, acknowledgeStaleConflict, writerId, applyRestored } =
+  const { saveStatus, updateMapData, forceSave, markDeleted, mapDeleted: saveDeleted, staleConflict, acknowledgeStaleConflict, writerId, applyRestored, claimLatest } =
     useDebouncedSave(app, mapId, setMapData, baseGenRef, readStore, requestTilesetRebuild);
   applyRestoredRef.current = applyRestored;
   writerIdRef.current = writerId;
@@ -153,6 +153,7 @@ function useMapData(
     markDeleted,
     staleConflict,
     acknowledgeStaleConflict,
+    claimLatest,
     settingsVersion,
     getCachedImage,
   };

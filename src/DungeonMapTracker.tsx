@@ -122,7 +122,7 @@ let mapInstanceCounter = 0;
 const DungeonMapTracker = ({ mapId = 'default-map', mapName = '', mapType = 'grid', notePath = '', initialSubHexPath, initialLevel, mcpKey, fullPane = false, onMapChange, onNameChange, savedPanelState, onPanelStateChange, savedDockCollapsed, onDockCollapsedChange, onMapDeleted }: DungeonMapTrackerProps): VNode => {
   const app = useApp();
   const isLightTheme = useThemeMode();
-  const { mapData: rootMapData, isLoading, loadFailure, mapDeleted: dataMapDeleted, reload: reloadMapData, saveStatus, updateMapData: rootUpdateMapData, forceSave, markDeleted, staleConflict, acknowledgeStaleConflict, settingsVersion, getCachedImage } = useMapData(mapId, mapName, mapType);
+  const { mapData: rootMapData, isLoading, loadFailure, mapDeleted: dataMapDeleted, reload: reloadMapData, saveStatus, updateMapData: rootUpdateMapData, forceSave, markDeleted, staleConflict, acknowledgeStaleConflict, claimLatest, settingsVersion, getCachedImage } = useMapData(mapId, mapName, mapType);
   const [mapDeleted, setMapDeleted] = useState(false);
 
   // Per-mount instance id for event scoping (see mapInstanceCounter above).
@@ -681,6 +681,9 @@ const DungeonMapTracker = ({ mapId = 'default-map', mapName = '', mapType = 'gri
     <WeatherProvider mapId={mapId} rootMapData={rootMapData} subHexPath={subHexPath}>
       <div
         ref={setContainerEl}
+        // A press in this view comes before any edit made here: pick up another
+        // open view's unsaved edits first, so an edit here is not refused as stale.
+        onPointerDownCapture={claimLatest}
         className={`windrose-container interactive-child${fullPane ? '' : ' windrose-container-block'}${pictureFrameActive ? ' windrose-picture-frame' : ''}`}
         style={frameWidth != null ? { width: `${frameWidth}px`, maxWidth: '100%', marginInline: 'auto' } : undefined}
       >

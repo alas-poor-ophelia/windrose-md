@@ -31,6 +31,8 @@ vi.mock('../../../../src/persistence/fileOperations', async (importOriginal) => 
       disk.data = data;
       return { status: 'saved', generation: disk.generation } as SaveMapResult;
     },
+    isStaleBase: (_mapId: string, baseGen: number | undefined, writerId: string | undefined): boolean =>
+      baseGen != null && baseGen !== disk.generation && disk.writer !== writerId,
   };
 });
 
@@ -167,6 +169,55 @@ describe('two panes, one map, one crash slot', () => {
     expect(b.hook().staleConflict).toBe(false);
     expect(disk.data?.name).toBe('B real edit');
     expect(disk.data?.description).toBe('from A');
+  });
+
+  it('panes edited in turn within the save debounce keep every edit when each claims before editing', async () => {
+    const onDisk = { ...createNewMap('Disk', 'grid'), viewState: { zoom: 1, center: { x: 0, y: 0 } } };
+    const app = makeApp(onDisk);
+    const a = mountPane(app, onDisk);
+    const b = mountPane(app, { ...onDisk, viewState: { zoom: 3, center: { x: 50, y: 50 } } });
+
+    act(() => { a.hook().updateMapData((prev: MapData) => ({ ...prev, description: 'A1' })); });
+    await advance(1000);
+    act(() => { b.hook().claimLatest(); });
+    act(() => { b.hook().updateMapData((prev: MapData) => ({ ...prev, name: 'B1' })); });
+    await advance(500);
+    act(() => { a.hook().claimLatest(); });
+    act(() => { a.hook().updateMapData((prev: MapData) => ({ ...prev, description: `${prev.description} A2` })); });
+    await advance(100); // B's handed-over save lands and renders
+    await advance(2400);
+
+    expect([a.hook().staleConflict, b.hook().staleConflict]).toEqual([false, false]);
+    expect(disk.data?.description).toBe('A1 A2');
+    expect(disk.data?.name).toBe('B1');
+    // B took A's content but kept its own pan/zoom.
+    expect(b.data()?.viewState?.zoom).toBe(3);
+    expect(b.data()?.description).toBe('A1 A2');
+  });
+
+  it('a pane does not take over another pane\'s edits built on an older store, which would drop its own saved edit', async () => {
+    const onDisk = createNewMap('Disk', 'grid');
+    const app = makeApp(onDisk);
+    const a = mountPane(app, onDisk);
+    const b = mountPane(app, onDisk);
+
+    act(() => { b.hook().updateMapData((prev: MapData) => ({ ...prev, name: 'B1' })); });
+    await advance(1000);
+    // A edits without a press (keyboard, undo): its tree lacks B's edit.
+    act(() => { a.hook().updateMapData((prev: MapData) => ({ ...prev, description: 'A1' })); });
+    await advance(1100); // B's save lands; A still waits on its debounce
+    expect(disk.data?.name).toBe('B1');
+
+    act(() => { b.hook().claimLatest(); });
+    await advance(100);
+    expect(b.data()?.name).toBe('B1');
+    act(() => { b.hook().updateMapData((prev: MapData) => ({ ...prev, description: 'B2' })); });
+    await advance(2500);
+
+    expect(disk.data?.name).toBe('B1');
+    expect(disk.data?.description).toBe('B2');
+    // A's older-store edit goes to the conflict panel instead.
+    expect(a.hook().staleConflict).toBe(true);
   });
 
   it('control: two panes editing before either save lands still raises the conflict panel', async () => {

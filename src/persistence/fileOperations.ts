@@ -912,6 +912,16 @@ function getEntryGeneration(mapId: string): number {
   return entryGenerations.get(mapId)?.generation ?? 0;
 }
 
+/**
+ * Whether saveMapData would refuse a save of `mapId` built on `baseGeneration`
+ * by `writerId`: the entry was written since, by someone else.
+ */
+function isStaleBase(mapId: string, baseGeneration: number | undefined, writerId: string | undefined): boolean {
+  const current = entryGenerations.get(mapId);
+  return baseGeneration != null && current != null && current.generation > baseGeneration &&
+    (writerId == null || current.writerId !== writerId);
+}
+
 type SaveMapResult =
   | { status: 'saved'; generation: number }
   | { status: 'failed' }
@@ -1045,12 +1055,9 @@ async function saveMapData(app: App, mapId: string, mapData: MapData, baseGenera
       // debounce window gets refused against ITSELF (spurious conflict
       // panel). Same-writer payloads are always derived from newer state
       // than the write they follow, so passing them is safe by construction.
-      const current = entryGenerations.get(mapId);
-      if (
-        baseGeneration != null && current != null && current.generation > baseGeneration &&
-        (writerId == null || current.writerId !== writerId)
-      ) {
-        console.warn(`[saveMapData] Refusing stale save of "${mapId}": base generation ${String(baseGeneration)} < current ${String(current.generation)} last written by ${current.writerId ?? 'untracked'} (map open in another pane?)`);
+      if (isStaleBase(mapId, baseGeneration, writerId)) {
+        const current = entryGenerations.get(mapId);
+        console.warn(`[saveMapData] Refusing stale save of "${mapId}": base generation ${String(baseGeneration)} < current ${String(current?.generation)} last written by ${current?.writerId ?? 'untracked'} (map open in another pane?)`);
         return { status: 'stale' } as const;
       }
       return await writeMapEntryLocked(app, mapId, mapData, writerId ?? null, (baseGeneration ?? 0) > 0);
@@ -1343,7 +1350,7 @@ async function listMaps(app: App): Promise<MapListEntry[]> {
 
 export type { SaveMapResult };
 export {
-  loadMapData, loadMapDataWithGeneration, getEntryGeneration,
+  loadMapData, loadMapDataWithGeneration, getEntryGeneration, isStaleBase,
   saveMapData, deleteMapData, createNewMap, setPendingNewMapOptions, clearPendingNewMapOptions, buildMapEntry, createMapEntry, createEmptyMapEntry, listMaps, listMapsResult, migrateMapData,
   canonicalizeTileIds, toStoredMap, applyLockedViewState, enqueueDataFileOp, getSaveQueue,
   notifyCorruptedDataFile, readRawMapEntry, storeFoundElsewhere, isMapTombstoned, MapDataUnreadableError, MapDeletedError, MapDataFileMissingError, MapSchemaError, createEmptyDataFile, ensureDataFileForNewMap,
