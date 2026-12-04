@@ -50,7 +50,7 @@ import { getActiveLayer, getRenderLayers, getExportLayers, getActiveBoardId, get
 import { getRenderer } from './layerCellsRenderer';
 import { blitStaticContent } from './staticLayerCache';
 import type { DrawStaticFn } from './staticLayerCache';
-import { drawStaticScene, makeRenderFrame, LADDER_EPOCH } from './staticPasses';
+import { drawStaticScene, entityLayers, makeRenderFrame, LADDER_EPOCH } from './staticPasses';
 import type { StaticScene } from './staticPasses';
 
 /**
@@ -298,7 +298,14 @@ const renderCanvas: RenderCanvas = (canvas, fogCanvas, mapData, geometry, select
   const elementFrame: LadderElementFrame = { ctx, offsetX, offsetY, zoom, width, height, northDirection: northDirection ?? 0 };
   const banded: BandedMembers | null = ladder !== null && !showCoordinates ? bandedMembersByRung(ladder, activeLayer, level, zoom) : null;
   if (ladder !== null && banded !== null) {
-    renderLadderElements(elementFrame, banded, ladder, mapData, activeLayer, geometry, visibility);
+    // An image export draws every selected layer's elements; live, the active layer's.
+    for (const { layer, opacity } of entityLayers(scene)) {
+      const layerBanded = layer === activeLayer ? banded : bandedMembersByRung(ladder, layer, level, zoom);
+      const faded = opacity !== 1;
+      if (faded) { ctx.save(); ctx.globalAlpha = opacity; }
+      renderLadderElements(elementFrame, layerBanded, ladder, mapData, layer, geometry, visibility);
+      if (faded) ctx.restore();
+    }
   }
 
   // =========================================================================

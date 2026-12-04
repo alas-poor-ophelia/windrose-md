@@ -188,4 +188,4 @@ function useImagePreloading(
   return { backgroundImageReady, fowImageReady, tileImagesReady };
 }
 
-export { useImagePreloading, prewarmMapAssets };
+export { useImagePreloading, prewarmMapAssets, collectPlacedImagePaths };

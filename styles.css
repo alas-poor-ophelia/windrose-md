@@ -8809,6 +8809,14 @@ body {
   padding-inline: 0;
 }
 
+/* Floor name above that floor's layer rows. */
+.windrose-export-floor-heading {
+  padding-top: var(--size-4-3);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  color: var(--text-muted);
+}
+
 /* ===========================================
  * Insert Map Modal
  * =========================================== */

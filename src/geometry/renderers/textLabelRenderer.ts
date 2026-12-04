@@ -33,7 +33,8 @@ function renderTextLabel(
   ctx.save();
 
   if (label.opacity !== undefined && label.opacity !== 1) {
-    ctx.globalAlpha = label.opacity;
+    // Multiplied in: an image export draws a layer's labels at that layer's opacity.
+    ctx.globalAlpha *= label.opacity;
   }
 
   ctx.translate(screenX, screenY);

@@ -73,6 +73,25 @@ describe("export pulled to level 0 by the size cap (kgc.40)", () => {
     expect(mapData.layers[0].objects).toHaveLength(2);
   });
 
+  it("leaves fog out of the image unless the export asks for it", async () => {
+    const bounds = { maxCol: 20, maxRow: 20 };
+    const fogOfWar = { enabled: true, foggedCells: [{ col: 3, row: 3 }], texture: null };
+    const layer = makeLayer({ cells: [{ q: 3, r: 3, color: "#fff" }] as never, fogOfWar } as never);
+    const mapData = makeMapData({ mapType: "hex", hexSize: 40, hexBounds: bounds, layers: [layer] } as Partial<MapData>);
+    const geometry = new HexGeometry(40, "flat", bounds);
+    const base = { layers: [{ id: "layer-1", opacity: 1 }], visibility: null };
+    // A fog export reads the fog image setting, whose theme resolution needs a document.
+    vi.stubGlobal("activeDocument", { body: { classList: { contains: () => false } } });
+    try {
+      await saveMapImageToVault(app, mapData, geometry as never, base as never, "out.png");
+      await saveMapImageToVault(app, mapData, geometry as never, { ...base, fog: true } as never, "out.png");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(rendered[0].layers[0].fogOfWar).toBeNull();
+    expect(rendered[1].layers[0].fogOfWar).toEqual(fogOfWar);
+  });
+
   it("a ladder map whose only content is a root object with visibleLevels [1] still exports that object (no depth content, so no ladder and no level-0 filter)", async () => {
     const bounds = { maxCol: 20, maxRow: 20 };
     const rungOnly = { ...obj("rung-only", 3, 3), visibleLevels: [1] } as unknown as MapObject;

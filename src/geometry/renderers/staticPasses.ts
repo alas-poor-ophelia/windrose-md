@@ -94,6 +94,21 @@ interface StaticScene {
   level: number;
 }
 
+/**
+ * Layers whose objects, labels and player lights are drawn, with their opacity.
+ * Live: the active layer only (the interaction surface). Image export: every
+ * selected layer in draw order, each read against the active layer's fog so
+ * the objects the export hides match the fog it draws.
+ */
+function entityLayers(scene: Pick<StaticScene, 'activeLayer' | 'renderLayers' | 'exportOpacityById'>): { layer: MapLayer; opacity: number }[] {
+  const { activeLayer, renderLayers, exportOpacityById } = scene;
+  if (exportOpacityById == null) return [{ layer: activeLayer, opacity: 1 }];
+  return renderLayers.map(layer => ({
+    layer: layer === activeLayer ? layer : { ...layer, fogOfWar: activeLayer.fogOfWar },
+    opacity: exportOpacityById.get(layer.id) ?? 1
+  }));
+}
+
 /** Values derived once per static draw, shared by the ghost and composite passes. */
 interface StaticPassKit {
   tileGeomShim: Parameters<typeof renderTiles>[3];
@@ -287,6 +302,8 @@ function renderGhostLayer(frame: RenderFrame, scene: StaticScene, kit: StaticPas
 /** Board-below ghost, then layer-below ghost. */
 function renderGhostPasses(frame: RenderFrame, scene: StaticScene, kit: StaticPassKit): void {
   const { mapData, activeLayer, activeBoard, boardBelow, isStrata } = scene;
+  // An image export draws exactly the layers it selected: no alignment ghosts.
+  if (scene.exportOpacityById != null) return;
 
   // Draw board-below ghost (floor beneath the active board) if enabled. Works in
   // both simple and strata modes: renders every visible layer of the board below,
@@ -567,11 +584,11 @@ function renderHexOverlays(frame: RenderFrame, scene: StaticScene): void {
 /** Player light radii, then shape overlays. */
 function renderLightsAndShapes(frame: RenderFrame, scene: StaticScene): void {
   const { ctx, geometry, offsetX, offsetY, zoom } = frame;
-  const { mapData, activeLayer } = scene;
+  const { mapData } = scene;
 
   // Draw player light radii (before shapes and objects)
-  if (activeLayer.objects.length > 0) {
-    const playerObjects = activeLayer.objects.filter((o: MapObject) => o.isPlayer === true && o.lightEnabled === true);
+  for (const { layer } of entityLayers(scene)) {
+    const playerObjects = layer.objects.filter((o: MapObject) => o.isPlayer === true && o.lightEnabled === true);
     if (playerObjects.length > 0) {
       const settings = mapData.settings?.overrides ?? {};
       const distancePerCell = (settings.distancePerCell as number) ?? 5;
@@ -630,34 +647,38 @@ function renderSubHexIndicators(frame: RenderFrame, scene: StaticScene): void {
   }
 }
 
-/** Objects then text labels (active layer only). */
+/** Objects then text labels, per entity layer (the active layer, or an export's selection). */
 function renderEntities(frame: RenderFrame, scene: StaticScene): void {
   const { ctx, geometry, offsetX, offsetY, zoom } = frame;
-  const { mapData, activeLayer, visibility, showCoordinates, scaledSize } = scene;
-
-  // Draw objects. Under the ladder objects are drawn LIVE after the lattice
+  const { mapData, visibility, showCoordinates, scaledSize } = scene;
+  // Under the ladder objects and labels are drawn LIVE after the lattice
   // instead (per home rung, sized from it), never baked into a rung surface.
-  if (scene.ladder === null && activeLayer.objects.length > 0 && !showCoordinates && visibility.objects) {
-    renderObjects(
-      activeLayer,
-      { ctx, offsetX, offsetY, zoom, scaledSize },
-      geometry,
-      geometry.type === 'hex',
-      mapData.orientation ?? 'flat',
-      objectRenderDeps(mapData)
-    );
-  }
+  if (scene.ladder !== null || showCoordinates) return;
 
-  // Draw text labels (live under the ladder, like objects)
-  if (scene.ladder === null && activeLayer.textLabels.length > 0 && !showCoordinates && visibility.textLabels) {
-    renderTextLabels(
-      activeLayer.textLabels,
-      { ctx, zoom, getFontCss },
-      geometry,
-      { offsetX, offsetY, zoom }
-    );
+  for (const { layer, opacity } of entityLayers(scene)) {
+    // Full opacity (every live frame) draws without the extra state push.
+    const faded = opacity !== 1;
+    if (faded) { ctx.save(); ctx.globalAlpha = opacity; }
+    if (layer.objects.length > 0 && visibility.objects) {
+      renderObjects(
+        layer,
+        { ctx, offsetX, offsetY, zoom, scaledSize },
+        geometry,
+        geometry.type === 'hex',
+        mapData.orientation ?? 'flat',
+        objectRenderDeps(mapData)
+      );
+    }
+    if (layer.textLabels.length > 0 && visibility.textLabels) {
+      renderTextLabels(
+        layer.textLabels,
+        { ctx, zoom, getFontCss },
+        geometry,
+        { offsetX, offsetY, zoom }
+      );
+    }
+    if (faded) ctx.restore();
   }
-
 }
 
 /** All static passes in draw order onto one frame. */
@@ -677,6 +698,7 @@ export {
   LADDER_EPOCH,
   makeRenderFrame,
   objectRenderDeps,
+  entityLayers,
   drawStaticScene,
   renderBackgroundAndGrid,
   renderGhostLayer,

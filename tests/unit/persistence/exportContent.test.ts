@@ -128,6 +128,16 @@ describe("calculateExportBounds", () => {
     });
   });
 
+  it("an object saved without a position does not poison the frame", () => {
+    // Seen in a real vault: { type: "chest", position: {} }. Its NaN bounds made
+    // the whole export canvas 0x0, so every export of the map failed.
+    const broken = { id: "o0", type: "chest", position: {}, size: { width: 1, height: 1 } };
+    const good = { id: "o1", type: "chest", position: { x: 2, y: 3 }, size: { width: 1, height: 1 } };
+    const mapData = gridMap({ layers: [layer({ objects: [broken, good] as never })] });
+    const geometry = createGeometry(mapData);
+    expect(calculateExportBounds(mapData, mapData.layers, geometry)).toEqual({ minX: 64, minY: 96, maxX: 96, maxY: 128 });
+  });
+
   it("freeform tile without worldX uses its drop cell (no NaN)", () => {
     // Malformed on disk: the type requires worldX/worldY on a freeform tile.
     const stamp = { col: 3, row: 2, tilesetId: "ts", tileId: "s.png", freeform: true } as unknown as NonNullable<MapLayer["tiles"]>[number];

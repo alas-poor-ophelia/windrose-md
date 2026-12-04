@@ -209,6 +209,26 @@ describe("renderCanvas call-sequence snapshot", () => {
     expect({ live, off, paths }).toMatchSnapshot();
   });
 
+  it("image export draws the labels of every selected layer at that layer's opacity; the live view only the active layer's", () => {
+    const withTower = (): MapData => {
+      const map = richClassicFixture();
+      map.layers[1] = { ...map.layers[1], textLabels: [{ id: "t2", position: { x: 100, y: 40 }, content: "Tower", fontSize: 16, fontFace: "sans-serif", color: "#ffffff" }] } as never;
+      return map;
+    };
+    const live = render(withTower());
+    expect([...live.live, ...live.off].some(l => l.includes("Tower"))).toBe(false);
+
+    offscreenLog = [];
+    const exported = render(withTower(), { exportLayers: [{ id: "layer-1", opacity: 1 }, { id: "layer-2", opacity: 0.5 }] });
+    const log = [...exported.live, ...exported.off];
+    expect(log.some(l => l.includes("Keep"))).toBe(true);
+    const tower = log.findIndex(l => l.includes("Tower"));
+    expect(tower).toBeGreaterThan(-1);
+    // The layer's opacity is set (and not reset to 1) before its label is drawn.
+    const lastAlpha = log.slice(0, tower).filter(l => l.includes(".globalAlpha=")).pop();
+    expect(lastAlpha).toMatch(/globalAlpha=0\.5$/);
+  });
+
   it("classic hex map with object, label, tile, fog and a second layer", () => {
     const { live, off, paths } = render(richClassicFixture());
     expect([...live, ...off].some(l => l.includes("Keep"))).toBe(true);

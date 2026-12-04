@@ -39,7 +39,7 @@ export interface ExportResult {
 /** A map layer chosen for image export, with the opacity it composites at */
 export interface ExportLayerOption {
   id: LayerId;
-  /** 0-1 multiplier applied to the layer's cells, curves, wall paths and tiles */
+  /** 0-1 multiplier applied to everything the layer draws: cells, curves, walls, tiles, objects and labels */
   opacity: number;
 }
 
@@ -51,6 +51,8 @@ export interface ExportImageOptions {
   visibility: LayerVisibility;
   /** Padding in world units added around the content bounds */
   buffer?: number;
+  /** Draw the active layer's fog of war (a player-view image). Absent: no fog. */
+  fog?: boolean;
   /**
    * Detail level (ladder rung) to paint on a detail-levels map, capped at the
    * deepest rung holding content. Absent: that deepest rung. Ignored on

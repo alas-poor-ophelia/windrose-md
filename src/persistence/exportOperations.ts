@@ -37,7 +37,10 @@ import type { GeometryLadder } from '../geometry/core/createGeometryLadder';
 import { getFontCss } from '../text/fontOptions';
 import { cellsCoveredByAssignment } from '../assets/tileFootprint';
 import { renderCanvas } from '../hooks/canvas/useCanvasRenderer';
-import { resolveTheme } from '../core/settingsAccessor';
+import { collectPlacedImagePaths } from '../hooks/state/useImagePreloading';
+import { getEffectiveSettings, resolveTheme } from '../core/settingsAccessor';
+import { pinImage, preloadImage, unpinImage } from '../assets/imageOperations';
+import { getResolvedObjectTypes, hasImagePath } from '../objects/objectTypeResolver';
 
 // ===========================================
 // Text Label Bounds
@@ -87,6 +90,9 @@ class BoundsAccumulator {
   hasContent = false;
 
   addBox(b: BoundingBox): void {
+    // A malformed element (an object saved without a position) measures as NaN,
+    // which would poison the whole frame into a 0x0 canvas: skip it.
+    if (![b.minX, b.minY, b.maxX, b.maxY].every(Number.isFinite)) return;
     this.hasContent = true;
     this.minX = Math.min(this.minX, b.minX);
     this.minY = Math.min(this.minY, b.minY);
@@ -474,13 +480,18 @@ async function exportMapAsImage(
     throw new Error('No layers selected to export');
   }
 
-  // Objects, text labels and fog always come from the active layer. When the
-  // active layer is excluded, re-point the export at the topmost selected layer
-  // so an unselected layer's content can never leak into the image.
+  // Every selected layer's objects and labels are drawn; fog comes from the
+  // active layer. When the active layer is excluded, re-point the export at the
+  // topmost selected layer so an unselected layer's fog never applies.
   const activeLayer = getActiveLayer(mapData);
-  const exportMapData: MapData = exportLayers.some(layer => layer.id === activeLayer.id)
+  const pointedMapData: MapData = exportLayers.some(layer => layer.id === activeLayer.id)
     ? mapData
     : { ...mapData, activeLayerId: exportLayers[exportLayers.length - 1].id };
+  // Fog is drawn only when asked for (a player-view export): a GM's map image
+  // otherwise shows everything, whatever the editor's fog state.
+  const exportMapData: MapData = options.fog === true || !pointedMapData.layers.some(layer => layer.fogOfWar?.enabled === true)
+    ? pointedMapData
+    : { ...pointedMapData, layers: pointedMapData.layers.map(layer => ({ ...layer, fogOfWar: null })) };
 
   // Deep export (design 06 s19 item 8): paint the chosen rung (the dialog
   // offers the current one), capped at the deepest rung holding depth content
@@ -565,7 +576,53 @@ async function exportMapAsImage(
 }
 
 /**
- * Save exported image to vault root
+ * Load every image and font the export draws. The renderer reads images from a
+ * synchronous cache and skips a miss, and the canvas silently falls back to a
+ * default font for one not yet loaded, so a cold map would export with holes.
+ * Returns the image paths pinned for the render; the caller unpins them.
+ */
+async function loadExportAssets(app: App, mapData: MapData, options: ExportImageOptions): Promise<string[]> {
+  const paths = collectPlacedImagePaths(mapData);
+  const bgPath = mapData.backgroundImage?.path;
+  if (bgPath != null && bgPath !== '') paths.add(bgPath);
+  if (options.fog === true) {
+    const fowImagePath = getEffectiveSettings(mapData.settings).fogOfWarImage;
+    if (fowImagePath != null && fowImagePath !== '') paths.add(fowImagePath);
+  }
+  for (const objType of getResolvedObjectTypes(mapData.mapType, mapData.objectSetId)) {
+    if (hasImagePath(objType) && objType.imagePath != null && objType.imagePath !== '') paths.add(objType.imagePath);
+  }
+  const pinned = [...paths];
+  for (const path of pinned) pinImage(path);
+  await Promise.all(pinned.map(path => preloadImage(app, path)));
+
+  const fonts = typeof activeDocument !== 'undefined' ? activeDocument.fonts : undefined;
+  if (fonts != null) {
+    const faces = new Set(['16px rpgawesome', "16px 'Noto Emoji'"]);
+    for (const layer of mapData.layers) {
+      for (const label of layer.textLabels) faces.add(`16px ${getFontCss(label.fontFace || 'sans')}`);
+    }
+    // A face that is not installed rejects or resolves empty; either way the render goes on.
+    await Promise.all([...faces].map(face => fonts.load(face).catch(() => [])));
+  }
+  return pinned;
+}
+
+/**
+ * Where a new export goes: Obsidian's attachment folder (as for a pasted
+ * image), never over an existing file.
+ */
+async function exportImagePath(app: App, name: string): Promise<string> {
+  const fileManager = (app as { fileManager?: App['fileManager'] }).fileManager;
+  if (fileManager != null && typeof fileManager.getAvailablePathForAttachment === 'function') {
+    return fileManager.getAvailablePathForAttachment(name);
+  }
+  return name;
+}
+
+/**
+ * Save the exported image into the vault (the attachment folder unless an
+ * explicit filename is given).
  */
 async function saveMapImageToVault(
   app: App,
@@ -574,27 +631,32 @@ async function saveMapImageToVault(
   options: ExportImageOptions,
   filename?: string
 ): Promise<ExportResult> {
+  let pinned: string[] = [];
   try {
+    pinned = await loadExportAssets(app, mapData, options);
     const blob = await exportMapAsImage(mapData, geometry, options);
     
     // Convert blob to array buffer
     const arrayBuffer = await blob.arrayBuffer();
     
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5);
-    const mapName = mapData.name ?? 'map';
+    const mapName = (mapData.name ?? '').trim() !== '' ? mapData.name : 'map';
     const safeName = (filename ?? `${mapName}-${timestamp}.png`).replace(/[\\/:*?"<>|]/g, '_');
+    const path = filename != null ? safeName : await exportImagePath(app, safeName);
 
-    const existingFile = app.vault.getAbstractFileByPath(safeName);
+    const existingFile = app.vault.getAbstractFileByPath(path);
     if (existingFile instanceof TFile) {
       await app.vault.modifyBinary(existingFile, arrayBuffer);
     } else {
-      await app.vault.createBinary(safeName, arrayBuffer);
+      await app.vault.createBinary(path, arrayBuffer);
     }
 
-    return { success: true, path: safeName };
+    return { success: true, path };
   } catch (error) {
     console.error('[exportOperations] Export failed:', error);
     return { success: false, error: (error as Error).message };
+  } finally {
+    for (const path of pinned) unpinImage(path);
   }
 }
 
