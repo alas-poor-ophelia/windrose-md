@@ -78,6 +78,7 @@ tests/fixtures/test-vault/Projects/dungeon-map-tracker
 *.db
 .beads-credential-key
 .beads/proxieddb/
+.beads.gate.lock
 
 # Local plugin-folder backups (never commit)
 backups/

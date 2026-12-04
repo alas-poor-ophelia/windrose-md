@@ -3,6 +3,10 @@
 # guild-hall plugin can reach GUILD_HALL_URL. Same as cartographers-guild's guild-hall/amp-plugin/agents/resume.
 # Do not add `set -x` here: it would print the identity token path and flags.
 set -euo pipefail
+# Pick up beads changed elsewhere since the snapshot (Dolt remote on origin).
+if command -v bd >/dev/null 2>&1; then
+  bd -C "$(dirname "${BASH_SOURCE[0]}")/.." dolt pull >/dev/null 2>&1 && echo "beads pulled" || echo "beads pull failed; run bd sync"
+fi
 # Self-hosted orbs on the home machine already reach the guild hall: nothing to do.
 if [ -n "${GUILD_HALL_URL:-}" ] && curl -s -m 3 -o /dev/null "$GUILD_HALL_URL/v1/health"; then
   echo "guild hall already reachable; skipping Tailscale"; exit 0

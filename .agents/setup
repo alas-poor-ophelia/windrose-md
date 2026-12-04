@@ -40,6 +40,29 @@ timed bun install --frozen-lockfile
 step "MCP server dependencies"
 (cd mcp && timed bun install --frozen-lockfile)
 
+step "Beads"
+# Git does not track directory modes; bd warns on every command unless 0700.
+chmod 700 .beads
+# Same bd as Persephone, which publishes the database to origin's refs/dolt/data.
+BD_VERSION="1.3.4"
+if ! bd version 2>/dev/null | grep -Fq "bd version $BD_VERSION "; then
+  case "$(uname -m)" in
+    x86_64) bd_arch=amd64 ;;
+    aarch64 | arm64) bd_arch=arm64 ;;
+    *) echo "unsupported architecture: $(uname -m)" >&2; exit 1 ;;
+  esac
+  bd_tmp="$(mktemp -d)"
+  timed curl -fsSL --compressed -o "$bd_tmp/bd.tgz" \
+    "https://github.com/gastownhall/beads/releases/download/v${BD_VERSION}/beads_${BD_VERSION}_linux_${bd_arch}.tar.gz"
+  tar -xzf "$bd_tmp/bd.tgz" -C "$bd_tmp" bd
+  sudo install -m 0755 "$bd_tmp/bd" /usr/local/bin/bd
+  rm -rf "$bd_tmp"
+fi
+bd version
+git config beads.role maintainer
+# Clones the database from origin on a fresh orb; validates and keeps an existing one.
+BD_NON_INTERACTIVE=1 timed bd bootstrap --yes
+
 step "Tailscale"
 # Installed but not signed in, so no machine identity lands in the snapshot;
 # .agents/resume joins the tailnet so the guild-hall plugin can reach the guild hall.
