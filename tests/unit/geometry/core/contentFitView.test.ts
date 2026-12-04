@@ -78,6 +78,25 @@ describe("calculateContentFitView", () => {
       expect(result?.center.y).toBeCloseTo(10.5);
     });
 
+    it("fits every visible layer a strata map draws, not only the active one", () => {
+      const geometry = new GridGeometry(32);
+      const ground = makeLayer({ id: "ground", cells: [{ x: 0, y: 0, color: "#fff" }] });
+      const structure = makeLayer({ id: "structure", cells: [{ x: 9, y: 5, color: "#fff" }] });
+      const hidden = makeLayer({ id: "hidden", visible: false, cells: [{ x: 40, y: 40, color: "#fff" }] });
+      const mapData = makeMapData({
+        mapType: "grid",
+        layerMode: "strata",
+        activeLayerId: "structure",
+        layers: [ground, structure, hidden]
+      });
+
+      const result = calculateContentFitView(mapData, geometry, 800, 900);
+
+      // Ground [0,1) and Structure [9,10) x [0,6): centre (5, 3); the hidden layer is left out.
+      expect(result?.center.x).toBeCloseTo(5);
+      expect(result?.center.y).toBeCloseTo(3);
+    });
+
     it("ignores non-visible fallback layers and returns null when nothing is visible", () => {
       const geometry = new GridGeometry(32);
       const activeLayer = makeLayer({ id: "layer-1", cells: [] });

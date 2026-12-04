@@ -16,7 +16,7 @@ import type { ExtendedGeometry } from '#types/contexts/context.types';
 import { isGridCell } from './cellAccessor';
 
 import { DEFAULTS } from '../../core/dmtConstants';
-import { allAuthoredCells } from '../../persistence/layerAccessor';
+import { allAuthoredCells, getRenderLayers } from '../../persistence/layerAccessor';
 import { ladderForAuthoredRungs } from '../../persistence/resizeOperations';
 import { HexGeometry } from './HexGeometry';
 import type { GeometryLadder } from './createGeometryLadder';
@@ -96,18 +96,15 @@ function collectGridSpansFromLayer(layer: MapLayer): GridSpan[] {
   return spans;
 }
 
-function findActiveLayer(mapData: MapData): MapLayer | undefined {
-  return mapData.layers.find(layer => layer.id === mapData.activeLayerId);
-}
-
 function clampZoom(zoom: number): number {
   return Math.max(DEFAULTS.minZoom, Math.min(DEFAULTS.maxZoom, zoom));
 }
 
 /**
- * Calculate a fit-to-content view (center + zoom) for the active layer's
- * content, falling back to the union of all visible layers if the active
- * layer is empty. Returns null when there is no content anywhere to fit.
+ * Calculate a fit-to-content view (center + zoom) for the content the canvas
+ * draws (the active layer, or every visible layer of the active floor on a
+ * strata map), falling back to the union of all visible layers if those are
+ * empty. Returns null when there is no content anywhere to fit.
  */
 function calculateContentFitView(
   mapData: MapData,
@@ -115,11 +112,11 @@ function calculateContentFitView(
   canvasWidth: number,
   canvasHeight: number
 ): StoredViewState | null {
-  const activeLayer = findActiveLayer(mapData);
+  const shownLayers = getRenderLayers(mapData);
 
   if (geometry.type === 'hex') {
     const ladder = geometry instanceof HexGeometry ? ladderForAuthoredRungs(mapData, geometry) : null;
-    let points = activeLayer ? collectHexPointsFromLayer(activeLayer, geometry, ladder) : [];
+    let points = shownLayers.flatMap(layer => collectHexPointsFromLayer(layer, geometry, ladder));
     if (points.length === 0) {
       points = mapData.layers
         .filter(layer => layer.visible)
@@ -155,7 +152,7 @@ function calculateContentFitView(
   }
 
   // Grid map: work entirely in cell units.
-  let spans = activeLayer ? collectGridSpansFromLayer(activeLayer) : [];
+  let spans = shownLayers.flatMap(collectGridSpansFromLayer);
   if (spans.length === 0) {
     spans = mapData.layers.filter(layer => layer.visible).flatMap(collectGridSpansFromLayer);
   }

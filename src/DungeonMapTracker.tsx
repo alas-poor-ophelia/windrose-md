@@ -47,6 +47,7 @@ import { WeatherProvider } from './context/WeatherContext';
 import { useFloatingPanels } from './hooks/state/useFloatingPanels';
 import { usePanelState } from './hooks/state/usePanelState';
 import { useViewControls } from './hooks/state/useViewControls';
+import type { CanvasViewport } from './hooks/state/useViewControls';
 import { useRememberedMapView } from './hooks/app/useRememberedMapView';
 import { useTileBrush } from './hooks/state/useTileBrush';
 import { useThemeMode } from './hooks/state/useThemeMode';
@@ -579,19 +580,47 @@ const DungeonMapTracker = ({ mapId = 'default-map', mapName = '', mapType = 'gri
   // Canvas pixel size for view-fitting calculations (recenter-view).
   // querySelector depends on DOM order: the MAIN map canvas must stay the
   // first <canvas> under this container (the fog canvas renders after it).
-  // insetRight: canvas px the full-pane drawer covers at the right edge (it
-  // floats over the canvas), so recenter fits the content to the visible part.
+  // visible: the part of the canvas the user can see, in canvas px. The canvas
+  // keeps a minimum size and is clipped by its containers, and the full-pane
+  // drawer floats over its right edge, so recenter fits the content to that part.
   const drawerOverhang = fullPane && showTilePanel && !isFloating('tiles')
     ? (tileBrowserCollapsed ? 54 : tileBrowserWidth)
     : 0;
   const drawerOverhangRef = useRef(drawerOverhang);
   drawerOverhangRef.current = drawerOverhang;
-  const getCanvasSize = useCallback((): { width: number; height: number; insetRight: number } | null => {
-    const canvas = containerRef.current?.querySelector('canvas');
-    if (!canvas) return null;
-    const cssWidth = canvas.getBoundingClientRect().width;
-    const insetRight = cssWidth > 0 ? drawerOverhangRef.current * (canvas.width / cssWidth) : 0;
-    return { width: canvas.width, height: canvas.height, insetRight };
+  const getCanvasSize = useCallback((): CanvasViewport | null => {
+    const root = containerRef.current;
+    const canvas = root?.querySelector('canvas');
+    if (!root || !canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return { width: canvas.width, height: canvas.height };
+    let left = rect.left, top = rect.top, right = rect.right, bottom = rect.bottom;
+    for (let el = canvas.parentElement; el; el = el.parentElement) {
+      const style = getComputedStyle(el);
+      if (style.overflowX !== 'visible' || style.overflowY !== 'visible') {
+        const clip = el.getBoundingClientRect();
+        left = Math.max(left, clip.left); top = Math.max(top, clip.top);
+        right = Math.min(right, clip.right); bottom = Math.min(bottom, clip.bottom);
+      }
+      if (el === root) break;
+    }
+    if (drawerOverhangRef.current > 0) {
+      // The drawer's on-screen edge, not its set width: CSS narrows it in a narrow pane.
+      const drawer = root.querySelector('.windrose-right-group > .windrose-tile-drawer')?.getBoundingClientRect();
+      right = drawer && drawer.width > 0 ? Math.min(right, drawer.left) : right - drawerOverhangRef.current;
+    }
+    // The note-embed edge rail floats over the canvas's left edge.
+    const rail = canvas.closest('.windrose-canvas-wrapper')?.querySelector('.windrose-edge-rail')?.getBoundingClientRect();
+    if (rail && rail.width > 0 && rail.left <= left + 1 && rail.right > left) left = rail.right;
+    if (right - left < 1 || bottom - top < 1) return { width: canvas.width, height: canvas.height };
+    const sx = canvas.width / rect.width, sy = canvas.height / rect.height;
+    return {
+      width: canvas.width, height: canvas.height,
+      visible: {
+        left: (left - rect.left) * sx, top: (top - rect.top) * sy,
+        right: (right - rect.left) * sx, bottom: (bottom - rect.top) * sy,
+      },
+    };
   }, [containerRef]);
 
   // View controls (zoom, compass, recenter)

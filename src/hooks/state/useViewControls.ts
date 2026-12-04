@@ -28,11 +28,19 @@ interface UseViewControlsOptions {
   handleViewStateChange: (viewState: StoredViewState) => void;
   /** Active geometry instance; needed to compute the content-fit view. */
   geometry: ExtendedGeometry | null;
-  /**
-   * Returns the canvas's current pixel size, or null if not yet mounted.
-   * insetRight: canvas px covered by a drawer floating over the right edge.
-   */
-  getCanvasSize: () => { width: number; height: number; insetRight?: number } | null;
+  /** Returns the canvas's current pixel size, or null if not yet mounted. */
+  getCanvasSize: () => CanvasViewport | null;
+}
+
+/**
+ * The canvas buffer size and, when known, the part of it the user can see (in
+ * canvas px): the canvas keeps a minimum size, so its containers clip it, and
+ * the full-pane drawer floats over its right edge.
+ */
+interface CanvasViewport {
+  width: number;
+  height: number;
+  visible?: { left: number; top: number; right: number; bottom: number };
 }
 
 interface UseViewControlsResult {
@@ -136,34 +144,37 @@ function useViewControls({
   const handleRecenterView = (): void => {
     if (!mapData || !geometry) return;
 
-    const measured = getCanvasSize();
-    const canvasSize = measured ?? DEFAULTS.canvasSize;
-    // Fit to the part of the canvas not under a floating drawer, then move the
-    // view centre right by half the covered width so the content sits in the
-    // middle of what the user can see. Never let the inset eat most of the canvas.
-    const inset = Math.min(Math.max(measured?.insetRight ?? 0, 0), canvasSize.width / 2);
-    const width = canvasSize.width - inset;
-    const shiftForInset = (view: StoredViewState): StoredViewState => {
-      if (inset === 0) return view;
+    const measured: CanvasViewport = getCanvasSize() ?? DEFAULTS.canvasSize;
+    // Fit to the part of the canvas the user can see (it is clipped by its
+    // containers and the full-pane drawer covers its right edge), then move the
+    // view centre so the content sits in the middle of that part.
+    const visible = measured.visible ?? { left: 0, top: 0, right: measured.width, bottom: measured.height };
+    const width = visible.right - visible.left;
+    const height = visible.bottom - visible.top;
+    const offsetX = (visible.left + visible.right) / 2 - measured.width / 2;
+    const offsetY = (visible.top + visible.bottom) / 2 - measured.height / 2;
+    const shiftToVisible = (view: StoredViewState): StoredViewState => {
+      if (offsetX === 0 && offsetY === 0) return view;
       // Hex maps render unrotated (renderMapData pins their north to 0).
       const north = geometry.type === 'hex' ? 0 : (mapData.northDirection ?? 0);
-      const d = screenDeltaToCenterUnits(geometry, inset / 2, 0, view.zoom, north);
-      return { ...view, center: { x: view.center.x + d.x, y: view.center.y + d.y } };
+      const d = screenDeltaToCenterUnits(geometry, offsetX, offsetY, view.zoom, north);
+      return { ...view, center: { x: view.center.x - d.x, y: view.center.y - d.y } };
     };
 
-    const fitView = calculateContentFitView(mapData, geometry, width, canvasSize.height);
+    const fitView = calculateContentFitView(mapData, geometry, width, height);
     if (fitView) {
-      handleViewStateChange(shiftForInset(fitView));
+      handleViewStateChange(shiftToVisible(fitView));
       return;
     }
 
     const homeView = geometry.type === 'hex'
-      ? calculateHexHomeView(geometry, width, canvasSize.height)
+      ? calculateHexHomeView(geometry, width, height)
       : calculateGridHomeView(mapData);
-    handleViewStateChange(shiftForInset(homeView));
+    handleViewStateChange(shiftToVisible(homeView));
   };
 
   return { handleZoomIn, handleZoomOut, handleCompassClick, handleRecenterView };
 }
 
 export { useViewControls };
+export type { CanvasViewport };
