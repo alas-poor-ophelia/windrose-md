@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Runs after activation and on every wake. Joins the tailnet as an ephemeral node so the
+# guild-hall plugin can reach GUILD_HALL_URL. Same as cartographers-guild's guild-hall/amp-plugin/agents/resume.
+# Do not add `set -x` here: it would print the identity token path and flags.
+set -euo pipefail
+# Self-hosted orbs on the home machine already reach the guild hall: nothing to do.
+if [ -n "${GUILD_HALL_URL:-}" ] && curl -s -m 3 -o /dev/null "$GUILD_HALL_URL/v1/health"; then
+  echo "guild hall already reachable; skipping Tailscale"; exit 0
+fi
+[ -n "${TAILSCALE_CLIENT_ID:-}" ] && [ -n "${TAILSCALE_AUDIENCE:-}" ] || { echo "TAILSCALE_CLIENT_ID / TAILSCALE_AUDIENCE not set; skipping Tailscale"; exit 0; }
+command -v tailscale >/dev/null 2>&1 || { echo "tailscale not installed (setup did not run?)"; exit 0; }
+
+sudo mkdir -p /etc/systemd/system/tailscaled.service.d
+printf '[Service]\nEnvironment=TS_ASSUME_NETWORK_UP_FOR_TEST=true\n' | sudo tee /etc/systemd/system/tailscaled.service.d/amp-orb.conf >/dev/null
+sudo systemctl daemon-reload
+sudo systemctl enable tailscaled.service
+sudo systemctl restart tailscaled.service
+(
+  token_file="$(mktemp)"
+  trap 'rm -f "$token_file"' EXIT
+  # Personal account: no workspace claim exists, so the subject is project-scoped.
+  amp orb id-token --audience "$TAILSCALE_AUDIENCE" --subject-scope project > "$token_file"
+  sudo tailscale up \
+    --client-id="${TAILSCALE_CLIENT_ID}?ephemeral=true&preauthorized=true" \
+    --id-token="file:$token_file" \
+    --advertise-tags=tag:amp-orb \
+    --hostname=amp-orb
+)

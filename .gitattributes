@@ -19,3 +19,4 @@
 
 # Orb lifecycle scripts run on Linux
 .agents/setup text eol=lf
+.agents/resume text eol=lf

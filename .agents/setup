@@ -40,4 +40,27 @@ timed bun install --frozen-lockfile
 step "MCP server dependencies"
 (cd mcp && timed bun install --frozen-lockfile)
 
+step "Tailscale"
+# Installed but not signed in, so no machine identity lands in the snapshot;
+# .agents/resume joins the tailnet so the guild-hall plugin can reach the guild hall.
+if [ -z "${TAILSCALE_CLIENT_ID:-}" ]; then
+  echo "TAILSCALE_CLIENT_ID not set; skipping"
+else
+  if ! command -v tailscale >/dev/null 2>&1; then
+    curl -fsSL https://pkgs.tailscale.com/stable/debian/bookworm.noarmor.gpg | sudo tee /usr/share/keyrings/tailscale-archive-keyring.gpg >/dev/null
+    curl -fsSL https://pkgs.tailscale.com/stable/debian/bookworm.tailscale-keyring.list | sudo tee /etc/apt/sources.list.d/tailscale.list >/dev/null
+    (
+      # Stop the package from starting the daemon during install.
+      restore() { if [ -f /tmp/policy-rc.d.bak ]; then sudo mv /tmp/policy-rc.d.bak /usr/sbin/policy-rc.d; else sudo rm -f /usr/sbin/policy-rc.d; fi; }
+      [ -f /usr/sbin/policy-rc.d ] && sudo cp /usr/sbin/policy-rc.d /tmp/policy-rc.d.bak
+      trap restore EXIT
+      printf '#!/bin/sh\nexit 101\n' | sudo tee /usr/sbin/policy-rc.d >/dev/null
+      sudo chmod +x /usr/sbin/policy-rc.d
+      timed sudo apt-get update -qq
+      timed sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends tailscale
+    )
+  fi
+  sudo systemctl disable --now tailscaled.service || true
+fi
+
 step "Done"
