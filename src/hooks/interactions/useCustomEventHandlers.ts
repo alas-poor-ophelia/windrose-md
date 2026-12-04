@@ -50,7 +50,7 @@ interface UseCustomEventHandlersOptions {
   geometry: ExtendedGeometry | null;
   updateMapData: MapDataUpdater;
   handleLayerSelect: (layerId: string) => void;
-  enterSubHex: (q: number, r: number, viewOverride?: { zoom: number; center: { x: number; y: number } }) => void;
+  enterSubHex: (q: number, r: number, viewOverride?: { zoom: number; center: { x: number; y: number } }, opts?: { overrideIsFit?: boolean }) => void;
   exitSubHex: (seamlessExit?: SubHexExitDetail | null) => void;
   /** Drill into an absolute sub-hex path, then run onArrive. Deep-link navigation. */
   drillToSubHexPath?: (path: string | null, onArrive?: () => void) => void;
@@ -159,7 +159,7 @@ function useCustomEventHandlers({
       override = { zoom, center };
     }
 
-    enterSubHex(q, r, override);
+    enterSubHex(q, r, override, { overrideIsFit: viewOverride == null });
   }, [mapData, geometry, enterSubHex]);
 
   // Seamless zoom-out surfacing: the canvas calls this when a zoom-out tick

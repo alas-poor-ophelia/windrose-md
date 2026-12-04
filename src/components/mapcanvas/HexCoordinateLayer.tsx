@@ -31,7 +31,7 @@ import type { VNode } from 'preact';
 import type { MapData } from '#types/core/map.types';
 import { useMapState } from '../../context/MapContext';
 import { useMapSelection } from '../../context/MapSelectionContext';
-import { axialToOffset, offsetToAxial, columnToLabel, rowToLabel } from '../../geometry/core/offsetCoordinates';
+import { axialToOffset, offsetToAxial, hexCellLabel } from '../../geometry/core/offsetCoordinates';
 import { getEffectiveSettings } from '../../core/settingsAccessor';
 import { createViewportTransform, getCanvasDisplayMetrics } from './viewportTransform';
 import type { ExtendedHexGeometry } from '#types/contexts/context.types';
@@ -241,7 +241,7 @@ function getVisibleHexes(geometry: ExtendedHexGeometry, mapData: MapData, canvas
         const pos = getDisplayPosition(q, r);
         if (!pos) continue;
         
-        const label = columnToLabel(col) + rowToLabel(row);
+        const label = hexCellLabel(q, r, geometry.orientation, 'rectangular', mapData.hexBounds?.maxRing);
         
         visibleHexes.push({ 
           col, row, q, r, 

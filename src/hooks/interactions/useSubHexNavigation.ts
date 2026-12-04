@@ -19,6 +19,7 @@ import { DEFAULTS } from '../../core/dmtConstants';
 import { isFeatureEnabled } from '../../core/featureFlags';
 import { zoomForLevel } from '../../core/lodFlags';
 import { getSettings } from '../../core/settingsAccessor';
+import { remembersPanZoom } from '../../core/uiPreferences';
 import { buildMapEntry } from '../../persistence/fileOperations';
 import {
   addSubHexEntryAtPath,
@@ -50,6 +51,15 @@ interface SubHexNavFrame {
   hexKey: string;
   /** The parent's view at dive time; plain exits restore it. */
   parentStoredViewState: StoredViewState;
+}
+
+interface EnterSubHexOptions {
+  /**
+   * The override is only a fitted opening view (context menu, double-click),
+   * not a continuity view (seamless dive): an existing sub-map of a map that
+   * remembers pan and zoom opens at its own stored view instead.
+   */
+  overrideIsFit?: boolean;
 }
 
 interface BreadcrumbSegment {
@@ -159,7 +169,7 @@ interface UseSubHexNavigationResult {
   isInSubHex: boolean;
   depth: number;
   breadcrumbs: BreadcrumbSegment[];
-  enterSubHex: (q: number, r: number, viewOverride?: StoredViewState) => void;
+  enterSubHex: (q: number, r: number, viewOverride?: StoredViewState, opts?: EnterSubHexOptions) => void;
   /**
    * Exit to the parent level. A seamless zoom-out surface passes the child
    * view at the moment it fired so the parent reopens visually continuous
@@ -211,7 +221,7 @@ function createSubHexMapData(parentMapData: MapData, q: number, r: number): SubH
     maxRing: subdivisionRings
   };
 
-  const mapData = buildMapEntry(`Hex ${hexCellLabel(q, r, orientation, parentMapData.settings?.coordinateDisplayMode)}`, 'hex', {
+  const mapData = buildMapEntry(`Hex ${hexCellLabel(q, r, orientation, parentMapData.settings?.coordinateDisplayMode, parentMapData.hexBounds?.maxRing)}`, 'hex', {
     hexSize,
     orientation,
     hexBounds,
@@ -352,7 +362,7 @@ function useSubHexNavigation({
   // Enter a sub-hex at the given axial coordinate. `viewOverride` opens the
   // sub-map at that view instead of its stored one (seamless zoom dives pass
   // the live-canvas fit so the sub-map fills the screen).
-  const enterSubHex = useCallback((q: number, r: number, viewOverride?: StoredViewState): void => {
+  const enterSubHex = useCallback((q: number, r: number, viewOverride?: StoredViewState, opts?: EnterSubHexOptions): void => {
     const currentMapData = activeMapData;
     if (!currentMapData) return;
 
@@ -374,7 +384,9 @@ function useSubHexNavigation({
       subHex = created;
     }
 
-    const view = viewOverride != null
+    const keepStoredView = opts?.overrideIsFit === true && created == null
+      && subHex.mapData.viewState != null && rootMapData != null && remembersPanZoom(rootMapData);
+    const view = viewOverride != null && !keepStoredView
       ? { zoom: viewOverride.zoom, center: { ...viewOverride.center } }
       : null;
     // Did the creation write add the entry? Preact runs state updaters at

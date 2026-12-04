@@ -17,6 +17,7 @@ import {
   isWithinOffsetBounds,
   columnToLabel,
   rowToLabel,
+  hexCellLabel,
 } from "../../../../src/geometry/core/offsetCoordinates";
 
 describe("offsetCoordinates", () => {
@@ -251,6 +252,47 @@ describe("offsetCoordinates", () => {
       expect(rowToLabel(1)).toBe("2");
       expect(rowToLabel(9)).toBe("10");
       expect(rowToLabel(99)).toBe("100");
+    });
+  });
+
+  describe("hexCellLabel on radial bounds (sub-maps)", () => {
+    const radialCells = (R: number): Array<{ q: number; r: number }> => {
+      const cells = [];
+      for (let q = -R; q <= R; q++) {
+        for (let r = Math.max(-R, -q - R); r <= Math.min(R, -q + R); r++) cells.push({ q, r });
+      }
+      return cells;
+    };
+
+    for (const orientation of ["flat", "pointy"] as const) {
+      for (const R of [0, 1, 4, 7]) {
+        it(`labels every hex of a ${orientation} ring-${R} map with a unique letter+number, starting at column A and row 1`, () => {
+          const labels = radialCells(R).map(({ q, r }) => hexCellLabel(q, r, orientation, "rectangular", R));
+          for (const label of labels) expect(label).toMatch(/^[A-Z]+[1-9]\d*$/);
+          expect(new Set(labels).size).toBe(labels.length);
+          expect(labels.some(l => l.startsWith("A"))).toBe(true);
+          expect(labels.some(l => /^[A-Z]+1$/.test(l))).toBe(true);
+        });
+      }
+    }
+
+    it("centres the origin of a ring-7 sub-map on H8 (15 x 15 hexes)", () => {
+      expect(hexCellLabel(0, 0, "flat", "rectangular", 7)).toBe("H8");
+      expect(hexCellLabel(0, 0, "pointy", "rectangular", 7)).toBe("H8");
+    });
+
+    it("keeps the rectangular map's stagger: flat column B sits half a hex below column A", () => {
+      // Flat ring-1: column A is q=-1 (hexes r=0,1), column B is q=0 (r=-1..1).
+      // B1 (top of the hexagon) is half a hex above A's top hex, so that is A2.
+      expect(hexCellLabel(-1, 0, "flat", "rectangular", 1)).toBe("A2");
+      expect(hexCellLabel(0, -1, "flat", "rectangular", 1)).toBe("B1");
+      expect(hexCellLabel(0, 0, "flat", "rectangular", 1)).toBe("B2");
+    });
+
+    it("leaves rectangular-bounds labels unchanged", () => {
+      expect(hexCellLabel(2, 1, "flat", "rectangular")).toBe("C3");
+      expect(hexCellLabel(-1, 0, "flat", "rectangular")).toBe("(-1, 0)");
+      expect(hexCellLabel(0, 0, "flat", "radial", 7)).toBe("(0, 0)");
     });
   });
 });

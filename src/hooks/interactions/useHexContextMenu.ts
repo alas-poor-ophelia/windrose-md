@@ -24,7 +24,7 @@ interface UseHexContextMenuOptions {
   instanceId?: string;
   /** Current drill-down path ('/'-joined hexKeys), null/undefined at root. */
   subHexPath?: string | null;
-  enterSubHex: (q: number, r: number, viewOverride?: { zoom: number; center: { x: number; y: number } }) => void;
+  enterSubHex: (q: number, r: number, viewOverride?: { zoom: number; center: { x: number; y: number } }, opts?: { overrideIsFit?: boolean }) => void;
   /** Active-level updater — sub-hex deletion writes through it to root. */
   updateMapData: MapDataUpdater;
   handleRegionsChange: (regions: Region[]) => void;
@@ -100,7 +100,7 @@ function useHexContextMenu({
         return;
       }
 
-      const hexName = hexCellLabel(q, r, mapData.orientation ?? DEFAULTS.hexOrientation, mapData.settings?.coordinateDisplayMode);
+      const hexName = hexCellLabel(q, r, mapData.orientation ?? DEFAULTS.hexOrientation, mapData.settings?.coordinateDisplayMode, mapData.hexBounds?.maxRing);
 
       const menu = new Menu();
 
@@ -129,7 +129,7 @@ function useHexContextMenu({
                 center: { x: 0, y: 0 }
               };
             }
-            enterSubHex(q, r, viewOverride);
+            enterSubHex(q, r, viewOverride, { overrideIsFit: true });
           });
         });
       }

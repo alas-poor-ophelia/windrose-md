@@ -608,6 +608,11 @@ That is also now linked from the top of the README, just so it’s findable. I�
 - Fixed some UI bugs with the Map Settings modal
 - Reverted out the non-functional fix for the Color Palette automatically closing itself right after it opened on Linux, as that didn’t fix the bug, and introduced a new issue where the Color Palette couldn’t be closed by clicking outside of it. You can now once again close the palette by clicking outside of it.
 
+## Unreleased
+
+### Changes
+- **Hex coordinates on round maps start at A1.** On sub-maps and other hex maps with round (radial) bounds, the coordinate overlay and the right-click menu now label hexes from A1, like rectangular maps, instead of showing blank columns and negative rows. Sub-maps named after their old coordinates keep their names, so a name may no longer match the hex it shows.
+
 ## Version 2.5.1
 
 Patch release: restores the community store listing. No plugin code changed.
