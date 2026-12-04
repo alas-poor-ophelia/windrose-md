@@ -1,10 +1,10 @@
 /**
- * Canvas / picture frame height settings: validation and the read-side guard.
+ * Canvas / picture frame height and width settings: validation and the read-side guard.
  */
 
 import { describe, it, expect } from 'vitest';
 
-import { MIN_CANVAS_HEIGHT, heightSettingError, resolveHeight } from '../../../src/core/settingsAccessor';
+import { MIN_CANVAS_HEIGHT, heightSettingError, resolveHeight, frameWidthSettingError, resolveFrameWidth } from '../../../src/core/settingsAccessor';
 
 describe('heightSettingError', () => {
   it('rejects non-numbers, zero, negatives and values under the minimum', () => {
@@ -29,5 +29,23 @@ describe('resolveHeight', () => {
   it('raises a small positive value to the minimum and keeps valid ones', () => {
     expect(resolveHeight(20, MIN_CANVAS_HEIGHT, 600)).toBe(MIN_CANVAS_HEIGHT);
     expect(resolveHeight(450, MIN_CANVAS_HEIGHT, 600)).toBe(450);
+  });
+});
+
+describe('picture frame width', () => {
+  it('lets a cleared field (0) through and rejects negatives and tiny widths', () => {
+    expect(frameWidthSettingError(0)).toBeUndefined();
+    expect(frameWidthSettingError(300)).toBeUndefined();
+    for (const bad of [-3, 4, Number.NaN]) {
+      expect(frameWidthSettingError(bad), String(bad)).toBeTypeOf('string');
+    }
+  });
+
+  it('reads 0, negative and broken widths as unset (span the note)', () => {
+    for (const unset of [undefined, null, 0, -3, Number.NaN, 'abc']) {
+      expect(resolveFrameWidth(unset), String(unset)).toBeNull();
+    }
+    expect(resolveFrameWidth(4)).toBe(200);
+    expect(resolveFrameWidth(300)).toBe(300);
   });
 });

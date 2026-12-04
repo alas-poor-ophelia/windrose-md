@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { OnboardingState } from '#types/settings/settings.types';
 import type { getEffectiveSettings } from '../../core/settingsAccessor';
-import { MIN_CANVAS_HEIGHT, MIN_PICTURE_FRAME_HEIGHT, getSettings, resolveHeight } from '../../core/settingsAccessor';
+import { MIN_CANVAS_HEIGHT, MIN_PICTURE_FRAME_HEIGHT, getSettings, resolveHeight, resolveFrameWidth } from '../../core/settingsAccessor';
 
 /**
  * Delay before the sub-hex breadcrumb row tweens open after a dive: the
@@ -83,8 +83,8 @@ function useCanvasFrameSize(fullPane: boolean, pictureFrameActive: boolean, effe
   // leaves the frame spanning the full note column.
   const frameWidth = !fullPane && pictureFrameActive
     ? (isTouchDevice
-        ? (effectiveSettings?.pictureFrameWidthMobile ?? null)
-        : (effectiveSettings?.pictureFrameWidth ?? null))
+        ? resolveFrameWidth(effectiveSettings?.pictureFrameWidthMobile)
+        : resolveFrameWidth(effectiveSettings?.pictureFrameWidth))
     : null;
 
   return { canvasHeight, frameWidth };

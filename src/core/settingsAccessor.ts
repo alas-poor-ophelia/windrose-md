@@ -83,6 +83,31 @@ function resolveHeight(value: unknown, min: number, fallback: number): number {
   return Math.max(min, value);
 }
 
+/** Smallest picture frame width (px). Blank (no width) spans the note. */
+const MIN_PICTURE_FRAME_WIDTH = 200;
+
+/**
+ * Settings validator for a picture frame width: blank clears it (the number
+ * control commits a cleared field as 0); anything else must be at least the
+ * minimum. Returns the inline error message, or undefined when valid.
+ */
+function frameWidthSettingError(value: unknown): string | undefined {
+  if (value == null || value === 0) return undefined;
+  return typeof value === 'number' && Number.isFinite(value) && value >= MIN_PICTURE_FRAME_WIDTH
+    ? undefined
+    : `Enter a width of at least ${MIN_PICTURE_FRAME_WIDTH} pixels, or leave it blank to span the note`;
+}
+
+/**
+ * A stored picture frame width read for layout, or null to span the note: 0,
+ * negative and non-numeric values (saved before validation existed) count as
+ * unset instead of shrinking the map to a sliver.
+ */
+function resolveFrameWidth(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return null;
+  return Math.max(MIN_PICTURE_FRAME_WIDTH, value);
+}
+
 /** Fallback settings based on theme constants */
 const FALLBACK_SETTINGS: PluginSettings = {
   version: '1.0.0',
@@ -406,6 +431,6 @@ function getTilesetFolders(): string[] {
   }
 }
 
-export { MIN_CANVAS_HEIGHT, MIN_PICTURE_FRAME_HEIGHT, heightSettingError, resolveHeight };
+export { MIN_CANVAS_HEIGHT, MIN_PICTURE_FRAME_HEIGHT, heightSettingError, resolveHeight, frameWidthSettingError, resolveFrameWidth };
 export { setPlugin, clearPlugin, getApp, getDataFilePath, getSettings, getSetting, getTheme, resolveTheme, getEffectiveSettings, resolveShowParentBackdrop, mergeSettingsOverrides, getObjectSettings, getObjectSettingsForSet, getColorPaletteSettings, getTilesetFolders, FALLBACK_SETTINGS, BUILT_IN_COLORS };
 export type { WindrosePluginRef };

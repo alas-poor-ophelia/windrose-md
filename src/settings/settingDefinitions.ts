@@ -4,7 +4,7 @@ import type { WindroseFeature } from '#types/settings/settings.types';
 import type { DungeonStyleName, DungeonStyleColors } from '#types/core/map.types';
 import type { InstalledPack } from '#types/content-packs/contentPack.types';
 import { THEME, DEFAULTS } from '../core/dmtConstants';
-import { MIN_CANVAS_HEIGHT, MIN_PICTURE_FRAME_HEIGHT, heightSettingError } from '../core/settingsAccessor';
+import { MIN_CANVAS_HEIGHT, MIN_PICTURE_FRAME_HEIGHT, heightSettingError, frameWidthSettingError, resolveFrameWidth } from '../core/settingsAccessor';
 import { FEATURE_DEFINITIONS, isFeatureEnabled } from '../core/featureFlags';
 import { ContentPackBrowserModal } from '../content-packs/ContentPackBrowserModal';
 import { getInstalledPacks } from '../content-packs/installedPacksService';
@@ -134,6 +134,11 @@ async function setSettingControlValue(tab: SettingsTabThis, key: string, value: 
       break;
     default:
       if (!DIRECT_KEYS.has(key)) return;
+      if ((key === 'pictureFrameWidth' || key === 'pictureFrameWidthMobile') && resolveFrameWidth(value) === null) {
+        // A cleared width field arrives as 0: store nothing, so the frame spans the note.
+        delete (settings as unknown as Record<string, unknown>)[key];
+        break;
+      }
       (settings as unknown as Record<string, unknown>)[key] = value;
   }
 
@@ -433,12 +438,18 @@ function buildBehaviorGroup(): SettingDefinitionItem {
       {
         name: 'Picture frame width (desktop)',
         desc: 'Width in pixels for picture frame mode on desktop. Leave blank to span the note.',
-        control: { type: 'number', key: 'pictureFrameWidth', placeholder: 'Full width', step: 1 }
+        control: {
+          type: 'number', key: 'pictureFrameWidth', placeholder: 'Full width', step: 1,
+          validate: frameWidthSettingError
+        }
       },
       {
         name: 'Picture frame width (mobile/touch)',
         desc: 'Width in pixels for picture frame mode on mobile and touch devices. Leave blank to span the note.',
-        control: { type: 'number', key: 'pictureFrameWidthMobile', placeholder: 'Full width', step: 1 }
+        control: {
+          type: 'number', key: 'pictureFrameWidthMobile', placeholder: 'Full width', step: 1,
+          validate: frameWidthSettingError
+        }
       },
       {
         name: 'Link preview size',

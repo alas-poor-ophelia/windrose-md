@@ -21,6 +21,7 @@ import { NativeToggle, NativeSlider } from './NativeControls';
 import { Icon } from '../shared/Icon';
 import { tooltipRef } from '../shared/obsidianTooltip';
 import { fogPackImageFilename } from '../../content-packs/contentPackConstants';
+import { resolveFrameWidth } from '../../core/settingsAccessor';
 import type { InstalledPack } from '#types/content-packs/contentPack.types';
 
 type ColorOverrideKey = keyof SettingsOverrides & keyof PluginSettings;
@@ -445,14 +446,14 @@ function AppearanceTab(): VNode {
           <div style={{ display: 'flex', gap: '12px', width: '100%' }}>
             <FrameSizeInput
               label="Width (desktop)"
-              placeholder={globalSettings.pictureFrameWidth != null ? String(globalSettings.pictureFrameWidth) : 'Full width'}
+              placeholder={String(resolveFrameWidth(globalSettings.pictureFrameWidth) ?? 'Full width')}
               value={useGlobalSettings ? '' : (overrides.pictureFrameWidth ?? '')}
               disabled={useGlobalSettings}
               onCommit={(v) => handleColorChange('pictureFrameWidth', v)}
             />
             <FrameSizeInput
               label="Width (mobile)"
-              placeholder={globalSettings.pictureFrameWidthMobile != null ? String(globalSettings.pictureFrameWidthMobile) : 'Full width'}
+              placeholder={String(resolveFrameWidth(globalSettings.pictureFrameWidthMobile) ?? 'Full width')}
               value={useGlobalSettings ? '' : (overrides.pictureFrameWidthMobile ?? '')}
               disabled={useGlobalSettings}
               onCommit={(v) => handleColorChange('pictureFrameWidthMobile', v)}
