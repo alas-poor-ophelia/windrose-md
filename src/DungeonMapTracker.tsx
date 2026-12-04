@@ -116,6 +116,9 @@ interface DungeonMapTrackerProps {
  */
 let mapInstanceCounter = 0;
 
+/** Canvas width (px) the full-pane drawer and dock column must leave visible when both are open. */
+const FULL_PANE_MIN_FREE_CANVAS = 240;
+
 // ============================================================================
 // MAIN COMPONENT
 // ============================================================================
@@ -633,6 +636,28 @@ const DungeonMapTracker = ({ mapId = 'default-map', mapName = '', mapType = 'gri
     rootMapData, rootUpdateMapData, ready: geometry != null, containerRef, pictureFrameActive,
     handleRecenterView, drawerCollapsed: tileBrowserCollapsed, setDrawerCollapsed: setTileBrowserCollapsed,
   });
+
+  // Full-pane view in a narrow pane: the drawer floats over the canvas next to
+  // the dock column, and the two together can cover all of it. There, opening
+  // one folds the other: the one just opened stays.
+  const drawerShown = fullPane && showTilePanel && !isFloating('tiles');
+  const { collapsed: dockCollapsed, setCollapsed: setDockCollapsed } = dock;
+  // Reacts to the two collapse toggles themselves, not to the drawer appearing
+  // while the map loads.
+  const prevSidesRef = useRef({ tileBrowserCollapsed, dockCollapsed });
+  useEffect(() => {
+    const prev = prevSidesRef.current;
+    prevSidesRef.current = { tileBrowserCollapsed, dockCollapsed };
+    const drawerOpened = prev.tileBrowserCollapsed && !tileBrowserCollapsed;
+    const dockOpened = prev.dockCollapsed && !dockCollapsed;
+    if (!fullPane || !drawerShown || tileBrowserCollapsed || dockCollapsed || (!drawerOpened && !dockOpened)) return;
+    const wrapper = containerRef.current?.querySelector<HTMLElement>('.windrose-full-pane-canvas');
+    const group = wrapper?.querySelector<HTMLElement>('.windrose-right-group');
+    if (!wrapper || !group || wrapper.clientWidth === 0) return;
+    if (wrapper.clientWidth - group.offsetWidth - tileBrowserWidth >= FULL_PANE_MIN_FREE_CANVAS) return;
+    if (drawerOpened) setDockCollapsed(true);
+    else setTileBrowserCollapsed(true);
+  }, [fullPane, drawerShown, tileBrowserCollapsed, dockCollapsed, containerRef, tileBrowserWidth, setTileBrowserCollapsed, setDockCollapsed]);
 
   // Global keyboard shortcuts: layer nav, undo/redo, picture frame toggle, recenter view
   useKeyboardShortcuts({

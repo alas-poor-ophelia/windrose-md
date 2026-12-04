@@ -41,6 +41,16 @@
   padding-bottom: 4px;
   margin-bottom: 0;
   border-bottom: 1.5px solid oklch(from var(--windrose-border-primary) l c h / 0.5);
+
+  /* In a narrow pane the name field gives way, so the header's buttons stay
+     inside the pane instead of pushing it into a sideways scroll. */
+  .windrose-map-name {
+    min-width: 0;
+  }
+
+  .windrose-header-controls {
+    flex-shrink: 0;
+  }
 }
 
 /* Stage wraps [tool rail | canvas]. Plain block outside full-pane (NOT
@@ -72,11 +82,19 @@
 
 .windrose-full-pane .windrose-full-pane-canvas {
   min-width: 0;
+  /* Lets the drawer (an overlay inside it) cap its width to this box. */
+  container-type: inline-size;
 }
 
-/* Compass: no expand button in full-pane, so remove the upward offset */
-.windrose-full-pane .windrose-compass-animated {
-  transform: translateY(0);
+/* The open drawer floats over the canvas: in a narrow pane it never covers all
+   of it (44px = the folded dock ribbon beside it). */
+.windrose-full-pane .windrose-right-group > .windrose-tile-drawer.is-open {
+  max-width: calc(100cqw - 44px - 200px);
+
+  /* The panel inside carries the drawer's set width: let it narrow too. */
+  .windrose-tile-panel-layer {
+    max-width: 100%;
+  }
 }
 
 .windrose-compass-standalone {
