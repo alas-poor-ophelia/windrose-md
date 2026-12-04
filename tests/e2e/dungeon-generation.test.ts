@@ -241,19 +241,17 @@ test("Dungeon: Generate command opens modal", async ({ page }) => {
   expect(errors).toHaveLength(0);
 });
 
-test("Dungeon: Modal requires size selection before generating", async ({ page }) => {
+test("Dungeon: Modal opens with Medium size preselected", async ({ page }) => {
   const errors = setupErrorTracking(page);
 
   await navigateToMap(page, GENERATION_TEST_FILE);
   await page.waitForTimeout(1000); // Wait for editor to be ready
   await openDungeonModal(page);
 
-  // Try to generate without selecting size
-  await clickGenerateButton(page);
-
-  // Modal should still be open (generation didn't happen)
-  const modal = page.locator(SELECTORS.modal);
-  expect(await modal.isVisible()).toBe(true);
+  // Generate works straight away: Medium (matching the preview) is selected
+  const selected = page.locator(`${SELECTORS.sizeButtons}.selected`);
+  expect(await selected.count()).toBe(1);
+  expect(await selected.textContent()).toContain("Medium");
 
   // Clean up
   await page.locator(SELECTORS.cancelButton).click();

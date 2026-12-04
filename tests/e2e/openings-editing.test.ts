@@ -222,7 +222,6 @@ test("Gap footer: width control resizes the door and sets widthLocked", async ({
 
   const range = page.locator('.windrose-tb-footer input.windrose-tb-range[max="6"]').first();
   await range.fill("2");
-  await range.dispatchEvent("input");
   await page.waitForTimeout(300);
 
   const gaps = await readGaps(page);
@@ -400,7 +399,6 @@ test("Closed-loop wall: gap on the closing segment selects, moves, resizes, dele
   // RESIZE via the footer (the gap is selected after the move drag).
   const range = page.locator('.windrose-tb-footer input.windrose-tb-range[max="6"]').first();
   await range.fill("2");
-  await range.dispatchEvent("input");
   await page.waitForTimeout(300);
   gaps = await readGaps(page);
   expect(gaps[0].widthCells).toBeGreaterThan(1);
