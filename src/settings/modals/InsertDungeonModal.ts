@@ -135,7 +135,7 @@ function stockGeneratedDungeon(result: DungeonResult, overrides: Record<string, 
 class InsertDungeonModal extends Modal {
   private onInsert: OnInsertCallback;
   private mapName: string;
-  private dungeonSize: DungeonSize | null;
+  private dungeonSize: DungeonSize;
   private distancePerCell: number;
   private distanceUnit: string;
   private advancedOpen: boolean;
@@ -150,7 +150,8 @@ class InsertDungeonModal extends Modal {
     super(app);
     this.onInsert = onInsert;
     this.mapName = '';
-    this.dungeonSize = null;
+    // Preselected to match the preview, so Generate works straight away
+    this.dungeonSize = 'medium';
     this.distancePerCell = 5;
     this.distanceUnit = 'ft';
     this.advancedOpen = false;
@@ -183,7 +184,7 @@ class InsertDungeonModal extends Modal {
   getVisualizerSettings(): VisualizerSettings {
     const base = DUNGEON_STYLE_DEFAULTS[this.dungeonStyle] ?? DUNGEON_STYLE_DEFAULTS.classic;
 
-    const settings: VisualizerSettings = { ...base, size: this.dungeonSize ?? 'medium' };
+    const settings: VisualizerSettings = { ...base, size: this.dungeonSize };
     if (this.configOverrides.circleChance !== null) settings.circleChance = this.configOverrides.circleChance;
     if (this.configOverrides.loopChance !== null) settings.loopChance = this.configOverrides.loopChance;
     if (this.configOverrides.corridorStyle !== null) settings.corridorStyle = this.configOverrides.corridorStyle as CorridorStyle;
@@ -220,7 +221,6 @@ class InsertDungeonModal extends Modal {
   }
 
   async generateAndInsert(): Promise<void> {
-    if (!this.dungeonSize) return;
     try {
       const overrides = this.buildGenerationOverrides();
 
@@ -381,6 +381,7 @@ class InsertDungeonModal extends Modal {
       });
       setTooltip(btn, info.desc);
       buttons[preset] = btn;
+      if (preset === this.dungeonSize) btn.addClass('selected');
 
       btn.onclick = () => {
         this.dungeonSize = preset as DungeonSize;
@@ -561,17 +562,11 @@ class InsertDungeonModal extends Modal {
 
     const generateBtn = buttonContainer.createEl('button', { text: 'Generate', cls: 'mod-cta' });
     generateBtn.onclick = async () => {
-      if (!this.dungeonSize) {
-        buttonRow.addClass('windrose-shake');
-        window.setTimeout(() => buttonRow.removeClass('windrose-shake'), 300);
-        return;
-      }
-
       await this.generateAndInsert();
     };
 
     contentEl.addEventListener('keydown', (e: KeyboardEvent) => { void (async () => {
-      if (e.key === 'Enter' && this.dungeonSize) {
+      if (e.key === 'Enter') {
         e.preventDefault();
         await this.generateAndInsert();
       }

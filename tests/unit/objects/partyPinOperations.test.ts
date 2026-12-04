@@ -321,18 +321,26 @@ describe('stacked pins per cell', () => {
     expect(hexA.scale).toBe(0.7);
   });
 
-  it('keeps the heads of four pins in one cell apart and inside the cell', () => {
+  it('keeps four pins in one grid cell from overlapping at all, inside the cell', () => {
     const pins = ['a', 'b', 'c', 'd'].map(id => withId(pinAt(id, 2, 2), id));
     const s = (32 * 0.9 / 30) * 0.55;
-    const heads = pins.map(p => {
-      const placement = getPartyPinIconPlacement(pins, p, grid);
-      return { x: placement.offsetX, y: placement.offsetY - 19 * s };
+    // Whole silhouette boxes (22 × 30 native, tip at the bottom centre)
+    const boxes = pins.map(p => {
+      const { offsetX, offsetY } = getPartyPinIconPlacement(pins, p, grid);
+      return { left: offsetX - 11 * s, right: offsetX + 11 * s, top: offsetY - 30 * s, bottom: offsetY };
     });
-    for (let i = 0; i < heads.length; i++) {
-      for (let j = i + 1; j < heads.length; j++) {
-        expect(Math.hypot(heads[i].x - heads[j].x, heads[i].y - heads[j].y)).toBeGreaterThan(2 * 11 * s);
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i];
+        const b = boxes[j];
+        const overlaps = a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        expect(overlaps).toBe(false);
       }
     }
+    // Every pin's label anchor is the same point, under the lowest tip
+    const bottoms = pins.map(p => getPartyPinIconPlacement(pins, p, grid).clusterBottom);
+    expect(new Set(bottoms).size).toBe(1);
+    expect(bottoms[0]).toBeCloseTo(Math.max(...boxes.map(b => b.bottom)));
     for (const p of pins) {
       const { offsetY } = getPartyPinIconPlacement(pins, p, grid);
       // Tip (offsetY) and head top stay within about half a cell of the centre

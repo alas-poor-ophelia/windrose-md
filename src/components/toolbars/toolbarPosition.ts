@@ -43,6 +43,12 @@ interface ToolbarPositionResult {
    * at the container top instead.
    */
   anchorBottom?: number;
+  /**
+   * Set for avoidAnchorOverlap placements: the most height the toolbar can
+   * take on its side without leaving the container. Consumers cap the
+   * toolbar to it and scroll the body when the real height is larger.
+   */
+  maxHeight?: number;
 }
 
 function computeToolbarPosition({
@@ -77,26 +83,22 @@ function computeToolbarPosition({
   }
 
   let anchorBottom: number | undefined;
+  let maxHeight: number | undefined;
   if (avoidAnchorOverlap) {
     // Invariant: the toolbar must NEVER cover the anchor. Below placements
-    // pin the TOP edge under the anchor (growth clips at container bottom);
-    // above placements pin the BOTTOM edge over it via `anchorBottom`
-    // (growth clips at container top). There is deliberately no centered
-    // fallback — partial clipping beats covering the anchor.
-    const fitsBelow = selectionBottom + toolbarGap + totalHeight <= containerHeight - 4;
-    const fitsAbove = selectionTop - toolbarGap - totalHeight >= 4;
+    // pin the TOP edge under the anchor; above placements pin the BOTTOM
+    // edge over it via `anchorBottom`. Every placement reports `maxHeight`,
+    // the room on its side, so a toolbar taller than that scrolls instead
+    // of leaving the container. There is deliberately no centered fallback.
+    const roomBelow = containerHeight - 4 - (selectionBottom + toolbarGap);
+    const roomAbove = selectionTop - toolbarGap - 4;
+    const fitsBelow = totalHeight <= roomBelow;
+    const fitsAbove = totalHeight <= roomAbove;
     const rightX = bounds.screenX + bounds.width / 2 + toolbarGap;
     const leftX = bounds.screenX - bounds.width / 2 - toolbarGap - toolbarWidth;
     const fitsRight = rightX + toolbarWidth <= containerRect.width - 4;
     const fitsLeft = leftX >= 4;
-    if (fitsBelow) {
-      shouldFlipAbove = false;
-      toolbarY = selectionBottom + toolbarGap;
-    } else if (fitsAbove) {
-      shouldFlipAbove = true;
-      toolbarY = selectionTop - toolbarGap - toolbarHeight;
-      anchorBottom = containerHeight - (selectionTop - toolbarGap);
-    } else if (fitsRight || fitsLeft) {
+    if (!fitsBelow && !fitsAbove && (fitsRight || fitsLeft)) {
       // Beside the anchor (right first), vertically clamped — the offset
       // clears the anchor's half-width, so it can never sit on it
       toolbarY = Math.max(4, Math.min(containerHeight - totalHeight - 4, bounds.screenY - totalHeight / 2));
@@ -104,14 +106,21 @@ function computeToolbarPosition({
       return {
         toolbarX, toolbarY, shouldFlipAbove, selectionTop, selectionBottom,
         viewportOffsetX: containerRect.left,
-        viewportOffsetY: containerRect.top
+        viewportOffsetY: containerRect.top,
+        maxHeight: Math.max(0, containerHeight - 4 - toolbarY)
       };
+    }
+    // Below when it fits, else above when it fits, else (nothing fits) the
+    // roomier side, capped to it
+    if (fitsBelow || (!fitsAbove && roomBelow >= roomAbove)) {
+      shouldFlipAbove = false;
+      toolbarY = selectionBottom + toolbarGap;
+      maxHeight = Math.max(0, roomBelow);
     } else {
-      // Nothing fits: above, bottom-anchored — clipped at the top rather
-      // than ever covering the anchor
       shouldFlipAbove = true;
       toolbarY = selectionTop - toolbarGap - toolbarHeight;
       anchorBottom = containerHeight - (selectionTop - toolbarGap);
+      maxHeight = Math.max(0, roomAbove);
     }
   }
 
@@ -123,7 +132,8 @@ function computeToolbarPosition({
     toolbarX, toolbarY, shouldFlipAbove, selectionTop, selectionBottom,
     viewportOffsetX: containerRect.left,
     viewportOffsetY: containerRect.top,
-    ...(anchorBottom != null ? { anchorBottom } : {})
+    ...(anchorBottom != null ? { anchorBottom } : {}),
+    ...(maxHeight != null ? { maxHeight } : {})
   };
 }
 

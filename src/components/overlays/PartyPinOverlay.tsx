@@ -124,7 +124,12 @@ const PartyPinOverlay = ({
   const iconX = pinCenter.worldX + iconPlacement.offsetX;
   const iconY = pinCenter.worldY + iconPlacement.offsetY;
   const pinScale = getPartyPinIconScale(geo) * iconPlacement.scale;
-  const labelY = iconY + geo.cellSize * 0.42 * iconPlacement.scale;
+  // A shared cell's label sits centred under the whole cluster, clear of
+  // the other pins; a lone pin's sits under its own tip
+  const labelX = iconPlacement.clusterBottom != null ? pinCenter.worldX : iconX;
+  const labelY = iconPlacement.clusterBottom != null
+    ? pinCenter.worldY + iconPlacement.clusterBottom + geo.cellSize * 0.06
+    : iconY + geo.cellSize * 0.42 * iconPlacement.scale;
 
   return (
     <svg
@@ -268,9 +273,9 @@ const PartyPinOverlay = ({
             every zoom (the ring strokes get the same via non-scaling-stroke) */}
         {pin.label !== '' && labelVisible && (
           <g
-            data-counter-scale-x={iconX}
+            data-counter-scale-x={labelX}
             data-counter-scale-y={labelY}
-            transform={counterScaleTransform(iconX, labelY, counterScale)}
+            transform={counterScaleTransform(labelX, labelY, counterScale)}
           >
             <text
               className="windrose-party-pin-label"

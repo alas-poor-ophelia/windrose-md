@@ -315,6 +315,7 @@ const SelectionActionsOverlay = ({
               onDeleteCustomColor={onDeleteCustomColor}
               pendingCustomColorRef={pendingCustomColorRef}
               title="Object Color"
+              closeOnSelect
               position="above"
               portalled
               anchorRef={colorButtonRef}

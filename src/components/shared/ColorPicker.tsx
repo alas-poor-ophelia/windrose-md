@@ -89,6 +89,8 @@ export interface ColorPickerProps {
   anchorRef?: { current: HTMLElement | null };
   /** Floating panel mode: no overlay, no positioning, no header */
   floatingMode?: boolean;
+  /** Close after a palette swatch is picked (custom colour adds still keep it open) */
+  closeOnSelect?: boolean;
 }
 
 const ColorPicker = ({
@@ -110,7 +112,8 @@ const ColorPicker = ({
   onOpacityChange = null,
   portalled = false,
   anchorRef,
-  floatingMode = false
+  floatingMode = false,
+  closeOnSelect = false
 }: ColorPickerProps): VNode | null => {
   const [editTargetId, setEditTargetId] = useState<string | null>(null);
   const [editingOpacity, setEditingOpacity] = useState(1);
@@ -238,6 +241,27 @@ const ColorPicker = ({
     panel.style.top = `${top}px`;
   }, [editTargetId, editTargetRect]);
 
+  // Escape closes the popover (not the docked floating panel) and stops
+  // there, so it does not also reach the map's own key handling. Only Escape
+  // pressed in the picker or its own map: other panes and editors keep theirs.
+  useEffect((): (() => void) | undefined => {
+    if (!isOpen || floatingMode) return undefined;
+    const doc = pickerRef.current?.ownerDocument ?? activeDocument;
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape') return;
+      const target = e.target instanceof Node ? e.target : null;
+      const map = (anchorRef?.current ?? pickerRef.current)?.closest('.windrose-container');
+      const ours = target == null || target === doc.body ||
+        pickerRef.current?.contains(target) === true || map?.contains(target) === true;
+      if (!ours) return;
+      e.stopPropagation();
+      e.preventDefault();
+      onClose();
+    };
+    doc.addEventListener('keydown', onKeyDown, true);
+    return () => doc.removeEventListener('keydown', onKeyDown, true);
+  }, [isOpen, floatingMode, onClose, anchorRef]);
+
   useEffect((): (() => void) | undefined => {
     const input = colorInputRef.current;
     if (!input) return undefined;
@@ -292,6 +316,8 @@ const ColorPicker = ({
     if (onOpacityChange && colorDef.opacity !== undefined) {
       onOpacityChange(colorDef.opacity);
     }
+
+    if (closeOnSelect) onClose();
   };
 
   const handleReset = (e: TargetedMouseEvent<HTMLButtonElement>): void => {

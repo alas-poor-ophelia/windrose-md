@@ -71,14 +71,19 @@ const PartyPinLayer = ({ currentTool, onPartyPinsChange }: PartyPinLayerProps): 
   // card without switching to the beacon tool; it clears on any select miss.
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
   const [selectedViaSelect, setSelectedViaSelect] = useState(false);
+  // Escape hides the card until the next beacon gesture or tool change
+  const [cardDismissed, setCardDismissed] = useState(false);
   useEffect(() => {
     if (currentTool !== 'select') setSelectedViaSelect(false);
+    setCardDismissed(false);
   }, [currentTool]);
 
   const handleActivePinChange = useCallback((pinId: string | null, viaSelect: boolean): void => {
     setSelectedPinId(pinId);
     setSelectedViaSelect(viaSelect && pinId != null);
+    setCardDismissed(false);
   }, []);
+  const handleDismissControls = useCallback((): void => setCardDismissed(true), []);
 
   // Presses resolve against pin icons in world space, so stacked pins in
   // one cell can each be grabbed
@@ -93,9 +98,10 @@ const PartyPinLayer = ({ currentTool, onPartyPinsChange }: PartyPinLayerProps): 
   // With a single beacon the tool needs no click to reveal its card; with
   // several, the card belongs to the beacon last placed or clicked.
   const activePin = selectedPin ?? (pins.length === 1 ? pins[0] : null);
-  const controlsPinId = currentTool === 'partyPin'
+  const cardPinId = currentTool === 'partyPin'
     ? activePin?.id ?? null
     : (currentTool === 'select' && selectedViaSelect ? selectedPin?.id ?? null : null);
+  const controlsPinId = cardDismissed ? null : cardPinId;
 
   // Tags/frontmatter for filter checks, straight from Obsidian's in-memory
   // metadata cache — no file reads per query
@@ -165,7 +171,9 @@ const PartyPinLayer = ({ currentTool, onPartyPinsChange }: PartyPinLayerProps): 
 
   return (
     <>
-      {pins.map(pin => (
+      {/* The beacon with the card draws last, so its label sits above
+          the other pins sharing its cell */}
+      {[...pins.filter(p => p.id !== controlsPinId), ...pins.filter(p => p.id === controlsPinId)].map(pin => (
         <PartyPinInstance
           key={pin.id}
           pin={pin}
@@ -179,6 +187,7 @@ const PartyPinLayer = ({ currentTool, onPartyPinsChange }: PartyPinLayerProps): 
           flashMarker={pin.id === controlsPinId ? flashMarker : null}
           onShowOnMap={handleShowOnMap}
           onPartyPinsChange={onPartyPinsChange}
+          onDismissControls={handleDismissControls}
         />
       ))}
     </>

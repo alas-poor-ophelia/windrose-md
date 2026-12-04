@@ -30,6 +30,7 @@ import { renderGridFog } from '../fog/gridFogRenderer';
 import { renderHexFog } from '../fog/hexFogRenderer';
 import { getFogSettings, clearFogCanvas, renderFog } from '../fog/fogRenderer';
 import { renderSelections } from './selectionRenderer';
+import { renderShapeOverlaySelections } from './shapeOverlayRenderer';
 import { bandedMembersByRung, renderLadderElements, renderLadderSelectionChrome } from './ladderElementPass';
 import type { BandedMembers, LadderElementFrame } from './ladderElementPass';
 import { createLatticeClipCache, drawLadderLattice } from './latticeRenderer';
@@ -366,6 +367,10 @@ const renderCanvas: RenderCanvas = (canvas, fogCanvas, mapData, geometry, select
       visibility,
       selectionDeps
     );
+  }
+  if (!showCoordinates) {
+    const shapeIds = new Set(itemsArray.filter(item => item.type === 'shapeOverlay').map(item => item.id));
+    renderShapeOverlaySelections(ctx, mapData.shapeOverlays, shapeIds, { x: offsetX, y: offsetY, zoom });
   }
 
   // Restore context

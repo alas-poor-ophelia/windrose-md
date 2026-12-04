@@ -88,6 +88,8 @@ interface PartyPinIconPlacement {
   scale: number;
   /** True when other pins share the cell */
   sharesCell: boolean;
+  /** Shared cells: the lowest tip offset in the cell, where the label goes (under the cluster) */
+  clusterBottom?: number;
 }
 
 /** Half-width and height of the pin silhouette in its native units (tip at the origin) */
@@ -110,6 +112,14 @@ function getPartyPinIconScale(geometry: IGeometry): number {
  */
 const SHARED_PIN_SPREAD = 1.3;
 
+/** Quarter-cell centres (in cells) for four pins sharing a grid cell, in slot order */
+const GRID_QUAD_SLOTS = [
+  { offsetX: -0.25, offsetY: -0.25 },
+  { offsetX: 0.25, offsetY: -0.25 },
+  { offsetX: -0.25, offsetY: 0.25 },
+  { offsetX: 0.25, offsetY: 0.25 }
+];
+
 /**
  * A pin's icon placement among the pins sharing its cell: the slot offset
  * table scaled to the cell (full hex width on hex maps, one cell on grids)
@@ -127,15 +137,25 @@ function getPartyPinIconPlacement(partyPins: PartyPin[] | undefined, pin: PartyP
     ? ((geometry as { orientation?: HexOrientation }).orientation ?? 'flat')
     : 'flat';
   const cellWidth = getCellWorldSize(geometry) * (isHex ? 2 : 1);
-  const { offsetX, offsetY } = getSlotOffset(slot, count, orientation);
   const scale = getMultiObjectScale(count);
   const halfIconHeight = (PIN_ICON_NATIVE.height / 2) * getPartyPinIconScale(geometry) * scale;
-  return {
-    offsetX: offsetX * cellWidth * SHARED_PIN_SPREAD,
-    offsetY: offsetY * cellWidth * SHARED_PIN_SPREAD + halfIconHeight,
-    scale,
-    sharesCell: true
+  // Tip offset of slot i. Four pins in a square cell take the cell's
+  // quarters: the object diamond puts each head on its neighbour's body.
+  const tipOffset = (i: number): { x: number; y: number } => {
+    if (!isHex && count >= 4) {
+      const quarter = GRID_QUAD_SLOTS[Math.min(i, 3)];
+      return { x: quarter.offsetX * cellWidth, y: quarter.offsetY * cellWidth + halfIconHeight };
+    }
+    const { offsetX, offsetY } = getSlotOffset(i, count, orientation);
+    return {
+      x: offsetX * cellWidth * SHARED_PIN_SPREAD,
+      y: offsetY * cellWidth * SHARED_PIN_SPREAD + halfIconHeight
+    };
   };
+  const own = tipOffset(slot);
+  let clusterBottom = -Infinity;
+  for (let i = 0; i < Math.min(count, 4); i++) clusterBottom = Math.max(clusterBottom, tipOffset(i).y);
+  return { offsetX: own.x, offsetY: own.y, scale, sharesCell: true, clusterBottom };
 }
 
 /** The pin head: a circle of the silhouette's half-width, centred above the tip */

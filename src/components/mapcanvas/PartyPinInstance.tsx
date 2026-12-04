@@ -68,6 +68,8 @@ interface PartyPinInstanceProps {
   onShowOnMap: (position: Point) => void;
   /** Change handler for the map's party pins (history-aware) */
   onPartyPinsChange: (partyPins: PartyPin[], suppressHistory?: boolean) => void;
+  /** Close this beacon's controls card */
+  onDismissControls?: () => void;
 }
 
 const PartyPinInstance = ({
@@ -81,7 +83,8 @@ const PartyPinInstance = ({
   travelHint,
   flashMarker,
   onShowOnMap,
-  onPartyPinsChange
+  onPartyPinsChange,
+  onDismissControls
 }: PartyPinInstanceProps): VNode | null => {
   const app = useApp();
   const { mapData, geometry, canvasRef, viewController } = useMapState();
@@ -183,9 +186,13 @@ const PartyPinInstance = ({
     return map;
   }, [pin, linkedResults, app]);
 
+  // No glow on the pin's own cell: it would wash over the other beacons
+  // sharing that cell (each pin draws its glows above earlier pins)
   const inRangeMarkers = useMemo(
-    () => [...results.linked, ...results.unlinked, ...results.beacons].map(r => r.position),
-    [results]
+    () => [...results.linked, ...results.unlinked, ...results.beacons]
+      .map(r => r.position)
+      .filter(p => p.x !== pin.position.x || p.y !== pin.position.y),
+    [results, pin.position.x, pin.position.y]
   );
 
   // Note content doubles as the change signal: the debounced write below
@@ -332,6 +339,7 @@ const PartyPinInstance = ({
           onOpenPartyNote={() => { void handleOpenPartyNote(); }}
           onRecalculate={handleRecalculate}
           onRemovePin={() => { void handleRemovePin(); }}
+          onDismiss={onDismissControls}
         />
       )}
     </>

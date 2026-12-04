@@ -45,7 +45,7 @@ const ShapeOverlayLayer = ({
   freeformPlacementMode = false
 }: ShapeOverlayLayerProps): VNode | null => {
   const { canvasRef, containerRef, mapData, geometry, screenToWorld, distanceOverrides } = useMapState();
-  const { selectedItem, isDraggingSelection } = useMapSelection();
+  const { selectedItem, setSelectedItem, isDraggingSelection } = useMapSelection();
 
   const isShapeTool = currentTool === 'shape';
   const isShapeSelected = selectedItem?.type === 'shapeOverlay' && !isDraggingSelection;
@@ -96,6 +96,22 @@ const ShapeOverlayLayer = ({
     doc.addEventListener('keydown', handler);
     return () => doc.removeEventListener('keydown', handler);
   }, [isShapeTool, cancelPlacement, canvasRef]);
+
+  // Delete/Backspace removes the selected shape, as for objects
+  const selectedShapeId = isShapeSelected ? selectedItem.id : null;
+  useEffect(() => {
+    if (selectedShapeId == null) return undefined;
+    const handler = (e: KeyboardEvent): void => {
+      if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+      if (!shouldHandleMapKey(e, canvasRef.current)) return;
+      e.preventDefault();
+      deleteShapeOverlay(selectedShapeId);
+      setSelectedItem(null);
+    };
+    const doc = canvasRef.current?.ownerDocument ?? activeDocument;
+    doc.addEventListener('keydown', handler);
+    return () => doc.removeEventListener('keydown', handler);
+  }, [selectedShapeId, deleteShapeOverlay, setSelectedItem, canvasRef]);
 
   const distanceSettings = useMemo(() => {
     if (!mapData) return null;

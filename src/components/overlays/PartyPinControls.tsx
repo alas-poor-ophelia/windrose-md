@@ -11,7 +11,7 @@
  * values are rejected with visible feedback and never reach map data.
  */
 
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { RefObject, VNode } from 'preact';
 import type { IGeometry, Point } from '#types/core/geometry.types';
 import type { MapData, PartyPin, PartyRangeStyle } from '#types/core/map.types';
@@ -33,6 +33,7 @@ import { CornerBrackets } from '../shared/CornerBrackets';
 import { Icon } from '../shared/Icon';
 import { Z_INDEX } from '../../core/dmtConstants';
 import { tooltipRef } from '../shared/obsidianTooltip';
+import { shouldHandleMapKey } from '../../utils/keyboardTargets';
 import {
   PartyPinControlsFilters,
   PartyPinControlsNote,
@@ -67,6 +68,8 @@ interface PartyPinControlsProps {
   onRecalculate?: () => void;
   /** Remove the pin (offers party-note deletion when one exists) */
   onRemovePin?: () => void;
+  /** Close the card (Escape) */
+  onDismiss?: () => void;
 }
 
 const PartyPinControls = ({
@@ -85,7 +88,8 @@ const PartyPinControls = ({
   onCreatePartyNote,
   onOpenPartyNote,
   onRecalculate,
-  onRemovePin
+  onRemovePin,
+  onDismiss
 }: PartyPinControlsProps): VNode | null => {
   const [labelDraft, setLabelDraft] = useState(pin.label);
   const [rangeDraft, setRangeDraft] = useState(String(pin.range));
@@ -102,10 +106,52 @@ const PartyPinControls = ({
     setRangeInvalid(false);
   }, [pin.id, pin.label, pin.range]);
 
+  // The card's uncapped height (content scroll height plus chrome), so
+  // placement works from the real size rather than the estimate. The
+  // sections grow when expanded or as results arrive; each is observed.
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const [measuredHeight, setMeasuredHeight] = useState<number | null>(null);
+
+  // Map keys while the card is up: Escape closes it, Delete/Backspace removes
+  // the beacon. Typing in the card's own fields is left alone.
+  useEffect(() => {
+    const canvas = canvasRef?.current ?? null;
+    const handler = (e: KeyboardEvent): void => {
+      if (!shouldHandleMapKey(e, canvas)) return;
+      if (e.key === 'Escape' && onDismiss) {
+        e.preventDefault();
+        onDismiss();
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        if (onRemovePin) onRemovePin();
+        else onPartyPinsChange(removePartyPin(partyPins, pin.id));
+      }
+    };
+    const doc = canvas?.ownerDocument ?? activeDocument;
+    doc.addEventListener('keydown', handler);
+    return () => doc.removeEventListener('keydown', handler);
+  }, [canvasRef, onDismiss, onRemovePin, onPartyPinsChange, partyPins, pin.id]);
+
   const resultCount = results.linked.length + results.unlinked.length + results.beacons.length;
   const { toolbarPos, isViewGesturing } = usePartyPinCardPosition({
-    pin, geometry, mapData, canvasRef, viewController, resultCount
+    pin, geometry, mapData, canvasRef, viewController, resultCount, measuredHeight
   });
+  const hasCard = toolbarPos != null;
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    const content = card?.querySelector<HTMLElement>('.windrose-selection-card-content');
+    if (card == null || content == null) return undefined;
+    const measure = (): void => {
+      const natural = card.offsetHeight - content.clientHeight + content.scrollHeight;
+      setMeasuredHeight(prev => (prev != null && Math.abs(natural - prev) <= 1 ? prev : natural));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(content);
+    for (const child of Array.from(content.children)) observer.observe(child);
+    return () => observer.disconnect();
+  }, [hasCard]);
+
   if (!toolbarPos) return null;
 
   const updatePin = (updates: Partial<PartyPin>): void => {
@@ -143,7 +189,8 @@ const PartyPinControls = ({
 
   return (
     <div
-      className="windrose-selection-card windrose-party-controls"
+      ref={cardRef}
+      className="windrose-selection-card windrose-party-controls is-capped"
       style={{
         position: 'absolute',
         left: `${toolbarPos.toolbarX}px`,
@@ -153,6 +200,10 @@ const PartyPinControls = ({
           ? { bottom: `${toolbarPos.anchorBottom}px` }
           : { top: `${toolbarPos.toolbarY}px` }),
         width: `${CARD_WIDTH}px`,
+        // Capped to the room on its side of the pin; the body scrolls
+        ...(toolbarPos.maxHeight != null
+          ? { maxHeight: `${toolbarPos.maxHeight}px`, display: 'flex', flexDirection: 'column' }
+          : {}),
         pointerEvents: 'auto',
         zIndex: Z_INDEX.TOOLBAR,
         visibility: isViewGesturing ? 'hidden' : 'visible'

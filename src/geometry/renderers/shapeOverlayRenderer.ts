@@ -82,6 +82,47 @@ function renderShapeOverlays(
   }
 }
 
+/** Selection outline colour, width and dash (same as object selection) */
+const SELECTION_COLOR = '#4a9eff';
+const SELECTION_LINE_WIDTH = 2;
+const SELECTION_DASH = [5, 3];
+/** Gap in screen pixels between the shape edge and its selection outline */
+const SELECTION_PAD = 4;
+
+/**
+ * Dashed outline around each selected shape overlay, following its rotation.
+ * Outline only: shapes have no resize, so no handles.
+ */
+function renderShapeOverlaySelections(
+  ctx: CanvasRenderingContext2D,
+  shapeOverlays: ShapeOverlay[] | undefined,
+  selectedIds: ReadonlySet<string>,
+  viewState: ViewState
+): void {
+  if (shapeOverlays == null || selectedIds.size === 0) return;
+  for (const shape of shapeOverlays) {
+    if (!selectedIds.has(shape.id) || !shape.visible) continue;
+    const { sx, sy } = worldToScreen(shape.worldPosition.x, shape.worldPosition.y, viewState);
+    ctx.save();
+    ctx.strokeStyle = SELECTION_COLOR;
+    ctx.lineWidth = SELECTION_LINE_WIDTH;
+    ctx.setLineDash(SELECTION_DASH);
+    if (shape.shape === 'circle') {
+      ctx.beginPath();
+      ctx.arc(sx, sy, shape.size * viewState.zoom + SELECTION_PAD, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      const { halfWidth, halfHeight } = getShapeHalfExtents(shape);
+      const hw = halfWidth * viewState.zoom + SELECTION_PAD;
+      const hh = halfHeight * viewState.zoom + SELECTION_PAD;
+      ctx.translate(sx, sy);
+      ctx.rotate((shape.rotation ?? 0) * Math.PI / 180);
+      ctx.strokeRect(-hw, -hh, hw * 2, hh * 2);
+    }
+    ctx.restore();
+  }
+}
+
 function renderPlayerLights(
   ctx: CanvasRenderingContext2D,
   objects: Array<{ position: { x: number; y: number }; freeform?: boolean; worldPosition?: { x: number; y: number }; isPlayer?: boolean; lightRadius?: number; lightColor?: string; lightEnabled?: boolean }>,
@@ -125,4 +166,4 @@ function renderPlayerLights(
   }
 }
 
-export { renderShapeOverlays, renderPlayerLights };
+export { renderShapeOverlays, renderShapeOverlaySelections, renderPlayerLights };

@@ -31,6 +31,8 @@ interface PartyPinCardPositionArgs {
   viewController?: ViewController;
   /** In-range result count — grows the estimated card height for placement */
   resultCount: number;
+  /** The card's rendered height without any cap, once it has rendered; replaces the estimate */
+  measuredHeight?: number | null;
 }
 
 interface PartyPinCardPosition {
@@ -44,7 +46,8 @@ function usePartyPinCardPosition({
   mapData,
   canvasRef,
   viewController,
-  resultCount
+  resultCount,
+  measuredHeight = null
 }: PartyPinCardPositionArgs): PartyPinCardPosition {
   // Hide mid pan/zoom gesture; reanchor on commit
   const [isViewGesturing, setIsViewGesturing] = useState(false);
@@ -90,7 +93,7 @@ function usePartyPinCardPosition({
     bounds,
     containerRef: { current: container },
     toolbarWidth: CARD_WIDTH,
-    toolbarHeight: CARD_HEIGHT + Math.min(resultCount, 6) * 26 + 30,
+    toolbarHeight: measuredHeight ?? CARD_HEIGHT + Math.min(resultCount, 6) * 26 + 30,
     avoidAnchorOverlap: true
   });
 
