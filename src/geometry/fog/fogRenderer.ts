@@ -124,7 +124,8 @@ function getFogPatternSource(
   let source: CanvasImageSource = fowImage;
   let invScale = 1;
   if (scale < 1 && typeof document !== 'undefined') {
-    const c = activeWindow.createEl('canvas');
+    // Main window: cached for the session, so it must outlive popout windows.
+    const c = createEl('canvas');
     c.width = Math.max(1, Math.round(fowImage.naturalWidth * scale));
     c.height = Math.max(1, Math.round(fowImage.naturalHeight * scale));
     const cctx = c.getContext('2d');
