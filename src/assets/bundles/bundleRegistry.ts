@@ -243,6 +243,7 @@ const _writesInProgress = new Map<string, number>();
 export function beginBundleWrite(folder: string): void {
   const f = normFolder(folder);
   _writesInProgress.set(f, (_writesInProgress.get(f) ?? 0) + 1);
+  bump();
 }
 
 /** End a write started with beginBundleWrite (call from a finally). */
@@ -251,6 +252,9 @@ export function endBundleWrite(folder: string): void {
   const n = (_writesInProgress.get(f) ?? 0) - 1;
   if (n > 0) _writesInProgress.set(f, n);
   else _writesInProgress.delete(f);
+  // Listeners re-read isBundleWriteInProgress: a run that ends without a
+  // mount (a refusal) must not leave a "Bundling…" status behind.
+  bump();
 }
 
 /** True when a bundle write is running in `folder` or in a folder containing it. */
@@ -476,6 +480,8 @@ async function bundleFilesPresent(app: App, folder: string): Promise<{ index: nu
  *   zero index segments but shards present      -> not-on-device ('index-missing'):
  *       the index is the commit point and syncs last; an interrupted import looks the same
  *   every index segment unreadable / misnamed   -> unmounted-corrupt
+ *   every served key on a missing shard (none damaged)  -> not-on-device ('shards-missing')
+ *   some keys on missing shards only            -> partial ('shards-missing')
  *   some segments unreadable, or a referenced shard missing/wrong size -> partial
  *   otherwise                                   -> mounted
  */
@@ -579,6 +585,13 @@ async function buildRecord(app: App, folder: string, token: number): Promise<Fol
 
   await checkShardsAtMount(app, rec);
 
+  // Shards that are simply absent (no bad segment, no damaged shard) are
+  // files Sync has not delivered yet: name that, and when no key is served at
+  // all the bundle is not on this device rather than partly readable.
+  const onlyMissing = rec.badSegments.length === 0 && rec.badShards.size > 0
+    && [...rec.badShards.values()].every(f => f.kind === 'shard-missing');
+  if (onlyMissing && rec.pending.size === rec.entries.size) return done('not-on-device', 'shards-missing');
+  if (onlyMissing) return done('partial', 'shards-missing');
   if (rec.badSegments.length > 0 || rec.badShards.size > 0) {
     return done('partial', `${rec.badSegments.length} bad segment(s), ${rec.badShards.size} missing or damaged shard(s)`);
   }

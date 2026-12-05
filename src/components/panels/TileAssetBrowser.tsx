@@ -51,7 +51,7 @@ import { TilesetConfigPanel } from './TilesetConfigPanel';
 import { tooltipRef } from '../shared/obsidianTooltip';
 import { assertNever } from '../../utils/assertNever';
 import { getBundleStateInfo, getBundleRegistryVersion, subscribeBundleRegistry } from '../../assets/bundles/bundleRegistry';
-import { getTilesetFolders } from '../../core/settingsAccessor';
+import { getSettings, getTilesetFolders } from '../../core/settingsAccessor';
 import { collectBundleNotices, shouldShowBundleNotice } from '../../settings/helpers/bundleStatus';
 import type { BundleNotice } from '../../settings/helpers/bundleStatus';
 
@@ -838,7 +838,12 @@ const TileAssetBrowser = memo(({
   const [, setBundleVersion] = useState(getBundleRegistryVersion);
   useEffect(() => subscribeBundleRegistry(() => setBundleVersion(getBundleRegistryVersion())), []);
   const tilesetFolders = getTilesetFolders();
-  const bundleNotices = collectBundleNotices(tilesetFolders, getBundleStateInfo);
+  const packNames = new Map((getSettings().installedContentPacks ?? []).map(p => [p.vaultPath.replace(/\/+$/, ''), p.name]));
+  const bundleNotices = collectBundleNotices(
+    tilesetFolders,
+    getBundleStateInfo,
+    folder => tilesets.some(ts => ts.source !== 'sheet' && ts.folderPath === folder && ts.tiles.length > 0),
+  ).map(n => (n.title != null ? { ...n, title: packNames.get(n.folder) ?? n.title } : n));
   const showBundleNotice = filteredTiles.length === 0 && shouldShowBundleNotice({
     notices: bundleNotices,
     folders: tilesetFolders,
@@ -1100,6 +1105,16 @@ const TileAssetBrowser = memo(({
           </button>
         </div>
       )}
+      {/* A pack not (fully) on this device while others still serve tiles:
+          name it above the tiles instead of leaving its categories blank. */}
+      {!showBundleNotice && bundleNotices.map(n => (
+        <div key={n.folder} className="windrose-tb-merge-banner" role="status">
+          <span className="windrose-tb-merge-text">
+            {n.title != null && <strong>{n.title}: </strong>}
+            {n.message}
+          </span>
+        </div>
+      ))}
       <div className="windrose-tb-body">
         {ribbon}
         {showRail && !compact && (

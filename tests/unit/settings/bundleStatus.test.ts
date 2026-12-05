@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   formatBundleBadge, isBundleBadgeProblem, collectBundleNotices, formatMegabytes, NOT_SYNCED_MESSAGE,
-  INCOMPLETE_MESSAGE, shouldShowBundleNotice,
+  INCOMPLETE_MESSAGE, PARTLY_SYNCED_MESSAGE, shouldShowBundleNotice,
 } from '../../../src/settings/helpers/bundleStatus';
 import type { BundleStateLike } from '../../../src/settings/helpers/bundleStatus';
 
@@ -66,12 +66,14 @@ describe('collectBundleNotices', () => {
 
 describe('incomplete local import (index-missing)', () => {
   it('words index-missing as an unfinished import, not a Sync problem', () => {
-    expect(formatBundleBadge({ state: 'not-on-device', reason: 'index-missing' }))
+    expect(formatBundleBadge({ state: 'not-on-device', reason: 'index-missing' }, { looseFiles: 3 }))
       .toBe('Tile bundle is incomplete (bundling did not finish)');
+    // Bare shards with no index and no loose images: the index has not synced.
+    expect(formatBundleBadge({ state: 'not-on-device', reason: 'index-missing' }, { looseFiles: 0 })).toBe('Bundle not on this device yet');
     expect(formatBundleBadge({ state: 'not-on-device', reason: 'no-index-no-shards' })).toBe('Bundle not on this device yet');
     const notices = collectBundleNotices(['P/half', 'P/sync'], f => (f === 'P/half'
       ? { state: 'not-on-device', reason: 'index-missing' }
-      : { state: 'not-on-device', reason: 'marker-missing' }));
+      : { state: 'not-on-device', reason: 'marker-missing' }), f => f === 'P/half');
     expect(notices).toEqual([
       { folder: 'P/half', kind: 'failed', title: 'P/half', message: INCOMPLETE_MESSAGE },
       { folder: 'P/sync', kind: 'not-on-device', title: 'P/sync', message: NOT_SYNCED_MESSAGE },
@@ -86,10 +88,21 @@ describe('in-progress bundling', () => {
     expect(formatBundleBadge(info, { writing: true })).toBe('Bundling…');
     expect(isBundleBadgeProblem(info, true)).toBe(false);
     expect(isBundleBadgeProblem(info, false)).toBe(true);
-    expect(formatBundleBadge(info, { writing: false })).toBe('Tile bundle is incomplete (bundling did not finish)');
+    expect(formatBundleBadge(info, { writing: false, looseFiles: 2 })).toBe('Tile bundle is incomplete (bundling did not finish)');
   });
   it('words the browser notice for a hand-registered folder', () => {
     expect(INCOMPLETE_MESSAGE).toBe('Tile bundle is incomplete (bundling did not finish). Bundle the folder again, or re-import the pack, to complete it.');
+  });
+});
+
+describe('shards not synced yet (shards-missing)', () => {
+  it('names a pack whose shards are partly absent, beside packs that serve tiles', () => {
+    const info = { state: 'partial' as const, reason: 'shards-missing' };
+    expect(formatBundleBadge(info, { tiles: 10 })).toBe('Bundled: 10 tiles (some files not on this device yet)');
+    expect(collectBundleNotices(['P/half', 'P/good'], f => (f === 'P/half' ? info : { state: 'mounted', reason: '' }))).toEqual([
+      { folder: 'P/half', kind: 'not-on-device', title: 'P/half', message: PARTLY_SYNCED_MESSAGE },
+    ]);
+    expect(formatBundleBadge({ state: 'not-on-device', reason: 'shards-missing' })).toBe('Bundle not on this device yet');
   });
 });
 

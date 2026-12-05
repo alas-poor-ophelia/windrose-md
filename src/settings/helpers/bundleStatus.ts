@@ -41,10 +41,16 @@ interface BundleNotice {
   message: string;
 }
 
+/** Registry reason: the index loaded but shard files it lists are absent (not damaged). */
+const SHARDS_MISSING = 'shards-missing';
+
 const NOT_SYNCED_MESSAGE = "This pack's bundle files have not synced to this device. In Sync settings, turn on Sync all other types.";
 
 /** `index-missing` with the marker present: a bundle write on this device stopped before its commit point. */
 const INCOMPLETE_MESSAGE = 'Tile bundle is incomplete (bundling did not finish). Bundle the folder again, or re-import the pack, to complete it.';
+
+/** `partial` because some shards have not arrived: the rest of the pack is served. */
+const PARTLY_SYNCED_MESSAGE = "Some of this pack's bundle files have not synced to this device, so some of its tiles are missing. In Sync settings, turn on Sync all other types.";
 
 function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
@@ -70,12 +76,20 @@ function formatBundleBadge(info: BundleStateLike | null, counts: BundleBadgeCoun
       if (counts.shards != null) {
         line += ` in ${plural(counts.shards.count, 'shard', 'shards')}, ${formatMegabytes(counts.shards.bytes)}`;
       }
-      if (info.state === 'partial') line += ' (some tiles unreadable)';
+      if (info.state === 'partial') {
+        line += info.reason === SHARDS_MISSING ? ' (some files not on this device yet)' : ' (some tiles unreadable)';
+      }
       return line;
     }
     case 'not-on-device':
       if (info.reason === 'folder-absent') return 'Folder not found';
-      return info.reason === 'index-missing' ? 'Tile bundle is incomplete (bundling did not finish)' : 'Bundle not on this device yet';
+      if (info.reason === 'index-missing') {
+        // Loose images left beside an uncommitted index: a "Bundle folder"
+        // run stopped early. Bare shards: the index has not synced yet.
+        if (counts.looseFiles == null) return 'Checking folder…';
+        if (counts.looseFiles > 0) return 'Tile bundle is incomplete (bundling did not finish)';
+      }
+      return 'Bundle not on this device yet';
     case 'unmounted-corrupt':
       return `Bundle could not be loaded (${info.reason !== '' ? info.reason : 'corrupt index'})`;
     case 'unsupported-version':
@@ -91,10 +105,17 @@ function isBundleBadgeProblem(info: BundleStateLike | null, writing = false): bo
     || (info.state === 'not-on-device' && info.reason !== 'folder-absent');
 }
 
-/** Empty-state notices for every registered folder whose bundle serves nothing. */
+/**
+ * Notices for every registered folder whose bundle is not (fully) on this
+ * device or could not be loaded. `servesLoose(folder)` says whether the folder
+ * still serves loose images; an `index-missing` folder that does is a
+ * "Bundle folder" run that stopped early, one that does not is a bundle whose
+ * index has not synced yet.
+ */
 function collectBundleNotices(
   folders: readonly string[],
   getInfo: (folder: string) => BundleStateLike | null,
+  servesLoose: (folder: string) => boolean = () => false,
 ): BundleNotice[] {
   const notices: BundleNotice[] = [];
   const seen = new Set<string>();
@@ -104,8 +125,10 @@ function collectBundleNotices(
     seen.add(folder);
     const info = getInfo(folder);
     if (info == null) continue;
-    if (info.state === 'not-on-device' && info.reason === 'index-missing') {
+    if (info.state === 'not-on-device' && info.reason === 'index-missing' && servesLoose(folder)) {
       notices.push({ folder, kind: 'failed', title: folder, message: INCOMPLETE_MESSAGE });
+    } else if (info.state === 'partial' && info.reason === SHARDS_MISSING) {
+      notices.push({ folder, kind: 'not-on-device', title: folder, message: PARTLY_SYNCED_MESSAGE });
     } else if (info.state === 'not-on-device' && info.reason !== 'folder-absent') {
       notices.push({ folder, kind: 'not-on-device', title: folder, message: NOT_SYNCED_MESSAGE });
     } else if (info.state === 'unmounted-corrupt' || info.state === 'unsupported-version') {
@@ -119,11 +142,12 @@ function collectBundleNotices(
 }
 
 /**
- * Whether the tile browser's empty state should show the bundle notices.
- * Only when the tilesets in scope contribute no tiles at all and no filter
- * (search, tag, pack, category) is narrowing them, or when every registered
- * folder is in a failure state. A filter that yields nothing is not a bundle
- * problem, and one broken folder must not explain another's empty result.
+ * Whether the tile browser's empty state should show the bundle notices in
+ * place of the plain "No tiles" text. Only when the tilesets in scope
+ * contribute no tiles at all and no filter (search, tag, pack, category) is
+ * narrowing them, or when every registered folder is in a failure state. A
+ * filter that yields nothing is not a bundle problem. Otherwise the browser
+ * shows the same notices as a strip above its tiles.
  */
 function shouldShowBundleNotice(opts: {
   notices: readonly BundleNotice[];
@@ -244,6 +268,6 @@ export {
   compactBundleConfirmMessage, formatCompactBundleResult,
   bundleFolderConfirmMessage, formatBundleFolderResult,
   formatBundleBadge, isBundleBadgeProblem, collectBundleNotices, shouldShowBundleNotice, formatMegabytes,
-  NOT_SYNCED_MESSAGE, INCOMPLETE_MESSAGE,
+  NOT_SYNCED_MESSAGE, INCOMPLETE_MESSAGE, PARTLY_SYNCED_MESSAGE,
 };
 export type { BundleBadgeCounts, BundleNotice, BundleStateLike };

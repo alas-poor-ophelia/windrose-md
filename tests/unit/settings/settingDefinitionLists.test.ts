@@ -6,6 +6,14 @@ import type { PluginSettings } from '#types/settings/settings.types';
 import type { TravelPack } from '#types/settings/travelPack.types';
 import { clearPlugin, FALLBACK_SETTINGS, BUILT_IN_COLORS } from '../../../src/core/settingsAccessor';
 
+const confirmModal = vi.hoisted(() => ({ answer: true, messages: [] as string[] }));
+vi.mock('../../../src/settings/modals/ConfirmModal', () => ({
+  ConfirmModal: class {
+    constructor(_app: unknown, opts: { message?: string }) { confirmModal.messages.push(opts.message ?? ''); }
+    openAndGetValue(): Promise<boolean> { return Promise.resolve(confirmModal.answer); }
+  },
+}));
+
 type FakeTab = SettingsTabThis & {
   update: ReturnType<typeof vi.fn>;
   plugin: SettingsTabThis['plugin'] & { saveSettings: ReturnType<typeof vi.fn> };
@@ -110,13 +118,20 @@ describe('buildTravelPackSections', () => {
 });
 
 describe('buildTilesetSections', () => {
-  it('maps onDelete indices to the folder list one-to-one', () => {
+  it('maps onDelete indices to the folder list one-to-one, after a confirmation', async () => {
     const tab = makeTab({ tilesetFolders: ['a/one', 'b/two', 'c/three'] });
     const sections = buildTilesetSections(tab);
     const list = sections[1] as SettingDefinitionList;
     expect((list.items ?? [])).toHaveLength(3);
+    confirmModal.answer = false;
     list.onDelete?.(1);
-    expect(tab.plugin.settings.tilesetFolders).toEqual(['a/one', 'c/three']);
+    await vi.waitFor(() => expect(confirmModal.messages.at(-1)).toContain('b/two'));
+    await Promise.resolve();
+    expect(tab.plugin.settings.tilesetFolders).toEqual(['a/one', 'b/two', 'c/three']);
+    confirmModal.answer = true;
+    list.onDelete?.(1);
+    await vi.waitFor(() => expect(tab.plugin.settings.tilesetFolders).toEqual(['a/one', 'c/three']));
+    expect(confirmModal.messages.at(-1)).toContain('stay on disk');
     expect(tab.plugin.settings).toBeDefined();
     expect(tab.plugin.saveSettings).toHaveBeenCalled();
     expect(tab.settingsChanged).toBe(true);

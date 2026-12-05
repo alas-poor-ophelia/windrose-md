@@ -100,6 +100,8 @@ function WindroseHoverPreview({ mapId, x, y, zoom: linkZoom, layerId, subHexPath
 
         const focused: MapData = {
           ...view.levelMap,
+          // Sub-maps store no tilesets of their own: they draw with the root's.
+          tilesets: view.levelMap.tilesets ?? mapData.tilesets,
           viewState: { zoom: view.zoom, center: view.center },
           activeLayerId: view.layerId ?? view.levelMap.activeLayerId,
           northDirection: 0,

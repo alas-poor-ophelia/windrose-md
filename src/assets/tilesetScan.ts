@@ -137,12 +137,18 @@ async function walkTilesetFolder(app: App, folderPath: string): Promise<TileEntr
   const seenIds = new Set<string>();
   /** Relative key -> index in `tiles` for bundle entries (loose may replace). */
   const bundleIndexByKey = new Map<string, number>();
+  /** Relative key -> stored id for entries whose shard is not on this device. */
+  const pendingIdByKey = new Map<string, string>();
 
   const state = await ensureMounted(app, normalizedFolder);
   if (SERVING_STATES.has(state)) {
     const duplicates: string[] = [];
     for (const entry of entriesFor(normalizedFolder).entries) {
       if (seenIds.has(entry.id)) { duplicates.push(entry.id); continue; }
+      // A pending entry's bytes are not on this device (shard not synced): no
+      // blank tile in the drawer, and placed copies draw a placeholder. Its id
+      // stays reserved, and a loose file at its key still serves it.
+      if (entry.pending) { seenIds.add(entry.id); pendingIdByKey.set(entry.key, entry.id); continue; }
       const { filename, category, tags } = categoryForRelativePath(entry.key);
       bundleIndexByKey.set(entry.key, tiles.length);
       seenIds.add(entry.id);
@@ -154,7 +160,10 @@ async function walkTilesetFolder(app: App, folderPath: string): Promise<TileEntr
       const more = duplicates.length > 1 ? ` and ${duplicates.length - 1} more` : '';
       new Notice(`Tile bundle in ${normalizedFolder} repeats the tile id "${duplicates[0]}"${more}; the later entries were skipped.`);
     }
-  } else if (isBundleFailureState(state) && !noticedBundleFailures.has(normalizedFolder)) {
+  }
+
+  const loosePaths = await listLooseImagePaths(app, normalizedFolder);
+  if (!SERVING_STATES.has(state) && isBundleFailureState(state) && !noticedBundleFailures.has(normalizedFolder)) {
     const reason = getBundleStateInfo(normalizedFolder)?.reason ?? '';
     // A deleted or renamed plain folder is not a bundle failure: stay silent.
     // Nor is an index that an import is still writing (no Notice, and the
@@ -163,13 +172,15 @@ async function walkTilesetFolder(app: App, folderPath: string): Promise<TileEntr
     if (reason !== 'folder-absent' && !writing) {
       noticedBundleFailures.add(normalizedFolder);
       console.warn(`[tilesetScan] Tile bundle in ${normalizedFolder} not mounted (${state})${reason !== '' ? `: ${reason}` : ''}`);
-      new Notice(reason === 'index-missing'
+      // Only "Bundle folder" leaves loose images behind an uncommitted index;
+      // an index missing next to bare shards is one Sync has not delivered.
+      new Notice(reason === 'index-missing' && loosePaths.length > 0
         ? `Tile bundle in ${normalizedFolder} is incomplete (${INCOMPLETE_LABEL}).`
         : `Tile bundle in ${normalizedFolder} could not be loaded (${bundleFailureLabel(state)}).`);
     }
   }
 
-  for (const filePath of await listLooseImagePaths(app, normalizedFolder)) {
+  for (const filePath of loosePaths) {
     const relativePath = filePath.slice(normalizedFolder.length + 1);
     const { filename, category, tags } = categoryForRelativePath(relativePath);
 
@@ -180,7 +191,7 @@ async function walkTilesetFolder(app: App, folderPath: string): Promise<TileEntr
       continue;
     }
 
-    const id = mintTileId(relativePath, seenIds);
+    const id = pendingIdByKey.get(relativePath) ?? mintTileId(relativePath, seenIds);
     tiles.push({ id, filename, vaultPath: filePath, category, tags });
   }
 

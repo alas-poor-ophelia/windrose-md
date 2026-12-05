@@ -79,7 +79,8 @@ Under each folder in **Settings → Tile sets**, a status line shows what Windro
 | Loose: N files | A plain folder of images, read as it always was. |
 | Bundled (exact or compact): N tiles in M shards, X MB | A bundle that loaded normally. |
 | Bundle not on this device yet | The bundle files have not finished syncing to this device. Check the Sync setting above. |
-| Tile bundle is incomplete (bundling did not finish) | A bundling run stopped early. Use **Resume bundling**, or re-import the pack. |
+| Bundled (...) (some files not on this device yet) | Some shard files have not synced yet. The tiles they hold are missing from the tile browser, and maps show placeholders for them. |
+| Tile bundle is incomplete (bundling did not finish) | A **Bundle folder** run stopped early, with loose images still in the folder. Use **Resume bundling**, or re-import the pack. |
 | Bundle could not be loaded (reason) | A bundle file is damaged or incomplete. Re-importing the pack repairs it. |
 | Bundle needs a newer plugin version | The bundle was written by a newer Windrose. Update the plugin on this device. |
 | Folder not found | The folder path does not exist in this vault. |

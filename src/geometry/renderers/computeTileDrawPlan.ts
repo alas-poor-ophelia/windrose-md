@@ -51,6 +51,10 @@ interface TileRenderOptions {
    *  with no such neighbour draws unclipped. Ignored on grid, for freeform
    *  stamps and deep tiles, and when `clipToHex` is set (whole-hex wins). */
   deepRoots?: ReadonlySet<string>;
+  /** Stroke colour for the missing-tile placeholder (a hatched cell outline
+   *  where a placed tile's tileset or tile is not registered). Absent = draw
+   *  nothing for such tiles, as the image export does. */
+  missingPlaceholderColor?: string;
 }
 
 

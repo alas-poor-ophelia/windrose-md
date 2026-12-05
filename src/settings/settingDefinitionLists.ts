@@ -449,11 +449,16 @@ function attachBundleBadge(
     // While the folder is a bundle the loose count is meaningless; re-arm the
     // scan so an Unbundle in this settings session shows "Loose: N files"
     // again instead of staying on "Checking folder…".
-    if (info != null && info.state !== 'loose') {
+    // An `index-missing` folder is counted too: loose images there mean a
+    // "Bundle folder" run stopped early (resumable); none means the index has
+    // not synced to this device yet.
+    const countLoose = info == null || info.state === 'loose'
+      || (info.state === 'not-on-device' && info.reason === 'index-missing');
+    if (!countLoose) {
       scanStarted = false;
       looseFiles = null;
     }
-    if (!scanStarted && (info == null || info.state === 'loose')) {
+    if (!scanStarted && countLoose) {
       scanStarted = true;
       void scanTilesetFolder(tab.app, folder).then(tiles => {
         if (gen !== generation) return;
@@ -477,7 +482,7 @@ function attachBundleBadge(
           refresh();
         });
         // Lazy and cheap (list + stat), desktop only: drives the "Clean up" button.
-        if (Platform.isDesktopApp && info.state === 'mounted') {
+        if (Platform.isDesktopApp && !Platform.isMobile && info.state === 'mounted') {
           void listBundleOrphans(tab.app, folder).then(result => {
             if (gen !== generation || key !== shardKey) return;
             orphans = result;
@@ -655,7 +660,9 @@ function tilesetFolderRow(tab: SettingsTabThis, folderPath: string, index: numbe
         const writing = isBundleWriteInProgress(view.folder);
         const offerLoose = view.folder !== '' && view.state === 'loose' && (view.looseFiles ?? 0) > 0;
         // An interrupted run (marker and shards, no index) can be finished by running again.
-        const resume = view.folder !== '' && view.state === 'not-on-device' && view.reason === 'index-missing' && !writing;
+        // Only with loose images left to bundle; bare shards are a Sync delay.
+        const resume = view.folder !== '' && view.state === 'not-on-device' && view.reason === 'index-missing' && !writing
+          && (view.looseFiles ?? 0) > 0;
         bundleBtn.setText(resume ? 'Resume bundling' : 'Bundle folder');
         bundleBtn.toggle(offerLoose || resume || running);
         bundleBtn.disabled = running || writing;
@@ -664,7 +671,9 @@ function tilesetFolderRow(tab: SettingsTabThis, folderPath: string, index: numbe
         view = next;
         syncBundleButton();
       });
-      if (Platform.isDesktopApp) {
+      // Platform.isMobile too: a tablet or phone layout on a desktop build
+      // (emulateMobile) would only get a refusal notice from these actions.
+      if (Platform.isDesktopApp && !Platform.isMobile) {
         setting.addButton(btn => {
           bundleBtn = btn.buttonEl;
           btn.setButtonText('Bundle folder')
@@ -779,10 +788,27 @@ function buildTilesetSections(tab: SettingsTabThis): SettingDefinitionItem[] {
         }
       },
       onDelete: (index) => {
-        const updated = [...(tab.plugin.settings.tilesetFolders ?? [])];
-        updated.splice(index, 1);
-        tab.plugin.settings.tilesetFolders = updated;
-        saveAndRebuild(tab);
+        const folder = (tab.plugin.settings.tilesetFolders ?? [])[index];
+        if (folder == null) return;
+        const pack = (tab.plugin.settings.installedContentPacks ?? []).find(p => p.vaultPath === folder)?.name;
+        const label = pack != null ? `"${pack}" (${folder})` : `"${folder}"`;
+        void (async () => {
+          const confirmed = await new ConfirmModal(tab.app, {
+            message: `Remove the tile folder ${label} from Windrose?\n` +
+              'Its files stay on disk. Maps that use its tiles show placeholders in their place until you add the folder again.',
+            confirmText: 'Remove folder',
+            isDestructive: true
+          }).openAndGetValue();
+          if (!confirmed) return;
+          // Re-find by value: the list may have changed while the dialog was open.
+          const current = tab.plugin.settings.tilesetFolders ?? [];
+          const at = current[index] === folder ? index : current.indexOf(folder);
+          if (at < 0) return;
+          const updated = [...current];
+          updated.splice(at, 1);
+          tab.plugin.settings.tilesetFolders = updated;
+          saveAndRebuild(tab);
+        })();
       },
       items: folders.map((path, i) => tilesetFolderRow(tab, path, i))
     }

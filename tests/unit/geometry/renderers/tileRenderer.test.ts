@@ -1428,6 +1428,57 @@ describe('tiles at depth: hexagon clip (kgc.6)', () => {
       expect(paths).toEqual([hexClipPathString(0, 0, 32, 'flat'), hexClipPathString(100, 100, 32, 'flat')]);
     });
   });
+
+  describe('renderTiles missing-tile placeholder', () => {
+    class Path2DStub { rect(): void {} addPath(): void {} }
+    afterEach(() => { vi.unstubAllGlobals(); });
+    const ts = {
+      source: 'folder', id: 'ts1', name: 'Test', folderPath: '/test',
+      tileWidth: 64, tileHeight: 64, hexHeight: 64, overflowTop: 0, overflowBottom: 0,
+      tiles: [{ id: 'base1', filename: 'base1.png', vaultPath: '/test/base1.png' }],
+    } as TilesetDef;
+    const geom = (orientation: string) => ({
+      hexToWorld: (q: number, r: number) => ({ worldX: q * 100, worldY: r * 100 }),
+      worldToScreen: (wx: number, wy: number, ox: number, oy: number, zoom: number) => ({
+        screenX: (wx + ox) * zoom, screenY: (wy + oy) * zoom,
+      }),
+      hexSize: 32,
+      orientation,
+    });
+    const makeCtx = () => ({
+      drawImage: vi.fn(), save: vi.fn(), restore: vi.fn(), clip: vi.fn(), translate: vi.fn(), rotate: vi.fn(), scale: vi.fn(),
+      beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn(), strokeRect: vi.fn(), setLineDash: vi.fn(),
+      globalAlpha: 1, strokeStyle: '', lineWidth: 1,
+    });
+    const img = { naturalWidth: 64, naturalHeight: 64 } as HTMLImageElement;
+    const tiles: TileAssignment[] = [
+      { col: 0, row: 0, tilesetId: 'ts1', tileId: 'base1' },
+      { col: 1, row: 0, tilesetId: 'ts1', tileId: 'gone' }, // dropped from a scanned set
+      { col: 2, row: 0, tilesetId: 'removed', tileId: 'x' }, // set no longer registered
+      { col: 3, row: 0, tilesetId: 'unscanned', tileId: 'y' }, // registered, list not scanned yet
+    ];
+    const unscanned = { ...ts, id: 'unscanned', tiles: [] } as TilesetDef;
+
+    for (const orientation of ['grid', 'flat']) {
+      it(`marks tiles whose art is not registered (${orientation}), only when asked`, () => {
+        vi.stubGlobal('Path2D', Path2DStub);
+        const ctx = makeCtx();
+        renderTiles(ctx as unknown as CanvasRenderingContext2D, tiles, [ts, unscanned], geom(orientation), { x: 0, y: 0, zoom: 1 }, {
+          getCachedImage: () => img, canvasWidth: 800, canvasHeight: 600, missingPlaceholderColor: '#666666',
+        });
+        expect(ctx.drawImage).toHaveBeenCalledTimes(1);
+        expect(ctx.strokeRect).toHaveBeenCalledTimes(2);
+        expect(ctx.save.mock.calls.length).toBe(ctx.restore.mock.calls.length);
+
+        const exportCtx = makeCtx();
+        renderTiles(exportCtx as unknown as CanvasRenderingContext2D, tiles, [ts, unscanned], geom(orientation), { x: 0, y: 0, zoom: 1 }, {
+          getCachedImage: () => img, canvasWidth: 800, canvasHeight: 600,
+        });
+        expect(exportCtx.drawImage).toHaveBeenCalledTimes(1);
+        expect(exportCtx.strokeRect).not.toHaveBeenCalled();
+      });
+    }
+  });
   describe('planTileArtRect (per-tile sizing)', () => {
     const tile = (): TileAssignment => ({ col: 0, row: 0, tilesetId: 'ts', tileId: 't' });
 

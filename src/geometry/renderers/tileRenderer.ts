@@ -14,6 +14,7 @@
 import type { TileAssignment, TilesetDef } from '#types/tiles/tile.types';
 
 import { resolveTileRender } from '../../assets/tileRenderResolution';
+import { effectiveSpan } from '../../assets/tileFootprint';
 import { getRenderSource } from '../../assets/imageOperations';
 import { getTileMetadataForRender } from '../../persistence/tileMetadata';
 import { CAN_SET_PATTERN_TRANSFORM, shadowBlurImage, pyramidLevels, pyramidBlurImage, canvasBlurCapabilities, releaseTileScratchCanvases } from './canvasBlur';
@@ -30,6 +31,67 @@ const UPSCALE_HQ_THRESHOLD = 1.25;
 /** Intrinsic pixel width of a draw source (image natural width, else canvas width). */
 function sourceWidth(src: HTMLImageElement | HTMLCanvasElement): number {
   return 'naturalWidth' in src && src.naturalWidth > 0 ? src.naturalWidth : src.width;
+}
+
+/**
+ * Placeholder for a placed tile whose art is not available: a faint hatched
+ * footprint with a dashed outline and a small crossed-out picture mark. Grid
+ * tiles cover their stored span from the anchor cell; hex tiles their hexagon.
+ */
+function drawMissingTilePlaceholder(
+  ctx: CanvasRenderingContext2D,
+  tile: TileAssignment,
+  screenX: number,
+  screenY: number,
+  geometry: TileGeometry,
+  zoom: number,
+  color: string,
+  alpha: number,
+): void {
+  const isGrid = geometry.orientation !== 'flat' && geometry.orientation !== 'pointy';
+  const size = geometry.hexSize * zoom;
+  if (size < 4) return;
+  const span = isGrid && tile.freeform !== true ? effectiveSpan(tile) : { spanW: 1, spanH: 1 };
+  const inset = Math.min(2, size * 0.05);
+  const path = isGrid ? new Path2D() : new Path2D(hexClipPathString(screenX, screenY, size * 0.92, geometry.orientation));
+  if (isGrid) path.rect(screenX - size / 2 + inset, screenY - size / 2 + inset, span.spanW * size - 2 * inset, span.spanH * size - 2 * inset);
+  const cx = screenX + ((span.spanW - 1) / 2) * size;
+  const cy = screenY + ((span.spanH - 1) / 2) * size;
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  // Hatching, clipped to the footprint.
+  ctx.save();
+  ctx.clip(path);
+  ctx.globalAlpha *= 0.25;
+  const reach = size * Math.max(span.spanW, span.spanH) * 1.5;
+  const step = Math.max(6, size / 6);
+  ctx.beginPath();
+  for (let d = -reach; d <= reach; d += step) {
+    ctx.moveTo(cx + d - reach, cy + reach);
+    ctx.lineTo(cx + d + reach, cy - reach);
+  }
+  ctx.stroke();
+  ctx.restore();
+  // Dashed outline.
+  const markAlpha = ctx.globalAlpha;
+  ctx.globalAlpha = markAlpha * 0.7;
+  ctx.setLineDash([Math.max(2, size / 12), Math.max(2, size / 12)]);
+  ctx.stroke(path);
+  ctx.setLineDash([]);
+  ctx.globalAlpha = markAlpha;
+  // Missing-image mark: a small picture frame with a slash through it.
+  const m = Math.min(size * 0.28, 14);
+  if (m >= 5) {
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(cx - m / 2, cy - m * 0.4, m, m * 0.8);
+    ctx.beginPath();
+    ctx.moveTo(cx - m * 0.6, cy + m * 0.5);
+    ctx.lineTo(cx + m * 0.6, cy - m * 0.5);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 
@@ -50,13 +112,22 @@ function renderTiles(
 ): void {
   const terrainStrokes = options?.terrainStrokes ?? [];
   if ((tiles == null || tiles.length === 0) && terrainStrokes.length === 0) return;
-  if (tilesets == null || tilesets.length === 0) return;
+  const placeholderColor = options?.missingPlaceholderColor;
+  if ((tilesets == null || tilesets.length === 0) && placeholderColor == null) return;
+  tilesets ??= [];
   tiles ??= [];
 
   const getCachedImage = options?.getCachedImage;
   if (!getCachedImage) return;
 
   const lookupEntry = makeEntryLookup(tilesets);
+  // A tileset registered with an empty tile list has not been scanned yet
+  // (tile lists are stripped on save and the builder drops empty sets), so
+  // only tiles of an unregistered set, or missing from a scanned set, count
+  // as missing: no placeholder flashes while a map loads.
+  const scannedById = new Map<string, boolean>();
+  for (const ts of tilesets) scannedById.set(ts.id, (scannedById.get(ts.id) ?? false) || ts.tiles.length > 0);
+  const isMissing = (tile: TileAssignment): boolean => scannedById.get(tile.tilesetId) !== false;
 
   // Per-tile metadata drives render-mode resolution (terrain → seamless region
   // fill vs. discrete cell stamp). Read fresh each frame from the global accessor
@@ -161,7 +232,19 @@ function renderTiles(
 
   const drawCellTile = (tile: TileAssignment): void => {
     const lookup = lookupEntry(tile.tilesetId, tile.tileId);
-    if (!lookup) return;
+    if (!lookup) {
+      if (placeholderColor != null && isMissing(tile)) {
+        const at = tile.freeform === true && tile.worldX != null && tile.worldY != null
+          ? { worldX: tile.worldX, worldY: tile.worldY }
+          : geometry.hexToWorld(tile.col, tile.row);
+        const s = geometry.worldToScreen(at.worldX, at.worldY, viewState.x, viewState.y, viewState.zoom);
+        const span = effectiveSpan(tile);
+        const r = geometry.hexSize * viewState.zoom * (Math.max(span.spanW, span.spanH) + 1);
+        if (s.screenX + r < 0 || s.screenX - r > canvasW || s.screenY + r < 0 || s.screenY - r > canvasH) return;
+        drawMissingTilePlaceholder(ctx, tile, s.screenX, s.screenY, geometry, viewState.zoom, placeholderColor, opacity);
+      }
+      return;
+    }
 
     const { entry, tileset } = lookup;
     const img = getCachedImage(entry.vaultPath);
