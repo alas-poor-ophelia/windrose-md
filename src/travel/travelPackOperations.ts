@@ -104,6 +104,46 @@ function upsertTravelPack(packs: TravelPack[], pack: TravelPack): TravelPack[] {
   return packs.map(p => (p.id === pack.id ? pack : p));
 }
 
+/**
+ * Give an incoming pack fresh ids for any unit, terrain, mode or allowance
+ * whose id another installed pack already uses. Map selections and route
+ * terrains store bare entity ids resolved across every enabled pack, so a
+ * shared id would cross-link the two packs. A mode pointing at a renamed
+ * unit follows it. Packs with the incoming pack's own id are ignored: a
+ * replace keeps its ids so maps already using the pack keep resolving.
+ */
+function reassignClashingTravelIds(pack: TravelPack, installed: TravelPack[]): TravelPack {
+  const taken = new Set<string>();
+  for (const other of installed) {
+    if (other.id === pack.id) continue;
+    for (const list of [other.units, other.terrains, other.modes, other.allowances]) {
+      for (const entity of list) taken.add(entity.id);
+    }
+  }
+  const fresh = <T extends PackEntity>(item: T, prefix: string): T =>
+    taken.has(item.id) ? { ...item, id: generateTravelId(prefix) } : item;
+
+  const unitIdMap = new Map<string, string>();
+  const units = pack.units.map(unit => {
+    const next = fresh(unit, 'unit');
+    unitIdMap.set(unit.id, next.id);
+    return next;
+  });
+  const modes = pack.modes.map(mode => {
+    const next = fresh(mode, 'mode');
+    if (mode.unit.type !== 'custom') return next;
+    const unitId = unitIdMap.get(mode.unit.unitId) ?? mode.unit.unitId;
+    return unitId === mode.unit.unitId ? next : { ...next, unit: { type: 'custom' as const, unitId } };
+  });
+  return {
+    ...pack,
+    units,
+    terrains: pack.terrains.map(t => fresh(t, 'terrain')),
+    modes,
+    allowances: pack.allowances.map(a => fresh(a, 'allowance')),
+  };
+}
+
 /** Remove a pack by id. Returns a new array. */
 function removeTravelPack(packs: TravelPack[], packId: string): TravelPack[] {
   return packs.filter(p => p.id !== packId);
@@ -403,6 +443,7 @@ export {
   createTravelMode,
   createTravelAllowance,
   upsertTravelPack,
+  reassignClashingTravelIds,
   removeTravelPack,
   setTravelPackEnabled,
   getEnabledTravelPacks,

@@ -6,6 +6,7 @@ import { isFeatureEnabled } from '../core/featureFlags';
 import { ContentPackBrowserModal } from '../content-packs/ContentPackBrowserModal';
 import {
   createTravelPack,
+  reassignClashingTravelIds,
   removeTravelPack,
   serializeTravelPack,
   setTravelPackEnabled,
@@ -264,7 +265,8 @@ async function importTravelPackFile(tab: SettingsTabThis, file: File): Promise<v
     if (!confirmed) return;
   }
 
-  tab.plugin.settings.travelPacks = upsertTravelPack(tab.plugin.settings.travelPacks ?? [], result.pack);
+  const packs = tab.plugin.settings.travelPacks ?? [];
+  tab.plugin.settings.travelPacks = upsertTravelPack(packs, reassignClashingTravelIds(result.pack, packs));
   saveAndRebuild(tab);
   new Notice(`Imported travel pack "${result.pack.name}".`);
 }

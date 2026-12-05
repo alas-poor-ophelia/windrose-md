@@ -16,6 +16,7 @@ import {
   createTravelMode,
   createTravelAllowance,
   upsertTravelPack,
+  reassignClashingTravelIds,
   removeTravelPack,
   setTravelPackEnabled,
   getEnabledTravelPacks,
@@ -111,6 +112,34 @@ describe("travelPackOperations", () => {
       const b = { ...createTravelPack("B"), enabled: false };
       expect(getEnabledTravelPacks([a, b])).toEqual([a]);
       expect(getEnabledTravelPacks(undefined)).toEqual([]);
+    });
+  });
+
+  describe("reassignClashingTravelIds", () => {
+    it("gives a copy of another pack fresh entity ids and keeps its unit references", () => {
+      const original = buildSamplePack();
+      const copy = { ...original, id: "copy", name: "Copy" };
+      const result = reassignClashingTravelIds(copy, [original]);
+
+      const originalIds = new Set(
+        [original.units, original.terrains, original.modes, original.allowances].flat().map(e => e.id)
+      );
+      for (const entity of [result.units, result.terrains, result.modes, result.allowances].flat()) {
+        expect(originalIds.has(entity.id)).toBe(false);
+      }
+      expect(result.terrains.map(t => t.name)).toEqual(["Forest", "Road"]);
+      const hexCrawl = result.modes.find(m => m.name === "Hex crawl");
+      expect(hexCrawl?.unit).toEqual({ type: "custom", unitId: result.units[0].id });
+      expect(result.terrains[1].tileTag).toBe("road");
+    });
+
+    it("keeps ids when replacing the same pack or when nothing clashes", () => {
+      const original = buildSamplePack();
+      const replacement = { ...original, name: "Edited" };
+      expect(reassignClashingTravelIds(replacement, [original])).toEqual(replacement);
+
+      const other = buildSamplePack();
+      expect(reassignClashingTravelIds(other, [original])).toEqual(other);
     });
   });
 

@@ -8,7 +8,7 @@ import { CONTENT_PACKS_FOLDER } from './contentPackConstants';
 import { ObjectSetHelpers } from '../settings/helpers/objectSetHelpers';
 import { ensureFolder } from '../persistence/vaultFolders';
 import { assertNever } from '../utils/assertNever';
-import { upsertTravelPack, validateTravelPackImport } from '../travel/travelPackOperations';
+import { reassignClashingTravelIds, upsertTravelPack, validateTravelPackImport } from '../travel/travelPackOperations';
 
 /** Hard cap on the total uncompressed size of one pack archive (guards memory on mobile). */
 const MAX_UNCOMPRESSED_BYTES = 500 * 1024 * 1024;
@@ -115,7 +115,8 @@ async function installTravelPack(plugin: PluginLike, pack: RegistryPack, payload
     throw new Error('Invalid travel pack: ' + result.errors.slice(0, 3).join('; '));
   }
 
-  plugin.settings.travelPacks = upsertTravelPack(plugin.settings.travelPacks ?? [], result.pack);
+  const packs = plugin.settings.travelPacks ?? [];
+  plugin.settings.travelPacks = upsertTravelPack(packs, reassignClashingTravelIds(result.pack, packs));
 
   const installed: InstalledPack = {
     id: pack.id,
