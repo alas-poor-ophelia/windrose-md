@@ -235,6 +235,50 @@ describe("renderCanvas call-sequence snapshot", () => {
     expect({ live, off, paths }).toMatchSnapshot();
   });
 
+  describe("selection chrome canvas (mood filters keep chrome off the content)", () => {
+    const selected = [{ type: "object", id: "o1" }] as never;
+
+    function renderSelected(chrome: HTMLCanvasElement | null | undefined): Log {
+      const live: Log = [];
+      const canvas = recordingCanvas("live", 400, 300, live);
+      renderCanvas(canvas, null, richClassicFixture(), createGeometry(richClassicFixture()), selected, {
+        theme: THEME,
+        ...(chrome !== undefined ? { chromeCanvas: chrome } : {}),
+      });
+      return live;
+    }
+
+    it("without a chrome canvas the selection is drawn on the main canvas", () => {
+      const withSel = renderSelected(undefined);
+      offscreenLog = [];
+      const live: Log = [];
+      renderCanvas(recordingCanvas("live", 400, 300, live), null, richClassicFixture(), createGeometry(richClassicFixture()), [], { theme: THEME });
+      expect(withSel.length).toBeGreaterThan(live.length);
+    });
+
+    it("with a chrome canvas the main canvas draws no chrome; the chrome canvas is cleared, rotated and drawn", () => {
+      const chromeLog: Log = [];
+      const chrome = recordingCanvas("chrome", 400, 300, chromeLog);
+      const live = renderSelected(chrome);
+      offscreenLog = [];
+      const plain: Log = [];
+      renderCanvas(recordingCanvas("live", 400, 300, plain), null, richClassicFixture(), createGeometry(richClassicFixture()), [], { theme: THEME });
+      expect(live).toEqual(plain);
+      expect(chromeLog[0]).toBe("chrome.setTransform(1, 0, 0, 1, 0, 0)");
+      expect(chromeLog[1]).toBe("chrome.clearRect(0, 0, 400, 300)");
+      expect(chromeLog.length).toBeGreaterThan(4);
+      expect(chromeLog[chromeLog.length - 1]).toBe("chrome.restore()");
+    });
+
+    it("an explicit null chrome canvas draws no chrome anywhere", () => {
+      const live = renderSelected(null);
+      offscreenLog = [];
+      const plain: Log = [];
+      renderCanvas(recordingCanvas("live", 400, 300, plain), null, richClassicFixture(), createGeometry(richClassicFixture()), [], { theme: THEME });
+      expect(live).toEqual(plain);
+    });
+  });
+
   describe("classic dormancy: capability on and off draw identical frames (TEST-05)", () => {
     const fixtures: Array<[string, () => MapData, Record<string, unknown>]> = [
       ["grid", gridFixture, {}],

@@ -20,7 +20,7 @@ import { renderCanvas } from '../../geometry/renderers/mapRenderer';
 import { setStaticSettleCallback, releaseStaticLayerCache } from '../../geometry/renderers/staticLayerCache';
 
 const useCanvasRenderer: UseCanvasRenderer = (canvasRef, fogCanvasRef, mapData, geometry, selectedItems = [], options = {}, viewController) => {
-  const { isResizeMode = false, theme = null, showCoordinates = false, layerVisibility = null, tileImagesReady = false, adjacentSubHexes = null, adjacentEmptySlots = null, hiddenTileLayers = undefined, draggingWallId = null, subHexPath = null, ladder = null } = options;
+  const { isResizeMode = false, theme = null, showCoordinates = false, layerVisibility = null, tileImagesReady = false, adjacentSubHexes = null, adjacentEmptySlots = null, hiddenTileLayers = undefined, draggingWallId = null, subHexPath = null, ladder = null, chromeCanvasRef = null } = options;
   // Coalesce renders to at most one per animation frame. Input changes, the
   // ViewController's live pan/zoom ticks (setLive -> scheduleRender), static-cache
   // settles and MapCanvas resizes all funnel into scheduleRender; rapid triggers
@@ -47,8 +47,8 @@ const useCanvasRenderer: UseCanvasRenderer = (canvasRef, fogCanvasRef, mapData, 
   } | null>(null);
 
   // Latest canvas refs + controller, read by the stable scheduleRender below.
-  const hostRef = useRef({ canvasRef, fogCanvasRef, viewController });
-  hostRef.current = { canvasRef, fogCanvasRef, viewController };
+  const hostRef = useRef({ canvasRef, fogCanvasRef, chromeCanvasRef, viewController });
+  hostRef.current = { canvasRef, fogCanvasRef, chromeCanvasRef, viewController };
 
   // Identity-stable: returned to callers (MapCanvas resize path) and handed to
   // the ViewController / static-cache settle hooks. A queued frame always reads
@@ -63,9 +63,12 @@ const useCanvasRenderer: UseCanvasRenderer = (canvasRef, fogCanvasRef, mapData, 
       const canvas = host.canvasRef.current;
       if (a && a.mapData && a.geometry && canvas) {
         const fogCanvas = host.fogCanvasRef?.current ?? null;
+        // A host with a chrome canvas ref keeps selection chrome off the main
+        // canvas (null while unmounted: no chrome); without one, chrome stays on it.
+        const chrome = host.chromeCanvasRef != null ? { chromeCanvas: host.chromeCanvasRef.current ?? null } : {};
         // Read the live viewState at FIRE time so a gesture's setLive→scheduleRender
         // path paints the current pan/zoom even though mapData hasn't changed.
-        renderCanvas(canvas, fogCanvas, a.mapData, a.geometry, a.selectedItems, { isResizeMode: a.isResizeMode, theme: a.theme, showCoordinates: a.showCoordinates, layerVisibility: a.layerVisibility, adjacentSubHexes: a.adjacentSubHexes, adjacentEmptySlots: a.adjacentEmptySlots, hiddenTileLayers: a.hiddenTileLayers, tileImagesReady: a.tileImagesReady, draggingWallId: a.draggingWallId, subHexPath: a.subHexPath, ladder: a.ladder, liveViewState: host.viewController.getLive() });
+        renderCanvas(canvas, fogCanvas, a.mapData, a.geometry, a.selectedItems, { isResizeMode: a.isResizeMode, theme: a.theme, showCoordinates: a.showCoordinates, layerVisibility: a.layerVisibility, adjacentSubHexes: a.adjacentSubHexes, adjacentEmptySlots: a.adjacentEmptySlots, hiddenTileLayers: a.hiddenTileLayers, tileImagesReady: a.tileImagesReady, draggingWallId: a.draggingWallId, subHexPath: a.subHexPath, ladder: a.ladder, liveViewState: host.viewController.getLive(), ...chrome });
       }
     });
   }, []);

@@ -3,7 +3,9 @@
  *
  * The whole-map canvas render (renderCanvas): background fill, sub-hex
  * backdrop, north rotation, static content through the static-layer cache,
- * then fog of war and selection indicators on top. Pure (no React); moved
+ * then fog of war; selection indicators go on the `chromeCanvas` option when
+ * given (the live map: kept out of the mood filter), else on top of `canvas`.
+ * Pure (no React); moved
  * from useCanvasRenderer.ts in wave 8 (STRUCT-A-29). The hook owns the rAF
  * scheduling and the cache lifecycle; image export and the hover preview
  * call renderCanvas directly.
@@ -84,7 +86,7 @@ function clipCacheFor(canvas: HTMLCanvasElement, ladder: GeometryLadder): Lattic
 }
 
 const renderCanvas: RenderCanvas = (canvas, fogCanvas, mapData, geometry, selectedItems = [], options = {}) => {
-  const { isResizeMode = false, theme = null, showCoordinates = false, layerVisibility = null, adjacentSubHexes = null, adjacentEmptySlots = null, hiddenTileLayers = undefined, draggingWallId = null, subHexPath = null, liveViewState = null, exportLayers = null, ladder = null, level: levelOverride = undefined, bypassSurfaceCache = false } = options;
+  const { isResizeMode = false, theme = null, showCoordinates = false, layerVisibility = null, adjacentSubHexes = null, adjacentEmptySlots = null, hiddenTileLayers = undefined, draggingWallId = null, subHexPath = null, liveViewState = null, exportLayers = null, ladder = null, level: levelOverride = undefined, bypassSurfaceCache = false, chromeCanvas = undefined } = options;
   if (canvas == null) return;
 
   // Two gates, on purpose. `ladder !== null` decides WHAT is drawn (rung, lattice,
@@ -345,43 +347,65 @@ const renderCanvas: RenderCanvas = (canvas, fogCanvas, mapData, geometry, select
     );
   }
 
-  // Draw selection indicators
-  const isHexMapForSelection = geometry.type === 'hex';
-  const hexGeomForSelection = geometry.type === 'hex' ? geometry : null;
-  const selectionDeps = {
-    getFontCss,
-    getObjectsInCell,
-    getSlotOffset,
-    getMultiObjectScale,
-  };
-  if (ladder !== null) {
-    // Under the ladder the chrome follows the live element pass's banded set.
-    if (banded !== null) {
-      renderLadderSelectionChrome(elementFrame, banded, itemsArray, activeLayer, geometry, scaledSize, visibility, isResizeMode, mapData.orientation ?? 'flat');
+  // Draw selection indicators onto `sctx`, which carries the frame's rotation.
+  const drawSelectionChrome = (sctx: CanvasRenderingContext2D): void => {
+    const isHexMapForSelection = geometry.type === 'hex';
+    const hexGeomForSelection = geometry.type === 'hex' ? geometry : null;
+    const selectionDeps = {
+      getFontCss,
+      getObjectsInCell,
+      getSlotOffset,
+      getMultiObjectScale,
+    };
+    if (ladder !== null) {
+      // Under the ladder the chrome follows the live element pass's banded set.
+      if (banded !== null) {
+        renderLadderSelectionChrome(sctx === ctx ? elementFrame : { ...elementFrame, ctx: sctx }, banded, itemsArray, activeLayer, geometry, scaledSize, visibility, isResizeMode, mapData.orientation ?? 'flat');
+      }
+    } else {
+      renderSelections(
+        itemsArray,
+        activeLayer.textLabels,
+        activeLayer.objects,
+        { ctx: sctx, offsetX, offsetY, zoom, scaledSize },
+        geometry,
+        hexGeomForSelection,
+        isHexMapForSelection,
+        isResizeMode,
+        mapData.orientation ?? 'flat',
+        showCoordinates,
+        visibility,
+        selectionDeps
+      );
     }
-  } else {
-    renderSelections(
-      itemsArray,
-      activeLayer.textLabels,
-      activeLayer.objects,
-      { ctx, offsetX, offsetY, zoom, scaledSize },
-      geometry,
-      hexGeomForSelection,
-      isHexMapForSelection,
-      isResizeMode,
-      mapData.orientation ?? 'flat',
-      showCoordinates,
-      visibility,
-      selectionDeps
-    );
-  }
-  if (!showCoordinates) {
-    const shapeIds = new Set(itemsArray.filter(item => item.type === 'shapeOverlay').map(item => item.id));
-    renderShapeOverlaySelections(ctx, mapData.shapeOverlays, shapeIds, { x: offsetX, y: offsetY, zoom });
-  }
+    if (!showCoordinates) {
+      const shapeIds = new Set(itemsArray.filter(item => item.type === 'shapeOverlay').map(item => item.id));
+      renderShapeOverlaySelections(sctx, mapData.shapeOverlays, shapeIds, { x: offsetX, y: offsetY, zoom });
+    }
+  };
+
+  // One-shot canvases (export, hover previews) pass no chrome canvas: the chrome
+  // goes on `canvas`, exactly as before. Live frames draw it on the chrome canvas
+  // (outside the mood filter), cleared every frame, same rotation and viewport;
+  // an explicit null chrome canvas draws none.
+  if (chromeCanvas === undefined) drawSelectionChrome(ctx);
 
   // Restore context
   ctx.restore();
+
+  if (chromeCanvas != null) {
+    if (chromeCanvas.width !== width) chromeCanvas.width = width;
+    if (chromeCanvas.height !== height) chromeCanvas.height = height;
+    const chromeCtx = chromeCanvas.getContext('2d');
+    if (chromeCtx) {
+      chromeCtx.setTransform(1, 0, 0, 1, 0, 0);
+      chromeCtx.clearRect(0, 0, width, height);
+      chromeCtx.save();
+      applyNorthRotation(chromeCtx, width, height, northDirection ?? 0);
+      drawSelectionChrome(chromeCtx);
+      chromeCtx.restore();
+    }
+  }
 
   if (telemetryOn) recordFrame(performance.now() - frameStart, level, crossing, undefined, canvasIdOf(canvas));
 };

@@ -1,7 +1,9 @@
 /**
  * useWallOverlay.ts
  *
- * The wall tool's private overlay <canvas>: lifecycle (via useOverlayCanvas),
+ * The wall tool's private overlay canvases (handles on the unfiltered
+ * feedback surface, textured strips on the mood-filtered content surface):
+ * lifecycle (via useOverlayCanvas),
  * the live view transform, and the three overlay paints:
  * - draw-mode preview (pending vertices, cursor segment, close-loop ring),
  * - edit handles on the selected wall (and the live strip of a wall under
@@ -87,9 +89,33 @@ function useWallOverlay(options: WallOverlayOptions): WallOverlay {
 
   // Shared lifecycle; follows the main canvas size (it used to be sized once at
   // creation, STRUCT-A-20). A resize clears it, so repaint what owns it.
-  const { overlayRef, ensure: createOverlay, remove: removeOverlay, sized: sizedOverlay } = useOverlayCanvas(canvasRef, {
+  // Two canvases, created and removed together:
+  // - feedback (unfiltered): handles, vertex dots, guide lines;
+  // - strip (content, mood-filtered): textured wall strips (draw preview,
+  //   the wall under edit-drag, the opening ghost), so a wall keeps its
+  //   graded colours while it is previewed or dragged.
+  const { overlayRef, ensure: ensureFeedback, remove: removeFeedback, sized: sizedOverlay } = useOverlayCanvas(canvasRef, {
+    surface: 'feedback',
     onResize: () => { redrawAfterResize(); },
   });
+  const { ensure: ensureStrip, remove: removeStrip, sized: sizedStrip } = useOverlayCanvas(canvasRef, {
+    onResize: () => { redrawAfterResize(); },
+  });
+  const createOverlay = useCallback((): void => {
+    ensureStrip();
+    ensureFeedback();
+  }, [ensureStrip, ensureFeedback]);
+  const removeOverlay = useCallback((): void => {
+    removeFeedback();
+    removeStrip();
+  }, [removeFeedback, removeStrip]);
+  /** The strip canvas's context, cleared unless `keep` (null when absent). */
+  const stripContext = useCallback((keep: boolean): CanvasRenderingContext2D | null => {
+    const strip = sizedStrip();
+    const ctx = strip?.getContext('2d') ?? null;
+    if (ctx != null && strip != null && !keep) ctx.clearRect(0, 0, strip.width, strip.height);
+    return ctx;
+  }, [sizedStrip]);
 
   const getViewTransform = useCallback((overlay: HTMLCanvasElement): { offsetX: number; offsetY: number; zoom: number } | null => {
     if (mapData == null || geometry == null) return null;
@@ -117,6 +143,7 @@ function useWallOverlay(options: WallOverlayOptions): WallOverlay {
     const ctx = overlay.getContext('2d');
     if (ctx == null) return;
     ctx.clearRect(0, 0, overlay.width, overlay.height);
+    const stripCtx = stripContext(false);
 
     const verts = refs.vertices.current;
     if (verts.length === 0) return;
@@ -127,7 +154,7 @@ function useWallOverlay(options: WallOverlayOptions): WallOverlay {
 
     const cursor = refs.cursor.current;
     const previewVerts: WallVertex[] = cursor != null ? [...verts, { x: cursor.x, y: cursor.y }] : verts;
-    if (previewVerts.length >= 2 && hasSelectedEntry && selectedTilesetId != null && selectedTileId != null && mapData.tilesets != null) {
+    if (stripCtx != null && previewVerts.length >= 2 && hasSelectedEntry && selectedTilesetId != null && selectedTileId != null && mapData.tilesets != null) {
       const transient: WallPath = {
         id: '__preview__',
         vertices: previewVerts,
@@ -137,7 +164,7 @@ function useWallOverlay(options: WallOverlayOptions): WallOverlay {
         kind: 'wall',
         widthScale: 1,
       };
-      renderWallPaths(ctx, [transient], mapData.tilesets, viewState, cellSize, {
+      renderWallPaths(stripCtx, [transient], mapData.tilesets, viewState, cellSize, {
         opacity: 0.85,
         getCachedImage,
       });
@@ -182,7 +209,7 @@ function useWallOverlay(options: WallOverlayOptions): WallOverlay {
     }
 
     ctx.restore();
-  }, [mapData, getViewTransform, hasSelectedEntry, selectedTilesetId, selectedTileId, cellSize, snapDistance, sizedOverlay, refs]);
+  }, [mapData, getViewTransform, hasSelectedEntry, selectedTilesetId, selectedTileId, cellSize, snapDistance, sizedOverlay, stripContext, refs]);
 
   // ---- Edit-mode handles ----
   // `append` skips the clear so opening mode can layer handles ON TOP of the
@@ -195,6 +222,8 @@ function useWallOverlay(options: WallOverlayOptions): WallOverlay {
     const ctx = overlay.getContext('2d');
     if (ctx == null) return;
     if (opts?.append !== true) ctx.clearRect(0, 0, overlay.width, overlay.height);
+    // Appending (opening mode) keeps the insert ghost on the strip canvas
+    const stripCtx = stripContext(opts?.append === true);
 
     // During a drag the working copy is the source of truth (mapData is untouched
     // and the wall is excluded from the static raster); otherwise read from mapData.
@@ -208,8 +237,8 @@ function useWallOverlay(options: WallOverlayOptions): WallOverlay {
 
     // While dragging, the wall is dropped from the static raster, so paint its
     // textured strip live here. renderWallPaths manages its own transform.
-    if (dragging != null && mapData?.tilesets != null && mapData.tilesets.length > 0) {
-      renderWallPaths(ctx, [dragging], mapData.tilesets, { x: offsetX, y: offsetY, zoom }, cellSize, {
+    if (stripCtx != null && dragging != null && mapData?.tilesets != null && mapData.tilesets.length > 0) {
+      renderWallPaths(stripCtx, [dragging], mapData.tilesets, { x: offsetX, y: offsetY, zoom }, cellSize, {
         getCachedImage,
       });
     }
@@ -299,7 +328,7 @@ function useWallOverlay(options: WallOverlayOptions): WallOverlay {
     }
 
     ctx.restore();
-  }, [mapData, getWalls, getViewTransform, cellSize, isOpeningMode, sizedOverlay, refs]);
+  }, [mapData, getWalls, getViewTransform, cellSize, isOpeningMode, sizedOverlay, stripContext, refs]);
 
   // ---- Opening-mode hover ghost ----
   // WYSIWYG (spec 5.2): render the target wall WITH the pending gap at 50%
@@ -310,6 +339,9 @@ function useWallOverlay(options: WallOverlayOptions): WallOverlay {
     const ctx = overlay.getContext('2d');
     if (ctx == null) return;
     ctx.clearRect(0, 0, overlay.width, overlay.height);
+    // The ghost is wall art: drawn on the mood-filtered strip canvas
+    const stripCtx = stripContext(false);
+    if (stripCtx == null) return;
     const view = getViewTransform(overlay);
     if (view == null) return;
     const corridor = wallHitCorridor(cellSize, view.zoom);
@@ -326,11 +358,11 @@ function useWallOverlay(options: WallOverlayOptions): WallOverlay {
     const plan = planGapInsert(wall, wx, wy, widthCells, cellSize, tile);
     if (plan == null) return;
     const ghost: WallPath = { ...wall, gaps: [...(wall.gaps ?? []), plan.gap] };
-    renderWallPaths(ctx, [ghost], mapData.tilesets, { x: view.offsetX, y: view.offsetY, zoom: view.zoom }, cellSize, {
+    renderWallPaths(stripCtx, [ghost], mapData.tilesets, { x: view.offsetX, y: view.offsetY, zoom: view.zoom }, cellSize, {
       opacity: 0.5,
       getCachedImage,
     });
-  }, [mapData?.tilesets, getViewTransform, cellSize, getWalls, selectedTilesetId, selectedTileId, deriveOpeningWidthCells, isBareThreshold, sizedOverlay]);
+  }, [mapData?.tilesets, getViewTransform, cellSize, getWalls, selectedTilesetId, selectedTileId, deriveOpeningWidthCells, isBareThreshold, sizedOverlay, stripContext]);
 
   // Keep handles in sync with selection, data, and view changes.
   useEffect(() => {

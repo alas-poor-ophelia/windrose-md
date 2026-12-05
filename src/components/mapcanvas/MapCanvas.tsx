@@ -30,7 +30,7 @@ import { createCanvasCursorStore, toolCursorClass } from '../../hooks/canvas/can
 import type { ViewController } from '#types/hooks/viewController.types';
 import type { HandleLevelCellsChange } from '#types/hooks/dataHandlers.types';
 import { GridGeometry } from '../../geometry/core/GridGeometry';
-import { DEFAULTS } from '../../core/dmtConstants';
+import { DEFAULTS, Z_INDEX } from '../../core/dmtConstants';
 import { getObjectAtPosition, addObject, removeObject, removeObjectsInRectangle, updateObject, isAreaFree } from '../../objects/objectOperations';
 import { addTextLabel, getTextLabelAtPosition, removeTextLabel, updateTextLabel } from '../../text/textLabelOperations';
 import { HexGeometry } from '../../geometry/core/HexGeometry';
@@ -196,6 +196,7 @@ const Coordinators = ({ canvasRef, mapData, geometry, isFocused, isColorPickerOp
 const MapCanvasContent = ({ mapId, notePath, mapData, onCellsChange, onLevelCellsChange, onCurvesChange, onObjectsChange, onTextLabelsChange, onEdgesChange, onTilesChange, onLayerSelect, clearTransient, onWallPathsChange, onTerrainStrokesChange, tileImagesReady, hiddenTileLayers, adjacentSubHexes, adjacentEmptySlots, onViewStateChange, onTextLabelSettingsChange, currentTool, editLevelLock, onEditLevelLockChange, onActiveLevelGetterChange, selectedObjectType, selectedColor, isColorPickerOpen, isFocused, isAnimating, theme, isAlignmentMode, interactionLocked = false, draggingWallId, distanceOverrides, isInSubHex, subHexPath, instanceId, requestEnterSubHex, requestExitSubHex, children }: MapCanvasContentProps): VNode => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fogCanvasRef = useRef<HTMLCanvasElement | null>(null);  // Separate canvas for fog blur effect (CSS blur for iOS compat)
+  const chromeCanvasRef = useRef<HTMLCanvasElement | null>(null);  // Selection chrome, off the content canvases
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [canvasDimensions, setCanvasDimensions] = useState<CanvasDimensions>({
     width: DEFAULTS.canvasSize.width,
@@ -241,6 +242,21 @@ const MapCanvasContent = ({ mapId, notePath, mapData, onCellsChange, onLevelCell
   }, [cursorStore]);
   useLayoutEffect(() => {
     cursorStore.setBase(toolCursor);
+  }, [cursorStore, toolCursor]);
+  // The main canvas's border comes and goes with its cursor class
+  // (scss/_canvas.scss), which moves its content box by the border width.
+  // Keep the chrome canvas on that content box, so selection chrome lands on
+  // the same pixels as when it was drawn on the main canvas.
+  useLayoutEffect(() => {
+    const align = (): void => {
+      const main = canvasRef.current;
+      const chrome = chromeCanvasRef.current;
+      if (main == null || chrome == null) return;
+      chrome.style.left = `${main.clientLeft}px`;
+      chrome.style.top = `${main.clientTop}px`;
+    };
+    align();
+    return cursorStore.subscribe(align);
   }, [cursorStore, toolCursor]);
 
   // Create geometry instance based on map type
@@ -385,7 +401,7 @@ const MapCanvasContent = ({ mapId, notePath, mapData, onCellsChange, onLevelCell
   }, [isAnimating]);
 
   // Render canvas whenever relevant state changes
-  const { scheduleRender } = useCanvasRenderer(canvasRef, fogCanvasRef, mapData, geometry, selectedItems, { isResizeMode, theme, showCoordinates, layerVisibility, tileImagesReady, adjacentSubHexes, adjacentEmptySlots, hiddenTileLayers, draggingWallId, subHexPath: subHexPath ?? null, ladder }, viewController);
+  const { scheduleRender } = useCanvasRenderer(canvasRef, fogCanvasRef, mapData, geometry, selectedItems, { isResizeMode, theme, showCoordinates, layerVisibility, tileImagesReady, adjacentSubHexes, adjacentEmptySlots, hiddenTileLayers, draggingWallId, subHexPath: subHexPath ?? null, ladder, chromeCanvasRef }, viewController);
 
   // Canvas sizing on dimension change (expand/collapse). This effect only
   // resizes; every repaint goes through the coordinated renderer's
@@ -608,28 +624,50 @@ const MapCanvasContent = ({ mapId, notePath, mapData, onCellsChange, onLevelCell
           />
 
           <div className="windrose-canvas-container" ref={containerRef}>
-            {/* Wrapper for canvas alignment - fog canvas positions relative to this */}
-            <div style={{ position: 'relative', display: 'inline-block' }}>
-              {/* Main canvas */}
-              <canvas
-                ref={canvasRef}
-                width={canvasDimensions.width}
-                height={canvasDimensions.height}
-                style={{ touchAction: 'none', display: 'block' }}
-              />
+            {/* Canvas stack, sized by the main canvas. Two parts, bottom to top:
+                content (main, fog and content overlay canvases) and feedback
+                (selection chrome + edit overlays). Only the main canvas takes
+                pointer events. */}
+            <div style={{ position: 'relative', display: 'inline-block' }} data-windrose-canvas-stack="">
+              <div style={{ position: 'relative' }}>
+                {/* Main canvas */}
+                <canvas
+                  ref={canvasRef}
+                  width={canvasDimensions.width}
+                  height={canvasDimensions.height}
+                  style={{ touchAction: 'none', display: 'block' }}
+                />
 
-              {/* Fog blur overlay canvas */}
-              <canvas
-                ref={fogCanvasRef}
-                width={canvasDimensions.width}
-                height={canvasDimensions.height}
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  pointerEvents: 'none'
-                }}
-              />
+                {/* Fog blur overlay canvas */}
+                <canvas
+                  ref={fogCanvasRef}
+                  width={canvasDimensions.width}
+                  height={canvasDimensions.height}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    pointerEvents: 'none'
+                  }}
+                />
+              </div>
+
+              {/* Feedback group: same box as the main canvas, above the content
+                  canvases. The stack is not a stacking context, so this
+                  z-index compares with the container's other children. */}
+              <div
+                style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: Z_INDEX.CANVAS_OVERLAY }}
+                data-windrose-feedback-group=""
+              >
+                {/* top/left are written by the alignment effect (the main
+                    canvas's border width), not here */}
+                <canvas
+                  ref={chromeCanvasRef}
+                  width={canvasDimensions.width}
+                  height={canvasDimensions.height}
+                  style={{ position: 'absolute', pointerEvents: 'none' }}
+                />
+              </div>
             </div>
 
             <LinkedNoteHoverOverlays

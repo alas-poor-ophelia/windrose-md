@@ -134,6 +134,16 @@ export interface RenderCanvasOptions {
    * one-shot canvases (hover previews, image export) that carry a ladder.
    */
   bypassSurfaceCache?: boolean;
+  /**
+   * Interaction-chrome canvas (selection outlines, resize handles, shape-overlay
+   * selection). When given, the frame clears it and draws the selection chrome
+   * there, under the same rotation and viewport, instead of on `canvas`: the live
+   * map keeps chrome out of the mood-filtered content. Omitted (export, hover
+   * previews): chrome for `selectedItems` is drawn on `canvas`, as before.
+   * Explicit null: no chrome is drawn anywhere (the live chrome canvas is not
+   * mounted yet; drawing on `canvas` would put it under the mood filter).
+   */
+  chromeCanvas?: HTMLCanvasElement | null;
 }
 
 /** Main render function */
@@ -147,7 +157,10 @@ export type RenderCanvas = (
 ) => void;
 
 /** Additional hook-specific options beyond RenderCanvasOptions */
-export type UseCanvasRendererOptions = RenderCanvasOptions;
+export type UseCanvasRendererOptions = Omit<RenderCanvasOptions, 'chromeCanvas'> & {
+  /** The live chrome canvas (MapCanvas's feedback group), read at frame time. */
+  chromeCanvasRef?: RefObject<HTMLCanvasElement> | null;
+};
 
 /** useCanvasRenderer result */
 export interface UseCanvasRendererResult {

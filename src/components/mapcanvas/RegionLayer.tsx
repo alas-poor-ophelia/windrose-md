@@ -240,8 +240,10 @@ const RegionLayer = ({
 
   // ── Overlay canvas (same as FreehandLayer pattern) ─────────────────
   // Present while the tool is active; resizing clears it, so repaint.
+  // Feedback surface: edit handles and previews stay out of the mood filter.
   const { sized: sizedOverlay } = useOverlayCanvas(canvasRef, {
     active: isRegionTool,
+    surface: 'feedback',
     onResize: () => { repaintOverlayRef.current(); },
   });
 

@@ -338,8 +338,10 @@ const OutlineLayer = ({
 
   // ── Overlay canvas for in-progress drawing ────────────────────────
   // Present while the tool is active; resizing clears it, so repaint.
+  // Feedback surface: edit handles and previews stay out of the mood filter.
   const { sized: sizedOverlay } = useOverlayCanvas(canvasRef, {
     active: isOutlineTool,
+    surface: 'feedback',
     onResize: () => { repaintOverlayRef.current(); },
   });
 
