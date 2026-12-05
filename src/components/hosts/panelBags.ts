@@ -12,6 +12,7 @@ import type { ObjectSidebar } from '../panels/ObjectSidebar';
 import type { DrawerDock } from '../panels/DrawerDock';
 import type { ToolPalette } from '../toolbars/ToolPalette';
 import type { AlmanacPanelProps } from '../panels/AlmanacPanel';
+import type { MoodPanelProps } from '../panels/MoodPanel';
 
 type TileAssetBrowserProps = ComponentProps<typeof TileAssetBrowser>;
 
@@ -34,6 +35,9 @@ type DrawerDockBag = Pick<
 /** Almanac props shared by the rail and dock copies (`active` is added per host). */
 type AlmanacBag = Required<Pick<AlmanacPanelProps, 'areaId' | 'onAreaChange'>>;
 
+/** Mood panel props shared by the rail, dock and floating copies (layout props added per host). */
+type MoodBag = Pick<MoodPanelProps, 'getMapCanvas'>;
+
 /** ToolPalette props shared by the docked and floating palettes. */
 type ToolPaletteBag = Omit<ComponentProps<typeof ToolPalette>, 'vertical' | 'dockButton'>;
 
@@ -47,6 +51,7 @@ interface PanelBags {
   drawer: DrawerDockBag;
   toolPalette: ToolPaletteBag;
   almanac: AlmanacBag;
+  mood: MoodBag;
 }
 
 export type { PanelBags, TileBrowserBag, ObjectsPaneBag, DrawerDockBag, ToolPaletteBag, AlmanacBag };

@@ -1,10 +1,11 @@
 // FloatingPanelsHost.tsx - Popped-out panels (portalled FloatingPanel windows):
-// Tools, Layers, Colors, View and Tiles. Same prop bags as the docked copies.
+// Tools, Layers, Colors, View, Mood and Tiles. Same prop bags as the docked copies.
 
 import type { VNode } from 'preact';
 import { FloatingPanel } from '../panels/FloatingPanel';
 import { DockLayerList } from '../panels/DockLayerList';
 import { DockViewPanel } from '../panels/DockViewPanel';
+import { MoodPanel } from '../panels/MoodPanel';
 import { ColorPicker } from '../shared/ColorPicker';
 import type { ColorPickerProps } from '../shared/ColorPicker';
 import { ToolPalette } from '../toolbars/ToolPalette';
@@ -70,6 +71,11 @@ const FloatingPanelsHost = ({ bags, floating, onColorPickerClose, pendingCustomC
       {isFloating('view') && (
         <FloatingPanel title="View" isFloating onDock={() => toggleFloat('view')} {...chrome('view')}>
           <DockViewPanel {...bags.viewPanel} />
+        </FloatingPanel>
+      )}
+      {isFloating('mood') && (
+        <FloatingPanel title="Mood" isFloating onDock={() => toggleFloat('mood')} {...chrome('mood')}>
+          <MoodPanel {...bags.mood} variant="floating" />
         </FloatingPanel>
       )}
       {isFloating('tiles') && showTiles && (

@@ -120,6 +120,14 @@ let mapInstanceCounter = 0;
 /** Canvas width (px) the full-pane drawer and dock column must leave visible when both are open. */
 const FULL_PANE_MIN_FREE_CANVAS = 240;
 
+/**
+ * The MAIN map canvas: the first <canvas> inside MapCanvas's container (the
+ * fog, chrome and overlay canvases come after it). Scoped to that container
+ * because a panel may hold canvases of its own (the Mood preset chips), and in
+ * a map block the edge rail renders before the map.
+ */
+const MAIN_CANVAS_SELECTOR = '.windrose-canvas-container canvas';
+
 // ============================================================================
 // MAIN COMPONENT
 // ============================================================================
@@ -227,9 +235,8 @@ const DungeonMapTracker = ({ mapId = 'default-map', mapName = '', mapType = 'gri
     layerVisibility, handleToggleLayerVisibility
   } = useUILayout({ mapData, updateMapData, fullPane });
 
-  // The MAIN map canvas is the first <canvas> under this container (fog
-  // canvas renders after it) — same contract getCanvasSize relies on.
-  canvasGetterRef.current = () => containerRef.current?.querySelector('canvas') ?? null;
+  // Same lookup getCanvasSize relies on.
+  canvasGetterRef.current = () => containerRef.current?.querySelector<HTMLCanvasElement>(MAIN_CANVAS_SELECTOR) ?? null;
 
   // Block-mode left icon rail: which flyout (if any) is open. Canvas controls
   // (MapControls Layers/Regions buttons) drive this too, so it's lifted here.
@@ -594,7 +601,7 @@ const DungeonMapTracker = ({ mapId = 'default-map', mapName = '', mapType = 'gri
   drawerOverhangRef.current = drawerOverhang;
   const getCanvasSize = useCallback((): CanvasViewport | null => {
     const root = containerRef.current;
-    const canvas = root?.querySelector('canvas');
+    const canvas = root?.querySelector<HTMLCanvasElement>(MAIN_CANVAS_SELECTOR);
     if (!root || !canvas) return null;
     const rect = canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return { width: canvas.width, height: canvas.height };
@@ -727,13 +734,13 @@ const DungeonMapTracker = ({ mapId = 'default-map', mapName = '', mapType = 'gri
     availableTilesets, getCachedImage, onEditLayer: setEditingLayerId, onLayerClone: handleCloneLayerRequest,
     onZoomIn: handleZoomIn, onZoomOut: handleZoomOut, onUndo: wrappedHandleUndo,
     onTileDepthChange: handleTileDepthChange, collapseTileBrowser, expandTileBrowser,
-    almanacAreaId, onAlmanacAreaChange: setAlmanacAreaId,
+    almanacAreaId, onAlmanacAreaChange: setAlmanacAreaId, getMapCanvas: getCanvasEl,
   });
 
   // Main render. WeatherProvider: the one weather store for this map
   // instance (toolbars, panels, layers, measure tool, settings modal).
   // MoodProvider: the map's mood store, at the same reach (mood layer,
-  // weather overlay, export from the settings modal); it writes
+  // weather overlay, Mood panel, export from the settings modal); it writes
   // through the active-level updater so a commit lands on the shown level.
   return (
     <WeatherProvider mapId={mapId} rootMapData={rootMapData} subHexPath={subHexPath}>

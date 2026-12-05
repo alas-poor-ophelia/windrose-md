@@ -1,6 +1,6 @@
 // FullPaneRightGroup.tsx - Full-pane right group: the tile drawer (unless the
 // tile browser is floated) plus the stacked dock column (Layers / Colors /
-// View [+ Almanac when the map has weather] + Map settings), which collapses
+// View / Mood [+ Almanac when the map has weather] + Map settings), which collapses
 // to an icon ribbon.
 
 import type { VNode } from 'preact';
@@ -10,6 +10,7 @@ import { DockRibbon } from '../panels/DockRibbon';
 import { DockLayerList } from '../panels/DockLayerList';
 import { DockViewPanel } from '../panels/DockViewPanel';
 import { AlmanacPanel } from '../panels/AlmanacPanel';
+import { MoodPanel, MoodDockHeader, MOOD_ICON } from '../panels/MoodPanel';
 import { useWeatherStore } from '../../context/WeatherContext';
 import { useWeatherFog } from '../../weather/weatherFog';
 import { ObjectSidebar } from '../panels/ObjectSidebar';
@@ -37,6 +38,7 @@ const DOCK_RIBBON_ITEMS: Array<{ id: PanelId; icon: string; title: string }> = [
   { id: 'layers', icon: 'lucide-layers', title: 'Layers' },
   { id: 'colorPicker', icon: 'lucide-palette', title: 'Colors' },
   { id: 'view', icon: 'lucide-eye', title: 'View' },
+  { id: 'mood', icon: MOOD_ICON, title: 'Mood' },
 ];
 
 const ALMANAC_RIBBON_ITEM = { id: 'almanac', icon: 'lucide-cloud-sun', title: 'Almanac' };
@@ -49,6 +51,7 @@ const FullPaneRightGroup = ({ bags, floating, dock, showTilePanel, drawerWidth, 
   const { revealedAreas } = useWeatherFog();
   const almanacOffered = hasWeather && revealedAreas.length > 0;
   const almanacCollapsed = dock.sectionCollapsed['almanac'] ?? true;
+  const moodCollapsed = dock.sectionCollapsed['mood'] ?? true;
   return (
     <div className="windrose-right-group">
       {showTilePanel && !isFloating('tiles') && (
@@ -110,6 +113,17 @@ const FullPaneRightGroup = ({ bags, floating, dock, showTilePanel, drawerWidth, 
                 onUndock={(pos) => toggleFloat('view', pos)}
               >
                 <DockViewPanel {...bags.viewPanel} />
+              </DockPanel>
+            )}
+            {!isFloating('mood') && (
+              <DockPanel
+                title="Mood"
+                collapsed={moodCollapsed}
+                onToggleCollapse={() => dock.toggleSection('mood')}
+                onUndock={(pos) => toggleFloat('mood', pos)}
+                headerExtra={<MoodDockHeader showSummary={moodCollapsed} />}
+              >
+                <MoodPanel {...bags.mood} variant="dock" />
               </DockPanel>
             )}
             {almanacOffered && (

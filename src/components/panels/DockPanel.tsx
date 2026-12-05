@@ -19,6 +19,11 @@ interface DockPanelProps {
   /** When set, renders a button at the header's right corner that collapses the
    *  whole dock column to its icon ribbon. Placed only on the top (Layers) panel. */
   onCollapseDock?: () => void;
+  /** Extra header content after the title (e.g. a summary and a switch),
+   *  shown even while the section is collapsed. A click on it toggles the
+   *  section like the rest of the header; a control inside stops propagation
+   *  itself. */
+  headerExtra?: ComponentChildren;
 }
 
 function DockPanel({
@@ -31,6 +36,7 @@ function DockPanel({
   collapsed,
   onToggleCollapse,
   onCollapseDock,
+  headerExtra,
 }: DockPanelProps): VNode {
   const [internalCollapsed, setInternalCollapsed] = useState(defaultCollapsed);
   const isControlled = collapsed !== undefined;
@@ -56,6 +62,9 @@ function DockPanel({
           <Icon icon="lucide-chevron-down" size={14} />
         </span>
         <span className="windrose-dock-panel-title">{title}</span>
+        {headerExtra != null && (
+          <span className="windrose-dock-panel-extra">{headerExtra}</span>
+        )}
         {onUndock && (
           <button
             className="windrose-dock-panel-undock"

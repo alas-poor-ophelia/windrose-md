@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 
 import { Z_INDEX } from '../../core/dmtConstants';
 
-type PanelId = 'layers' | 'regions' | 'objects' | 'tiles' | 'colorPicker' | 'view' | 'visibility' | 'fogOfWar' | 'toolPalette';
+type PanelId = 'layers' | 'regions' | 'objects' | 'tiles' | 'colorPicker' | 'view' | 'visibility' | 'fogOfWar' | 'toolPalette' | 'mood';
 
 interface PanelState {
   floating: boolean;

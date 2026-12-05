@@ -45,6 +45,8 @@ interface PanelBagSources {
   /** Almanac's selected weather area (null = its default) */
   almanacAreaId: string | null;
   onAlmanacAreaChange: (areaId: string) => void;
+  /** The main map canvas (Mood chip thumbnails); absent = plain chips */
+  getMapCanvas?: () => HTMLCanvasElement | null;
 }
 
 function buildPanelBags(src: PanelBagSources): PanelBags {
@@ -183,6 +185,9 @@ function buildPanelBags(src: PanelBagSources): PanelBags {
     almanac: {
       areaId: src.almanacAreaId,
       onAreaChange: src.onAlmanacAreaChange,
+    },
+    mood: {
+      getMapCanvas: src.getMapCanvas,
     },
   };
 }

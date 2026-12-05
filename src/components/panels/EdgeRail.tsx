@@ -25,6 +25,8 @@ interface EdgeRailPanel {
   content: ComponentChildren;
   /** Folded-open width for this panel (px); default DRAWER_WIDTH */
   width?: number;
+  /** Shows a small bronze dot on the rail icon (e.g. a mood is on) */
+  indicator?: boolean;
 }
 
 /** Rail icon that fires an action directly instead of folding open a drawer panel. */
@@ -67,9 +69,10 @@ const EdgeRail = ({ panels, actions, openId, onOpenChange }: EdgeRailProps): VNo
             key={panel.id}
             className={`windrose-edge-rail-btn interactive-child ${openId === panel.id ? 'on' : ''}`}
             onClick={() => toggle(panel.id)}
-            ref={tooltipRef(panel.title, { placement: 'right' })}
+            ref={tooltipRef(panel.indicator === true ? `${panel.title} (on)` : panel.title, { placement: 'right' })}
           >
             <Icon icon={panel.icon} size={18} />
+            {panel.indicator === true && <span className="windrose-edge-rail-dot" aria-hidden="true" />}
           </button>
         ))}
         {actions != null && actions.length > 0 && (
