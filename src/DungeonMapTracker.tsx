@@ -932,6 +932,7 @@ const DungeonMapTracker = ({ mapId = 'default-map', mapName = '', mapType = 'gri
                 selectedObjectType={selectedObjectType}
                 freeformPlacementMode={freeformPlacementMode}
                 customColors={mapData.customColors ?? []}
+                parentTravelSettings={isInSubHex ? rootMapData?.travelSettings : undefined}
                 distanceOverrides={distanceOverrides}
                 globalSettings={effectiveSettings ?? undefined}
                 data={dataHandlers}

@@ -27,6 +27,8 @@ interface MapCanvasLayersProps {
   freeformPlacementMode: boolean;
   customColors: NonNullable<MapData['customColors']>;
   distanceOverrides: ComponentProps<typeof MapCanvas.DrawingLayer>['mapDistanceOverrides'];
+  /** In a sub-map: the root map's travel selection, inherited when the sub-map has none */
+  parentTravelSettings?: MapData['travelSettings'];
   globalSettings: ComponentProps<typeof MapCanvas.MeasurementLayer>['globalSettings'];
   data: DataHandlers;
   fogActiveTool: FogOfWar['fogActiveTool'];
@@ -45,7 +47,7 @@ interface MapCanvasLayersProps {
 
 const MapCanvasLayers = ({
   currentTool, selectedColor, selectedOpacity, onColorChange, selectedObjectType, freeformPlacementMode,
-  customColors, distanceOverrides, globalSettings, data, fogActiveTool, onFogChange, updateMapData,
+  customColors, distanceOverrides, parentTravelSettings, globalSettings, data, fogActiveTool, onFogChange, updateMapData,
   tileBrush, onWallDragStateChange, onWallSurfaceChange, bareThresholdArmed, onDisarmOpening,
   showSavedRoutes, showWeather, showRerollButton,
 }: MapCanvasLayersProps): VNode => {
@@ -192,6 +194,7 @@ const MapCanvasLayers = ({
         onMeasurementRouteChange={data.handleMeasurementRouteChange}
         onSavedRoutesChange={data.handleSavedRoutesChange}
         onTravelSettingsChange={data.handleTravelSettingsChange}
+        parentTravelSettings={parentTravelSettings}
       />
 
       {/* DiagonalFillOverlay - diagonal fill tool preview */}

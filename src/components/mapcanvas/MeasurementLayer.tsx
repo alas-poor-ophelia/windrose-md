@@ -58,6 +58,8 @@ export interface MeasurementLayerProps {
   onSavedRoutesChange?: (routes: SavedRoute[]) => void;
   /** Persists the map's travel display selection (modes/allowance) */
   onTravelSettingsChange?: (settings: MapTravelSettings) => void;
+  /** In a sub-map: the root map's travel selection, inherited when this map has none */
+  parentTravelSettings?: MapTravelSettings;
 }
 
 interface TerrainPickerState {
@@ -81,7 +83,8 @@ const MeasurementLayer = ({
   mapDistanceOverrides,
   onMeasurementRouteChange,
   onSavedRoutesChange,
-  onTravelSettingsChange
+  onTravelSettingsChange,
+  parentTravelSettings
 }: MeasurementLayerProps): VNode | null => {
   const app = useApp();
   const {
@@ -220,8 +223,11 @@ const MeasurementLayer = ({
   // own travelSettings still override, and a user edit still writes per-map.
   // Re-read on the settings snapshot so a changed global default takes effect live.
   const travelSettings = useMemo(
-    () => getEffectiveTravelSettings(pluginSettings.defaultTravelSettings, mapData?.travelSettings),
-    [mapData?.travelSettings, pluginSettings]
+    () => getEffectiveTravelSettings(
+      getEffectiveTravelSettings(pluginSettings.defaultTravelSettings, parentTravelSettings),
+      mapData?.travelSettings
+    ),
+    [mapData?.travelSettings, parentTravelSettings, pluginSettings]
   );
   const selectedModes = useMemo(
     () => resolveSelectedModes(enabledPacks, travelSettings?.modeIds ?? []),
