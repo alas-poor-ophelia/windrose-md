@@ -187,9 +187,9 @@ const MapControls = ({
       const windLine = wind != null ? `
 ${wind.label}` : '';
       if (mapType === 'hex') {
-        return `North indicator at ${northDirection}° (visual only, ${hasTouchCapability ? 'tap' : 'click'} to rotate)${windLine}`;
+        return `North is at ${northDirection}°. ${hasTouchCapability ? 'Tap' : 'Click'} to turn the compass. The map itself does not rotate.${windLine}`;
       }
-      return `North is at ${northDirection}° (${hasTouchCapability ? 'tap' : 'click'} to rotate)${windLine}`;
+      return `North is at ${northDirection}°. ${hasTouchCapability ? 'Tap' : 'Click'} to rotate the map by 90°.${windLine}`;
     };
     
     return (
@@ -228,7 +228,7 @@ ${wind.label}` : '';
               <button
                 className="windrose-zoom-btn"
                 onClick={handleControlInteraction(onZoomIn)}
-                ref={tooltipRef('Zoom In')}
+                ref={tooltipRef('Zoom in')}
               >
                 +
               </button>
@@ -238,7 +238,7 @@ ${wind.label}` : '';
               <button
                 className="windrose-zoom-btn"
                 onClick={handleControlInteraction(onZoomOut)}
-                ref={tooltipRef('Zoom Out')}
+                ref={tooltipRef('Zoom out')}
               >
                 -
               </button>
@@ -257,7 +257,7 @@ ${wind.label}` : '';
               className={`windrose-expand-btn windrose-drawer-item ${showLayerPanel ? 'windrose-expand-btn-active' : ''} ${controlsRevealed ? 'windrose-drawer-item-visible' : ''}`}
               style={getDrawerItemStyle(1)}
               onClick={handleControlInteraction(onToggleLayerPanel)}
-              ref={tooltipRef('Toggle layer panel')}
+              ref={tooltipRef('Show or hide the layers panel')}
             >
               <Icon icon="lucide-layers" />
             </button>
@@ -268,7 +268,7 @@ ${wind.label}` : '';
                 className={`windrose-expand-btn windrose-drawer-item ${showRegionPanel === true ? 'windrose-expand-btn-active' : ''} ${controlsRevealed ? 'windrose-drawer-item-visible' : ''}`}
                 style={getDrawerItemStyle(2)}
                 onClick={handleControlInteraction(onToggleRegionPanel)}
-                ref={tooltipRef('Toggle region panel')}
+                ref={tooltipRef('Show or hide the regions panel')}
               >
                 <Icon icon="lucide-map" />
               </button>
@@ -281,7 +281,7 @@ ${wind.label}` : '';
                 2 + (mapType === 'hex' && onToggleRegionPanel ? 1 : 0)
               )}
               onClick={handleControlInteraction(onToggleVisibilityToolbar)}
-              ref={tooltipRef('Toggle layer visibility')}
+              ref={tooltipRef('Show or hide the visibility toolbar')}
             >
               <Icon icon="lucide-eye" />
             </button>
@@ -293,7 +293,7 @@ ${wind.label}` : '';
                 3 + (mapType === 'hex' && onToggleRegionPanel ? 1 : 0)
               )}
               onClick={handleControlInteraction(onSettingsClick)}
-              ref={tooltipRef('Map Settings')}
+              ref={tooltipRef('Map settings')}
             >
               <Icon icon="lucide-settings" />
             </button>

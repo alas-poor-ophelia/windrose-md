@@ -164,7 +164,7 @@ class TravelPackEditModal extends Modal {
       if (this.parsePositive(input.value) != null) return;
       // Settings still hold lastValid (invalid keystrokes never applied), so
       // restoring the text is enough to put the field back in sync.
-      new Notice(`${label} must be a number greater than zero`);
+      new Notice(`${label} must be a number greater than zero.`);
       input.value = String(lastValid);
       clearInvalid();
     });
@@ -253,7 +253,7 @@ class TravelPackEditModal extends Modal {
 
   private renderUnits(containerEl: HTMLElement, pack: TravelPack): void {
     new Setting(containerEl).setName('Custom units').setHeading()
-      .setDesc('Distance units defined in standard units, like a hex worth 6 mi. No calibration involved.')
+      .setDesc('Distance units from your game, each defined as a number of a standard unit. For example, a hex worth 6 mi has the factor 6 and the base unit mi. Each row holds the name, abbreviation, factor, and base unit.')
       .addExtraButton(btn => btn
         .setIcon('plus')
         .setTooltip('Add unit')
@@ -312,8 +312,8 @@ class TravelPackEditModal extends Modal {
 
     if (unit && referencing.length > 0) {
       const confirmed = await new ConfirmModal(this.app, {
-        message: `${referencing.length} travel mode(s) use "${unit.name}". Removing it converts them to ${unit.baseUnit} (1 ${unit.name} = ${unit.factor} ${unit.baseUnit}) — speeds stay the same.`,
-        confirmText: 'Remove and convert',
+        message: `${referencing.length} travel ${referencing.length === 1 ? 'mode uses' : 'modes use'} "${unit.name}". Removing the unit converts ${referencing.length === 1 ? 'that mode' : 'those modes'} to ${unit.baseUnit} (1 ${unit.name} = ${unit.factor} ${unit.baseUnit}). The speeds stay the same.`,
+        confirmText: 'Remove unit',
       }).openAndGetValue();
       if (!confirmed) return;
     }
@@ -338,7 +338,7 @@ class TravelPackEditModal extends Modal {
 
   private renderTerrains(containerEl: HTMLElement, pack: TravelPack): void {
     new Setting(containerEl).setName('Terrain types').setHeading()
-      .setDesc('Speed multipliers — above 1 is faster (roads), below 1 is slower (swamps).')
+      .setDesc('Each terrain multiplies travel speed. Above 1 is faster (a road) and below 1 is slower (a swamp). The measure tool reads a route\'s terrain from the map. A cell or hex painted in a terrain\'s color, or holding a tile with its tag, counts as that terrain.')
       .addExtraButton(btn => btn
         .setIcon('plus')
         .setTooltip('Add terrain')
@@ -419,7 +419,7 @@ class TravelPackEditModal extends Modal {
     });
     tagField.createDiv({
       cls: 'windrose-travel-terrain-hint',
-      text: 'Cells holding a tile with this tag count as this terrain.',
+      text: 'A cell or hex that holds a tile with this tag counts as this terrain.',
     });
   }
 
@@ -521,7 +521,7 @@ class TravelPackEditModal extends Modal {
 
   private renderModes(containerEl: HTMLElement, pack: TravelPack): void {
     new Setting(containerEl).setName('Travel modes').setHeading()
-      .setDesc('Speeds as distance per time: 24 miles per 8 hours, or 3 hexes per 1 day.')
+      .setDesc('Ways to travel, each with a speed given as a distance per time. For example, 24 mi per 8 hours, or 3 hexes per 1 day.')
       .addExtraButton(btn => btn
         .setIcon('plus')
         .setTooltip('Add mode')
@@ -552,7 +552,7 @@ class TravelPackEditModal extends Modal {
       // Distance unit: a standard unit string, or one of the pack's custom
       // units referenced by id (never by name — TM-11)
       row.addDropdown(dropdown => {
-        dropdown.addOption('standard', 'Unit…');
+        dropdown.addOption('standard', 'Standard unit');
         for (const unit of pack.units) {
           dropdown.addOption(unit.id, unit.name);
         }
@@ -613,11 +613,11 @@ class TravelPackEditModal extends Modal {
   // ===========================================
 
   private renderAllowances(containerEl: HTMLElement, pack: TravelPack): void {
-    new Setting(containerEl).setName('Per-day allowances').setHeading()
-      .setDesc('How much travel time counts as one day — a normal pace runs eight hours, a forced march twelve.')
+    new Setting(containerEl).setName('Day lengths').setHeading()
+      .setDesc('How many hours of travel count as one day. For example, 8 hours at a normal pace or 12 on a forced march. The measure tool uses the day length you choose to show travel time in days.')
       .addExtraButton(btn => btn
         .setIcon('plus')
-        .setTooltip('Add allowance')
+        .setTooltip('Add day length')
         .onClick(() => {
           const current = this.getPack();
           if (current) this.commit(upsertPackItem(current, 'allowances', createTravelAllowance()), true);
@@ -652,7 +652,7 @@ class TravelPackEditModal extends Modal {
       });
       row.addExtraButton(btn => btn
         .setIcon('trash-2')
-        .setTooltip('Remove allowance')
+        .setTooltip('Remove day length')
         .onClick(() => {
           const current = this.getPack();
           if (current) this.commit(removePackItem(current, 'allowances', allowance.id), true);

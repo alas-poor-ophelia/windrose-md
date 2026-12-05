@@ -53,27 +53,27 @@ function NativeResizeConfirmDialog(): VNode | null {
 
     let closedByCode = false;
     const modal = new Modal(app);
-    modal.titleEl.setText('Content outside new grid');
+    modal.titleEl.setText('Delete content outside the new bounds?');
 
     const content = modal.contentEl;
     content.createEl('p', {
-      text: 'Resizing the grid will remove content outside the new boundaries:'
+      text: 'The smaller bounds leave out content that is on the map now. On the active layer:'
     });
 
     const list = content.createEl('ul');
     if (orphanInfo.cells > 0) {
       list.createEl('li', {
-        text: `${orphanInfo.cells} painted cell${orphanInfo.cells !== 1 ? 's' : ''}`
+        text: `${orphanInfo.cells} painted ${orphanInfo.cells !== 1 ? 'hexes' : 'hex'}`
       });
     }
     if (orphanInfo.objects > 0) {
       list.createEl('li', {
-        text: `${orphanInfo.objects} object${orphanInfo.objects !== 1 ? 's' : ''}/pin${orphanInfo.objects !== 1 ? 's' : ''}`
+        text: `${orphanInfo.objects} ${orphanInfo.objects !== 1 ? 'objects or note pins' : 'object or note pin'}`
       });
     }
 
     content.createEl('p', {
-      text: 'This content will be permanently deleted when you save. To recover it, cancel and expand the grid bounds instead.',
+      text: 'Resizing deletes the painted hexes, objects, and fog outside the new bounds on every layer. This cannot be undone. To keep them, cancel and make the bounds larger.',
       cls: 'setting-item-description'
     });
 
@@ -87,7 +87,7 @@ function NativeResizeConfirmDialog(): VNode | null {
     });
 
     const deleteBtn = buttonRow.createEl('button', {
-      text: 'Delete & resize',
+      text: 'Delete and resize',
       cls: 'mod-warning'
     });
     deleteBtn.addEventListener('click', () => {

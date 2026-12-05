@@ -89,7 +89,7 @@ function saveAndRebuild(tab: SettingsTabThis): void {
 
 function colorRow(tab: SettingsTabThis, color: DisplayColor, isHidden: boolean): SettingGroupItem {
   const opacity = color.opacity ?? 1;
-  const hexText = opacity < 1 ? `${color.color} @ ${Math.round(opacity * 100)}%` : color.color;
+  const hexText = opacity < 1 ? `${color.color}, ${Math.round(opacity * 100)}% opacity` : color.color;
   const flair = color.isModified === true ? ' (modified)' : color.isCustom === true ? ' (custom)' : '';
   return {
     name: color.label,
@@ -172,7 +172,7 @@ function buildColorPaletteSections(tab: SettingsTabThis): SettingDefinitionItem[
       }
     },
     items: [
-      infoItem('Customize the color palette used for drawing cells and objects. Edit built-in colors, add custom colors, or hide colors you don\'t use.'),
+      infoItem('The colors offered when you paint cells or color objects. Edit or hide a built-in color, or add your own.'),
       ...dedupeRowNames(visibleColors.map(c => colorRow(tab, c as unknown as DisplayColor, false)))
     ]
   }];
@@ -198,12 +198,12 @@ function buildColorPaletteSections(tab: SettingsTabThis): SettingDefinitionItem[
     type: 'group',
     items: [{
       name: 'Reset palette',
-      desc: 'Restore all built-in colors to defaults and remove custom colors',
+      desc: 'Returns every built-in color to its default, shows hidden colors again, and deletes your custom colors.',
       action: () => {
         void (async () => {
           if (await new ConfirmModal(tab.app, {
-              message: 'Reset all colors to defaults? This will remove all customizations.',
-              confirmText: 'Reset All',
+              message: 'Reset the color palette? Built-in colors return to their defaults, hidden colors are shown again, and your custom colors are deleted. This cannot be undone.',
+              confirmText: 'Reset palette',
               isDestructive: true
             }).openAndGetValue()) {
             tab.plugin.settings.colorPaletteOverrides = {};
@@ -223,14 +223,14 @@ function buildColorPaletteSections(tab: SettingsTabThis): SettingDefinitionItem[
 /** Summarize a pack's contents for its list row */
 function packSummary(pack: TravelPack): string {
   const parts = [
-    `${pack.modes.length} mode(s)`,
-    `${pack.terrains.length} terrain(s)`,
-    `${pack.units.length} unit(s)`,
-    `${pack.allowances.length} allowance(s)`,
+    `${pack.modes.length} ${pack.modes.length === 1 ? 'travel mode' : 'travel modes'}`,
+    `${pack.terrains.length} ${pack.terrains.length === 1 ? 'terrain' : 'terrains'}`,
+    `${pack.units.length} ${pack.units.length === 1 ? 'unit' : 'units'}`,
+    `${pack.allowances.length} ${pack.allowances.length === 1 ? 'day length' : 'day lengths'}`,
   ];
-  const summary = parts.join(' · ');
+  const summary = parts.join(', ');
   return pack.description != null && pack.description !== ''
-    ? `${pack.description} — ${summary}`
+    ? `${pack.description} (${summary})`
     : summary;
 }
 
@@ -245,20 +245,20 @@ async function importTravelPackFile(tab: SettingsTabThis, file: File): Promise<v
   try {
     parsed = JSON.parse(await file.text());
   } catch {
-    new Notice('Import failed: the file is not valid JSON');
+    new Notice('Could not import the travel pack: the file is not valid JSON.');
     return;
   }
 
   const result = validateTravelPackImport(parsed);
   if (!result.valid || result.pack == null) {
-    new Notice('Import failed:\n' + result.errors.slice(0, 5).join('\n'), 10000);
+    new Notice('Could not import the travel pack:\n' + result.errors.slice(0, 5).join('\n'), 10000);
     return;
   }
 
   const existing = (tab.plugin.settings.travelPacks ?? []).find(p => p.id === result.pack?.id);
   if (existing != null) {
     const confirmed = await new ConfirmModal(tab.app, {
-      message: `A travel pack with this id already exists ("${existing.name}"). Replace it with "${result.pack.name}"?`,
+      message: `You already have this travel pack, saved as "${existing.name}". Replace it with the imported "${result.pack.name}"? The saved version is overwritten.`,
       confirmText: 'Replace pack'
     }).openAndGetValue();
     if (!confirmed) return;
@@ -266,7 +266,7 @@ async function importTravelPackFile(tab: SettingsTabThis, file: File): Promise<v
 
   tab.plugin.settings.travelPacks = upsertTravelPack(tab.plugin.settings.travelPacks ?? [], result.pack);
   saveAndRebuild(tab);
-  new Notice(`Imported travel pack "${result.pack.name}"`);
+  new Notice(`Imported travel pack "${result.pack.name}".`);
 }
 
 function travelPackRow(tab: SettingsTabThis, pack: TravelPack): SettingGroupItem {
@@ -275,7 +275,7 @@ function travelPackRow(tab: SettingsTabThis, pack: TravelPack): SettingGroupItem
     desc: packSummary(pack),
     render: (setting) => {
       setting.addToggle(toggle => {
-        toggle.setTooltip(pack.enabled ? 'Enabled — shown in map UI' : 'Disabled — hidden from map UI');
+        toggle.setTooltip(pack.enabled ? 'Enabled: maps can use this pack' : 'Disabled: maps do not offer this pack');
         toggle.setValue(pack.enabled);
         toggle.onChange(async (enabled) => {
           tab.plugin.settings.travelPacks = setTravelPackEnabled(tab.plugin.settings.travelPacks ?? [], pack.id, enabled);
@@ -302,10 +302,10 @@ function travelPackRow(tab: SettingsTabThis, pack: TravelPack): SettingGroupItem
           }
           try {
             await tab.app.vault.create(filename, serializeTravelPack(current));
-            new Notice(`Exported to ${filename} in the vault root`);
+            new Notice(`Exported to ${filename} in the vault root.`);
           } catch (e) {
             console.error('[Windrose] Travel pack export failed:', e);
-            new Notice('Export failed — see console for details');
+            new Notice('Could not export the travel pack. See the developer console for details.');
           }
         }));
     }
@@ -321,7 +321,7 @@ function buildTravelPackSections(tab: SettingsTabThis): SettingDefinitionItem[] 
       heading: 'Travel packs',
       visible: measurementEnabled,
       items: [
-        infoItem('Travel packs bundle the travel rules of a game system — custom units, terrain speed multipliers, travel modes, and per-day allowances. Enabled packs power travel times in the measure tool and the beacon.')
+        infoItem('A travel pack holds the travel rules of one game system: distance units, how much each terrain speeds up or slows travel, travel modes, and day lengths (the hours of travel that count as one day). The measure tool and the beacon use enabled packs to work out travel times.')
       ]
     },
     {
@@ -330,7 +330,7 @@ function buildTravelPackSections(tab: SettingsTabThis): SettingDefinitionItem[] 
       // one it floated alone between the description and the list.
       heading: 'Your travel packs',
       visible: measurementEnabled,
-      emptyState: 'No travel packs yet',
+      emptyState: 'No travel packs yet. Create one here, import one from a file, or download one from the content library.',
       addItem: {
         name: 'New travel pack',
         action: () => {
@@ -349,7 +349,7 @@ function buildTravelPackSections(tab: SettingsTabThis): SettingDefinitionItem[] 
         if (pack == null) return;
         void (async () => {
           const confirmed = await new ConfirmModal(tab.app, {
-            message: `Delete travel pack "${pack.name}"?\nMaps referencing it fall back to plain distance display.`,
+            message: `Delete travel pack "${pack.name}"?\nMaps that use it go back to showing distance only. This cannot be undone.`,
             confirmText: 'Delete pack',
             isDestructive: true
           }).openAndGetValue();
@@ -366,7 +366,7 @@ function buildTravelPackSections(tab: SettingsTabThis): SettingDefinitionItem[] 
       items: [
         {
           name: 'Import from file',
-          desc: 'Import a travel pack from a JSON file',
+          desc: 'Adds a travel pack from a JSON file, such as one exported from another vault.',
           action: () => {
             const input = createEl('input', { type: 'file' });
             input.accept = '.json';
@@ -380,7 +380,7 @@ function buildTravelPackSections(tab: SettingsTabThis): SettingDefinitionItem[] 
         },
         {
           name: 'Browse travel packs',
-          desc: 'Download ready-made travel rule packs from the content library',
+          desc: 'Download ready-made travel packs from the content library, the online list of downloadable packs.',
           action: () => {
             new ContentPackBrowserModal(tab.app, tab.plugin, 'travel-pack', () => saveAndRebuild(tab)).open();
           }
@@ -533,7 +533,7 @@ function attachBundleBadge(
 async function runBundleFolderAction(tab: SettingsTabThis, folder: string, files: number | null): Promise<void> {
   const confirmed = await new ConfirmModal(tab.app, {
     message: bundleFolderConfirmMessage(files),
-    confirmText: 'Bundle',
+    confirmText: 'Bundle folder',
     cancelText: 'Cancel',
   }).openAndGetValue();
   if (!confirmed) return;
@@ -547,7 +547,7 @@ async function runBundleFolderAction(tab: SettingsTabThis, folder: string, files
   } catch (err) {
     progress.hide();
     console.error('[Windrose] Bundling the tile folder failed:', folder, err);
-    new Notice(`Bundling ${folder} failed: ${(err as Error)?.message ?? String(err)}`);
+    new Notice(`Could not bundle ${folder}: ${(err as Error)?.message ?? String(err)}`);
   }
 }
 
@@ -560,21 +560,21 @@ async function runCompactBundleAction(tab: SettingsTabThis, folder: string): Pro
   if (refusal != null) { new Notice(refusal, 10_000); return; }
   const confirmed = await new ConfirmModal(tab.app, {
     message: compactBundleConfirmMessage(folder),
-    confirmText: 'Compact',
+    confirmText: 'Compact bundle',
     cancelText: 'Cancel',
   }).openAndGetValue();
   if (!confirmed) return;
   const progress = new Notice(`Compacting ${folder}…`, 0);
   try {
     const result = await compactExistingBundle(tab.app, folder, {
-      onProgress: (done, total, phase) => progress.setMessage(`Compacting ${folder}: ${phase} ${done} of ${total}…`),
+      onProgress: (done, total, phase) => progress.setMessage(`Compacting ${folder}: ${phase === 'retiring' ? 'removing old files' : phase} ${done} of ${total}…`),
     });
     progress.hide();
     new Notice(formatCompactBundleResult(result), 10_000);
   } catch (err) {
     progress.hide();
     console.error('[Windrose] Compacting the tile bundle failed:', folder, err);
-    new Notice(`Compacting ${folder} failed: ${(err as Error)?.message ?? String(err)}. The exact copy still serves every tile.`);
+    new Notice(`Could not compact ${folder}: ${(err as Error)?.message ?? String(err)}. The exact copy is still in use, so every tile still works.`);
   }
 }
 
@@ -601,7 +601,7 @@ async function runUnbundleAction(tab: SettingsTabThis, folder: string): Promise<
   } catch (err) {
     progress.hide();
     console.error('[Windrose] Unbundling the tile bundle failed:', folder, err);
-    new Notice(`Unbundling ${folder} failed: ${(err as Error)?.message ?? String(err)}. The bundle still serves every tile.`);
+    new Notice(`Could not unbundle ${folder}: ${(err as Error)?.message ?? String(err)}. The bundle is still in use, so every tile still works.`);
   }
 }
 
@@ -619,7 +619,7 @@ async function runCleanupAction(tab: SettingsTabThis, folder: string, onDone: ()
     new Notice(formatCleanupResult(await cleanupBundleOrphans(tab.app, folder)), 10_000);
   } catch (err) {
     console.error('[Windrose] Cleaning up the tile bundle failed:', folder, err);
-    new Notice(`Cleaning up ${folder} failed: ${(err as Error)?.message ?? String(err)}`);
+    new Notice(`Could not clean up ${folder}: ${(err as Error)?.message ?? String(err)}`);
   } finally {
     onDone();
   }
@@ -645,46 +645,46 @@ async function runRestoreClassificationAction(tab: SettingsTabThis, folder: stri
         progress?.hide();
         progress = null;
         const ok = await new ConfirmModal(tab.app, {
-          message: `Restore the classification of ${matched} of ${total} tiles in ${folder} from "${packName}"?\n` +
-            'Tags, source types, wall colours and end caps come from the pack file. ' +
-            'Tiers are set to the import\'s suggestions and replace the current tiers: ' +
-            'the tiers picked in the import wizard were not saved, so they cannot be recovered.',
-          confirmText: 'Restore',
+          message: `Restore the tile details of ${matched} of ${total} tiles in ${folder} from "${packName}"?\n` +
+            'Tags, Dungeondraft tile types (such as wall, path, or door), wall colors, and wall end caps are read from the pack file. ' +
+            'Each tile is put back in the stratum (terrain, structure, props, or decoration) that the import suggests, which replaces its current stratum. ' +
+            'The strata picked in the import wizard were not saved, so they cannot be recovered.',
+          confirmText: 'Restore tile details',
           cancelText: 'Cancel',
         }).openAndGetValue();
-        if (ok) progress = new Notice(`Restoring the classification of ${folder}…`, 0);
+        if (ok) progress = new Notice(`Restoring tile details in ${folder}…`, 0);
         return ok;
       },
       onStage: stage => progress?.setMessage(stage === 'scan'
-        ? `Restoring the classification of ${folder}: scanning tiles…`
-        : `Restoring the classification of ${folder}…`),
+        ? `Restoring tile details in ${folder}: scanning tiles…`
+        : `Restoring tile details in ${folder}…`),
     });
     progress?.hide();
     if (result.declined === true) return;
     if (result.error != null || result.stats == null) {
-      new Notice(`Restore refused: ${result.error ?? 'nothing to restore'}. Nothing was changed.`, 10_000);
+      new Notice(`Could not restore tile details. ${result.error ?? 'There was nothing to restore.'} Nothing was changed.`, 10_000);
       return;
     }
     const s = result.stats;
     const missing = result.unmatched.length > 0
-      ? `\n${result.unmatched.length} texture(s) of the pack have no tile in this folder (listed in the console).`
+      ? `\n${result.unmatched.length} ${result.unmatched.length === 1 ? 'image in the pack has' : 'images in the pack have'} no matching tile in this folder. See the developer console for details.`
       : '';
     new Notice(
-      `Restored the classification of ${result.matched} tiles from "${result.packName}": ` +
-      `${s.tagged} tagged, ${s.sourceTypes} source types, ${s.tiers} tiers (import suggestions), ` +
-      `${s.wallColors} wall colours, ${s.endCapLinks} end caps, ${s.detection.scanned} scanned.${missing}`,
+      `Restored tile details for ${result.matched} tiles from "${result.packName}". ` +
+      `Tags: ${s.tagged}. Dungeondraft tile types: ${s.sourceTypes}. Strata (as the import suggests): ${s.tiers}. ` +
+      `Wall colors: ${s.wallColors}. Wall end caps: ${s.endCapLinks}. Images scanned: ${s.detection.scanned}.${missing}`,
       12_000,
     );
   } catch (err) {
     progress?.hide();
     console.error('[Windrose] Restoring the tile classification failed:', folder, err);
-    new Notice(`Restoring the classification of ${folder} failed: ${(err as Error)?.message ?? String(err)}`);
+    new Notice(`Could not restore tile details in ${folder}: ${(err as Error)?.message ?? String(err)}`);
   }
 }
 
 function tilesetFolderRow(tab: SettingsTabThis, folderPath: string, index: number): SettingGroupItem {
   return {
-    name: `Tile folder ${index + 1}`,
+    name: `Tile set ${index + 1}`,
     render: (setting) => {
       setting.settingEl.addClass('windrose-tileset-folder-row');
       let detectTimer: number | undefined;
@@ -744,7 +744,7 @@ function tilesetFolderRow(tab: SettingsTabThis, folderPath: string, index: numbe
         setting.addButton(btn => {
           bundleBtn = btn.buttonEl;
           btn.setButtonText('Bundle folder')
-            .setTooltip('Store the images of this folder as a tile bundle in the same folder')
+            .setTooltip('Pack the images in this folder into a tile bundle: a few large files in the same folder, in place of many small ones')
             .onClick(() => {
               if (running || view.folder === '') return;
               if (view.looseFiles == null && view.reason !== 'index-missing') return;
@@ -759,7 +759,7 @@ function tilesetFolderRow(tab: SettingsTabThis, folderPath: string, index: numbe
         setting.addButton(btn => {
           compactBtn = btn.buttonEl;
           btn.setButtonText('Compact bundle')
-            .setTooltip('Re-encode the large images of this bundle in a smaller format')
+            .setTooltip('Shrink this bundle by re-encoding its large images in a smaller format. The exact copies go to the trash.')
             .onClick(() => {
               if (compacting || running || view.folder === '') return;
               compacting = true;
@@ -773,7 +773,7 @@ function tilesetFolderRow(tab: SettingsTabThis, folderPath: string, index: numbe
         setting.addButton(btn => {
           unbundleBtn = btn.buttonEl;
           btn.setButtonText('Unbundle')
-            .setTooltip('Write the images of this bundle back as loose files')
+            .setTooltip('Write the images in this bundle back to the folder as loose (separate) files')
             .onClick(() => {
               if (unbundling || compacting || running || cleaning || view.folder === '') return;
               unbundling = true;
@@ -787,7 +787,7 @@ function tilesetFolderRow(tab: SettingsTabThis, folderPath: string, index: numbe
         setting.addButton(btn => {
           cleanupBtn = btn.buttonEl;
           btn.setButtonText('Clean up')
-            .setTooltip('Move bundle files no longer in use to the trash')
+            .setTooltip('Move bundle files that are no longer in use to the trash')
             .onClick(() => {
               if (cleaning || unbundling || compacting || running || view.folder === '') return;
               cleaning = true;
@@ -805,7 +805,7 @@ function tilesetFolderRow(tab: SettingsTabThis, folderPath: string, index: numbe
       setting.addExtraButton(btn => {
         restoreBtn = btn;
         btn.setIcon('archive-restore')
-          .setTooltip('Restore classification from pack file: tags, tiers and wall settings from the original .dungeondraft_pack')
+          .setTooltip('Restore tile details (tags, strata, and wall settings) from the original .dungeondraft_pack file')
           .onClick(() => {
             if (restoring || view.folder === '') return;
             const folder = view.folder;
@@ -863,15 +863,15 @@ function buildTilesetSections(tab: SettingsTabThis): SettingDefinitionItem[] {
       heading: 'Tile sets',
       visible: tilesEnabled,
       items: [
-        infoItem('Configure vault folders containing tile images. Each folder becomes a tileset available to all maps. Subfolders are used as tile categories. Use the add button to import a .dungeondraft_pack or a folder of images — with tier mapping and tag suggestions.')
+        infoItem('A tile set is a vault folder of tile images that every map can use. Its subfolders become the categories in the tile browser. Select Add tiles to import a Dungeondraft pack (a .dungeondraft_pack file) or a folder of images. The import sorts the tiles into the four strata that Windrose stacks them in (terrain at the bottom, then structures, props, and decoration) and suggests tags.')
       ]
     },
     {
       type: 'list',
       // A heading gives the list's + button a header row to sit in.
-      heading: 'Tile folders',
+      heading: 'Your tile sets',
       visible: tilesEnabled,
-      emptyState: 'No tile folders configured',
+      emptyState: 'No tile sets yet. Select Add tiles to import a Dungeondraft pack or a folder of images.',
       addItem: {
         name: 'Add tiles',
         action: () => {
@@ -886,9 +886,9 @@ function buildTilesetSections(tab: SettingsTabThis): SettingDefinitionItem[] {
         const label = pack != null ? `"${pack}" (${folder})` : `"${folder}"`;
         void (async () => {
           const confirmed = await new ConfirmModal(tab.app, {
-            message: `Remove the tile folder ${label} from Windrose?\n` +
-              'Its files stay on disk. Maps that use its tiles show placeholders in their place until you add the folder again.',
-            confirmText: 'Remove folder',
+            message: `Remove the tile set ${label} from Windrose?\n` +
+              'Its files stay in the vault. Maps that use its tiles show placeholders in their place until you add the folder again.',
+            confirmText: 'Remove tile set',
             isDestructive: true
           }).openAndGetValue();
           if (!confirmed) return;
@@ -911,8 +911,8 @@ function buildTilesetSections(tab: SettingsTabThis): SettingDefinitionItem[] {
       type: 'group',
       visible: tilesEnabled,
       items: [{
-        name: 'Preview',
-        desc: 'Check what tiles would be loaded from configured folders',
+        name: 'Count tiles',
+        desc: 'Scans each tile set folder and shows how many tiles Windrose finds in it.',
         action: () => {
           void (async () => {
             let totalTiles = 0;
@@ -924,16 +924,16 @@ function buildTilesetSections(tab: SettingsTabThis): SettingDefinitionItem[] {
               // bundle's entries), not a whole-vault getFiles() pass.
               const tiles = await scanTilesetFolder(tab.app, normalizedFolder);
               const bundle = entriesFor(normalizedFolder);
-              let line = folder + ': ' + tiles.length + ' tile(s)';
+              let line = folder + ': ' + tiles.length + (tiles.length === 1 ? ' tile' : ' tiles');
               if (bundle.state === 'mounted' || bundle.state === 'partial') {
-                line += ' (' + bundle.entries.length + ' bundled' + (bundle.state === 'partial' ? ', some unreadable' : '') + ')';
+                line += ' (' + bundle.entries.length + ' in a tile bundle' + (bundle.state === 'partial' ? ', some could not be read' : '') + ')';
               } else if (isBundleFailureState(bundle.state)) {
                 line += ' (tile bundle could not be loaded: ' + bundleFailureLabel(bundle.state) + ')';
               }
               totalTiles += tiles.length;
               results.push(line);
             }
-            new Notice(results.join('\n') + '\nTotal: ' + totalTiles + ' tiles');
+            new Notice(results.join('\n') + '\nTotal tiles: ' + totalTiles);
           })();
         }
       }]

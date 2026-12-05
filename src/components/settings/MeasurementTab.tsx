@@ -65,7 +65,7 @@ function MeasurementTab(): VNode {
   if (!unitOptions.some(o => o.value === distanceSettings.distanceUnit)) {
     unitOptions.push({
       value: distanceSettings.distanceUnit,
-      label: `${distanceSettings.distanceUnit} (pack disabled)`
+      label: `${distanceSettings.distanceUnit} (travel pack turned off)`
     });
   }
 
@@ -74,7 +74,7 @@ function MeasurementTab(): VNode {
       <div class={`windrose-override-master${distanceSettings.useGlobalDistance ? '' : ' windrose-override-master-active'}`}>
         <SettingItem
           name="Custom measurement settings"
-          description="Override the global distance settings for this map — distance per cell, units, diagonal rule, and display format"
+          description="Use this map's own distance settings instead of the plugin settings."
         >
           <NativeToggle
             value={!distanceSettings.useGlobalDistance}
@@ -84,7 +84,7 @@ function MeasurementTab(): VNode {
       </div>
 
       <div style={{ opacity: isDisabled ? 0.5 : 1 }}>
-        <SettingItem name={`Distance per ${isHexMap ? 'Hex' : 'Cell'}`}>
+        <SettingItem name={`Distance per ${isHexMap ? 'hex' : 'cell'}`}>
           <input
             type="number"
             min="0.1"
@@ -103,12 +103,12 @@ function MeasurementTab(): VNode {
         </SettingItem>
 
         {!isHexMap && (
-          <SettingItem name="Diagonal movement">
+          <SettingItem name="Diagonal distance">
             <NativeDropdown
               value={distanceSettings.gridDiagonalRule}
               options={[
                 { value: 'alternating', label: 'Alternating (5-10-5-10)' },
-                { value: 'equal', label: 'Equal (Chebyshev)' },
+                { value: 'equal', label: 'Same as a straight step' },
                 { value: 'euclidean', label: 'True distance' }
               ]}
               onChange={(val: string) => setDistanceSettings({ gridDiagonalRule: val as DiagonalRule })}
@@ -117,7 +117,7 @@ function MeasurementTab(): VNode {
           </SettingItem>
         )}
 
-        <SettingItem name="Display format">
+        <SettingItem name="Distance display">
           <NativeDropdown
             value={distanceSettings.displayFormat}
             options={[

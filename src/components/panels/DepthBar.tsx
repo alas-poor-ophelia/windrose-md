@@ -21,7 +21,7 @@ function EyeToggle({ on, onClick, size = 12 }: EyeToggleProps): VNode {
     <span
       className="windrose-db-eye"
       onClick={(e) => { e.stopPropagation(); onClick?.(); }}
-      ref={tooltipRef(on ? 'Layer visible — click to hide' : 'Layer hidden — click to show')}
+      ref={tooltipRef(on ? 'Hide this stratum' : 'Show this stratum')}
     >
       <Icon icon={on ? 'eye' : 'eye-off'} size={size} />
     </span>
@@ -78,7 +78,7 @@ function DepthBar({ active, onPick, hidden, onToggleHide, tileCounts, compact = 
               key={d.id}
               className={cls}
               style={{ '--depth-color': `var(--windrose-depth-${d.id})` }}
-              ref={tooltipRef(`${d.label} · ${count} tiles${isOff ? ' · hidden' : ''}`)}
+              ref={tooltipRef(`${d.label} stratum${isOff ? ' (hidden)' : ''}`)}
               onClick={() => handleSegmentClick(d.id)}
             >
               <span className="windrose-db-cap" style={{ '--depth-color': `var(--windrose-depth-${d.id})`, opacity: isOff ? 0.4 : isActive ? 1 : 0.65 }} />
@@ -104,7 +104,7 @@ function DepthBar({ active, onPick, hidden, onToggleHide, tileCounts, compact = 
           <div className="windrose-db-fan">
             <div className="windrose-db-fanhint">
               <span>↑ top of stack</span>
-              <span>painted last</span>
+              <span>drawn last</span>
             </div>
             {stack.map(d => {
               const isActive = d.id === active;
@@ -132,8 +132,8 @@ function DepthBar({ active, onPick, hidden, onToggleHide, tileCounts, compact = 
               );
             })}
             <div className="windrose-db-fanhint" style={{ paddingTop: 6, paddingBottom: 2 }}>
-              <span>↓ ground</span>
-              <span>painted first</span>
+              <span>↓ bottom of stack</span>
+              <span>drawn first</span>
             </div>
           </div>
         </>
@@ -174,7 +174,7 @@ function DepthRibbon({ active, onPick, hidden, onToggleHide, tileCounts }: Depth
             key={d.id}
             className={cls}
             onClick={() => onPick(d.id)}
-            ref={tooltipRef(`${d.label} · ${count} tiles${isOff ? ' · hidden' : ''}`)}
+            ref={tooltipRef(`${d.label} stratum${isOff ? ' (hidden)' : ''}`)}
             style={{ opacity: isOff && !isActive ? 0.55 : 1 }}
           >
             <span className="windrose-dsr-bar" style={{ '--depth-color': `var(--windrose-depth-${d.id})`, opacity: isOff ? 0.3 : isActive ? 1 : 0.85 }} />
@@ -187,7 +187,7 @@ function DepthRibbon({ active, onPick, hidden, onToggleHide, tileCounts }: Depth
         );
       })}
       <div className="windrose-dsr-spacer" />
-      <div className="windrose-dsr-label">gnd</div>
+      <div className="windrose-dsr-label">base</div>
     </div>
   );
 }

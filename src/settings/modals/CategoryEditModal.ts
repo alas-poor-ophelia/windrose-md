@@ -36,16 +36,16 @@ class CategoryEditModal extends Modal {
 
     const isEditing = !!this.existingCategory;
 
-    contentEl.createEl('h2', { text: isEditing ? 'Edit Category' : 'Create Custom Category' });
+    contentEl.createEl('h2', { text: isEditing ? 'Edit category' : 'Add custom category' });
 
     let nameInputEl: HTMLInputElement | null = null;
     new Setting(contentEl)
       .setName('Name')
-      .setDesc('Display name for this category')
+      .setDesc('Shown as the heading above the objects in this category.')
       .addText(text => {
         nameInputEl = text.inputEl;
         text.setValue(this.label)
-          .setPlaceholder('E.g., alchemy')
+          .setPlaceholder('Alchemy')
           .onChange((value: string) => {
             this.label = value;
           });
@@ -58,7 +58,7 @@ class CategoryEditModal extends Modal {
 
     new Setting(contentEl)
       .setName('Sort order')
-      .setDesc('Lower numbers appear first (built-ins use 0-50)')
+      .setDesc('Categories are listed from the lowest number to the highest. Built-in categories use 0 to 50.')
       .addText(text => text
         .setValue(String(this.order))
         .setPlaceholder('100')
@@ -80,7 +80,7 @@ class CategoryEditModal extends Modal {
 
   save(): void {
     if (!this.label || this.label.trim().length === 0) {
-      new Notice('Please enter a category name');
+      new Notice('Enter a category name.');
       return;
     }
 

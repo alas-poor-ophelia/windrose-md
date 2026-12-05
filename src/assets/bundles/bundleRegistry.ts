@@ -502,7 +502,7 @@ async function buildRecord(app: App, folder: string, token: number): Promise<Fol
   try {
     rec.marker = parseMarker(new Uint8Array(await app.vault.adapter.readBinary(markerPath)));
   } catch (err) {
-    return done('unmounted-corrupt', `marker unreadable: ${(err as Error).message}`);
+    return done('unmounted-corrupt', `the bundle.wrbundle file is damaged: ${(err as Error).message}`);
   }
   if (rec.marker.major !== BUNDLE_MAJOR) {
     return done('unsupported-version', `bundle major ${rec.marker.major}; this version reads major ${BUNDLE_MAJOR}`);
@@ -580,7 +580,7 @@ async function buildRecord(app: App, folder: string, token: number): Promise<Fol
     rec.runnerUps.clear();
     rec.segments.clear();
     return done('unmounted-corrupt',
-      hashMismatches === rec.badSegments.length ? 'index-hash-mismatch' : 'all index segments unreadable');
+      hashMismatches === rec.badSegments.length ? 'its index files are damaged' : 'its index files could not be read');
   }
 
   await checkShardsAtMount(app, rec);

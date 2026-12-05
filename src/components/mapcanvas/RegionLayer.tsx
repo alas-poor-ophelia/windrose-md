@@ -375,7 +375,7 @@ const RegionLayer = ({
     });
 
     menu.addItem((item: MenuItem) => {
-      item.setTitle(region.visible ? 'Hide Region' : 'Show Region');
+      item.setTitle(region.visible ? 'Hide region' : 'Show region');
       item.setIcon(region.visible ? 'lucide-eye-off' : 'lucide-eye');
       item.onClick(() => updateRegion(region.id, { visible: !region.visible }));
     });
@@ -524,7 +524,7 @@ const RegionLayer = ({
             className="windrose-floating-bar-btn is-active"
             style={{ fontWeight: '600' }}
           >
-            Create Region
+            Create region
           </button>
           <button
             onClick={cancelRegion}
@@ -540,7 +540,7 @@ const RegionLayer = ({
         <div className="windrose-floating-bar">
           <input
             type="text"
-            placeholder="Region name..."
+            placeholder="Region name"
             value={regionName}
             onInput={(e: Event) => setRegionName((e.target as HTMLInputElement).value)}
             onKeyDown={handleNameKeyDown}
@@ -554,7 +554,7 @@ const RegionLayer = ({
             className={`windrose-floating-bar-btn${regionName.trim() ? ' is-active' : ''}`}
             style={{ cursor: regionName.trim() ? 'pointer' : 'default' }}
           >
-            OK
+            Save
           </button>
           <button
             onClick={handleCancelName}

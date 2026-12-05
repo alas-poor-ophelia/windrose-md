@@ -566,9 +566,9 @@ type SettingsAction =
 // ===========================================
 
 const GRID_DENSITY_PRESETS: Record<Exclude<GridDensityKey, 'custom'>, GridDensityPreset> = {
-  sparse: { columns: 12, label: 'Sparse (~12 columns)', description: 'Regional scale' },
-  medium: { columns: 24, label: 'Medium (~24 columns)', description: 'Dungeon scale' },
-  dense:  { columns: 48, label: 'Dense (~48 columns)', description: 'Tactical scale' }
+  sparse: { columns: 12, label: 'Sparse (about 12 columns)', description: 'Largest hexes' },
+  medium: { columns: 24, label: 'Medium (about 24 columns)', description: 'Medium hexes' },
+  dense:  { columns: 48, label: 'Dense (about 48 columns)', description: 'Smallest hexes' }
 };
 
 // ===========================================

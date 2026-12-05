@@ -186,7 +186,7 @@ describe('mount: state rules', () => {
     fv.files.delete(res.indexFile);
     putFile(fv, `${FOLDER}/index/ffffffffffffffff.wridx`, bytes);
     expect(await mountBundleFolder(fv.app, FOLDER)).toBe('unmounted-corrupt');
-    expect(getBundleStateInfo(FOLDER)?.reason).toBe('index-hash-mismatch');
+    expect(getBundleStateInfo(FOLDER)?.reason).toBe('its index files are damaged');
   });
 });
 

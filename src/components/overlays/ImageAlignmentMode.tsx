@@ -315,7 +315,7 @@ function ImageAlignmentMode({ isActive, offsetX, offsetY, onOffsetChange, onAppl
         >
           <span style={{ fontSize: '16px' }}>📍</span>
           <span style={{ fontSize: '14px', fontWeight: '500', color: 'var(--text-normal)' }}>
-            Image Alignment
+            Align image
           </span>
         </div>
         
@@ -369,14 +369,14 @@ function ImageAlignmentMode({ isActive, offsetX, offsetY, onOffsetChange, onAppl
           {onGridSizeChange && (
             <div style={{ marginBottom: '16px' }}>
               <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>
-                Background Grid Size (px)
+                Background grid size (px)
               </label>
               <input
                 type="number"
                 value={gridSize ?? ''}
                 min="1"
                 onChange={handleGridSizeChange}
-                placeholder="e.g. 140"
+                placeholder="140"
                 style={{
                   width: '100%',
                   padding: '6px 8px',
@@ -400,9 +400,9 @@ function ImageAlignmentMode({ isActive, offsetX, offsetY, onOffsetChange, onAppl
             }}
           >
             <div style={{ fontSize: '11px', color: 'var(--text-muted)', lineHeight: '1.5' }}>
-              <div style={{ marginBottom: '4px' }}>• Drag image to reposition</div>
-              <div style={{ marginBottom: '4px' }}>• Arrow keys: 1px nudge</div>
-              <div>• Shift+Arrow: 10px jump</div>
+              <div style={{ marginBottom: '4px' }}>• Drag the image to move it</div>
+              <div style={{ marginBottom: '4px' }}>• Arrow keys: move 1 px</div>
+              <div>• Shift+arrow keys: move 10 px</div>
             </div>
           </div>
           

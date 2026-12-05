@@ -145,7 +145,7 @@ const ObjectLayer = ({
     const zoom = mapData.viewState?.zoom ?? 1.0;
     const layerId = mapData.activeLayerId ?? activeLayer?.id ?? 'layer_001';
 
-    let displayText = 'Map Location';
+    let displayText = 'Map location';
     let x = 0;
     let y = 0;
 

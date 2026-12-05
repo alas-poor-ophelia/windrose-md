@@ -495,7 +495,7 @@ async function exportMapAsImage(
   const exportLayers = getExportLayers(mapData, options.layers);
 
   if (exportLayers.length === 0) {
-    throw new Error('No layers selected to export');
+    throw new Error('Select at least one layer to export.');
   }
 
   // Objects, text labels and fog always come from the active layer. When the
@@ -533,7 +533,7 @@ async function exportMapAsImage(
 
   let frame = frameAt(deepLevel);
   if (!frame) {
-    throw new Error('No content to export');
+    throw new Error('Nothing to export. There is nothing to draw on the selected layers.');
   }
   // The caps can pull the zoom below the deepest rung's crossing; then paint the
   // rung that zoom activates, never a finer one whose cells are sub-pixel and
@@ -561,7 +561,7 @@ async function exportMapAsImage(
   const ctx = canvas.getContext('2d');
   
   if (!ctx) {
-    throw new Error('Failed to create canvas context');
+    throw new Error('Could not create the image. The map may be too large to export.');
   }
   
   // Render map to canvas
@@ -582,7 +582,7 @@ async function exportMapAsImage(
       if (blob) {
         resolve(blob);
       } else {
-        reject(new Error('Failed to create image blob'));
+        reject(new Error('Could not create the image. The map may be too large to export.'));
       }
     }, 'image/png');
   });

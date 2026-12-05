@@ -13,9 +13,9 @@ interface PluginLike {
 }
 
 const TAB_CONFIG: { type: PackType; label: string }[] = [
-  { type: 'object-pack', label: 'Object Packs' },
-  { type: 'fog-pack', label: 'Fog of War' },
-  { type: 'travel-pack', label: 'Travel Packs' },
+  { type: 'object-pack', label: 'Object packs' },
+  { type: 'fog-pack', label: 'Fog textures' },
+  { type: 'travel-pack', label: 'Travel packs' },
 ];
 
 class ContentPackBrowserModal extends Modal {
@@ -38,7 +38,7 @@ class ContentPackBrowserModal extends Modal {
     contentEl.empty();
     contentEl.addClass('windrose-content-pack-modal');
 
-    contentEl.createEl('h2', { text: 'Content packs' });
+    contentEl.createEl('h2', { text: 'Content library' });
 
     const tabBar = contentEl.createDiv({ cls: 'windrose-content-pack-tabs' });
     for (const tab of TAB_CONFIG) {
@@ -123,7 +123,7 @@ class ContentPackBrowserModal extends Modal {
     const container = this.listContainer;
     container.empty();
 
-    container.createDiv({ cls: 'windrose-content-pack-loading', text: 'Loading content packs...' });
+    container.createDiv({ cls: 'windrose-content-pack-loading', text: 'Loading the content library…' });
 
     try {
       await this.validateInstalledPacks();
@@ -135,7 +135,7 @@ class ContentPackBrowserModal extends Modal {
       if (packs.length === 0) {
         container.createDiv({
           cls: 'windrose-content-pack-empty',
-          text: 'No packs available in this category.',
+          text: 'No packs to show. The content library has none of this kind yet, or it could not be reached. Check your internet connection.',
         });
         return;
       }
@@ -147,7 +147,7 @@ class ContentPackBrowserModal extends Modal {
       container.empty();
       container.createDiv({
         cls: 'windrose-content-pack-error',
-        text: 'Failed to load content packs. Check your internet connection.',
+        text: 'Could not load the content library. Check your internet connection and try again.',
       });
     }
   }
@@ -195,7 +195,7 @@ class ContentPackBrowserModal extends Modal {
   }
 
   private async installPack(pack: RegistryPack, btn: HTMLElement): Promise<void> {
-    btn.textContent = 'Installing...';
+    btn.textContent = 'Installing…';
     btn.addClass('windrose-content-pack-btn-disabled');
     (btn as HTMLButtonElement).disabled = true;
 
@@ -215,7 +215,7 @@ class ContentPackBrowserModal extends Modal {
       btn.textContent = 'Install';
       btn.removeClass('windrose-content-pack-btn-disabled');
       (btn as HTMLButtonElement).disabled = false;
-      new Notice('Failed to install ' + pack.name + '. Check the console for details.');
+      new Notice('Could not install "' + pack.name + '". See the developer console for details.');
       console.error('[Windrose] Pack install failed:', err);
     }
   }

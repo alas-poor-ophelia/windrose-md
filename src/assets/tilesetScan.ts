@@ -31,9 +31,9 @@ const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp']);
 const SERVING_STATES = new Set<BundleState>(['mounted', 'partial']);
 
 const STATE_LABELS: Partial<Record<BundleState, string>> = {
-  'unmounted-corrupt': 'corrupt index',
-  'unsupported-version': 'unsupported bundle version',
-  'not-on-device': 'bundle files not on this device yet',
+  'unmounted-corrupt': 'its files are damaged',
+  'unsupported-version': 'it needs a newer version of Windrose',
+  'not-on-device': 'its files are not on this device yet',
 };
 
 /** Label for `index-missing`: a marker and shards but no committed index (an import that did not finish). */
@@ -158,7 +158,7 @@ async function walkTilesetFolder(app: App, folderPath: string): Promise<TileEntr
       noticedDuplicateIds.add(normalizedFolder);
       console.warn(`[tilesetScan] Tile bundle in ${normalizedFolder} repeats stored ids; later entries skipped`, duplicates);
       const more = duplicates.length > 1 ? ` and ${duplicates.length - 1} more` : '';
-      new Notice(`Tile bundle in ${normalizedFolder} repeats the tile id "${duplicates[0]}"${more}; the later entries were skipped.`);
+      new Notice(`Tile bundle in ${normalizedFolder} lists the tile ID "${duplicates[0]}"${more} more than once. Only the first tile with each ID was loaded.`);
     }
   }
 

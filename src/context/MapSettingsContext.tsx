@@ -493,7 +493,7 @@ const MapSettingsProvider: FunctionComponent<MapSettingsProviderProps> = ({
   const hasWeatherTab = weatherZones != null;
   const tabs = useMemo<SettingsTab[]>(() => {
     const baseTabs: SettingsTab[] = [{ id: 'appearance', label: 'Appearance' }];
-    if (mapType === 'hex') baseTabs.push({ id: 'hexgrid', label: 'Hex Grid' });
+    if (mapType === 'hex') baseTabs.push({ id: 'hexgrid', label: 'Hex grid' });
     if (mapType === 'grid') baseTabs.push({ id: 'gridbackground', label: 'Background' });
     baseTabs.push({ id: 'measurement', label: 'Measurement' });
     if (hasWeatherTab) baseTabs.push({ id: 'weather', label: 'Weather' });
@@ -749,7 +749,7 @@ const MapSettingsProvider: FunctionComponent<MapSettingsProviderProps> = ({
       : { kind: 'keep' };
     onSave(mapSettings, state.preferences, mapType === 'hex' ? state.hexBounds : null, backgroundImageData, calculatedHexSize, forceDelete, weatherSave, ladderPatch);
     if (ladderPatch.kind !== 'remove' && ladderPatch.mRefused === true) {
-      new Notice('Child hexes per parent edge cannot change once a map has detail content; the other settings were saved.');
+      new Notice('The subdivision per level cannot change once a map has content on deeper levels. The other settings were saved.');
     }
     onClose();
   };

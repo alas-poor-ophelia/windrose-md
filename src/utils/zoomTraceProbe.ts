@@ -64,7 +64,7 @@ async function recordZoomTrace(app: App): Promise<void> {
     return;
   }
   w.__windroseZoomTrace = { startedAt: performance.now(), dropped: 0, entries: [] };
-  new Notice(`Zoom trace armed for ${TRACE_DURATION_MS / 1000}s — perform the gesture now.`);
+  new Notice(`Zoom trace armed for ${TRACE_DURATION_MS / 1000}s. Perform the gesture now.`);
 
   await new Promise((resolve) => window.setTimeout(resolve, TRACE_DURATION_MS));
 

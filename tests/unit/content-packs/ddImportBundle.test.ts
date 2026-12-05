@@ -350,7 +350,7 @@ describe('runDdImport into a tile bundle', () => {
 			{ path: `${PACK}/textures/objects/Empty.png`, data: new Uint8Array(0) },
 			{ path: `${PACK}/textures/objects/Junk.png`, data: new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9]) },
 		], plugin);
-		expect(res.error).toBe('no texture could be bundled');
+		expect(res.error).toBe('none of the pack\'s images could be stored in the tile bundle');
 		expect(res.skipped.map(x => x.key).sort()).toEqual(['objects/Empty.png', 'objects/Junk.png']);
 		expect(plugin.settings.tilesetFolders).toEqual([]);
 		expect(plugin.settings.installedContentPacks).toEqual([]);

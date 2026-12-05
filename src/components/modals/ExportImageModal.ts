@@ -31,11 +31,11 @@ interface ExportImageModalConfig {
 
 /** Content categories the export renderer honours, in display order */
 const CONTENT_TOGGLES: { key: keyof LayerVisibility; name: string; desc: string; hexOnly: boolean }[] = [
-  { key: 'grid', name: 'Grid', desc: 'Draw the grid lines behind the map', hexOnly: false },
-  { key: 'objects', name: 'Objects', desc: 'Include placed objects', hexOnly: false },
-  { key: 'textLabels', name: 'Text labels', desc: 'Include text labels', hexOnly: false },
-  { key: 'regions', name: 'Regions', desc: 'Include named region fills', hexOnly: true },
-  { key: 'outlines', name: 'Outlines', desc: 'Include drawn outline shapes', hexOnly: true }
+  { key: 'grid', name: 'Grid', desc: 'Draw the grid lines behind the map.', hexOnly: false },
+  { key: 'objects', name: 'Objects', desc: 'Include placed objects.', hexOnly: false },
+  { key: 'textLabels', name: 'Text labels', desc: 'Include text labels.', hexOnly: false },
+  { key: 'regions', name: 'Regions', desc: 'Include named region fills.', hexOnly: true },
+  { key: 'outlines', name: 'Outlines', desc: 'Include drawn outline shapes.', hexOnly: true }
 ];
 
 /**
@@ -105,7 +105,7 @@ class ExportImageModal extends Modal {
         .setDesc('The level to draw. Deeper levels show finer detail and make a larger image.')
         .addDropdown(dropdown => {
           for (let level = 0; level <= levels.deepest; level++) {
-            dropdown.addOption(String(level), level === levels.current ? `L${level} (current)` : `L${level}`);
+            dropdown.addOption(String(level), level === levels.current ? `Level ${level} (current)` : `Level ${level}`);
           }
           dropdown.setValue(String(this.level ?? levels.deepest));
           dropdown.onChange(value => { this.level = Number(value); });
@@ -119,7 +119,7 @@ class ExportImageModal extends Modal {
     for (const layer of layers) {
       new Setting(contentEl)
         .setName(exportLayerName(this.mapData, layer))
-        .setDesc('Include this layer, and the opacity it is drawn at')
+        .setDesc('The toggle includes this layer. The slider sets its opacity in the image.')
         .addSlider(slider => {
           slider.setLimits(10, 100, 5);
           slider.setValue(Math.round((this.opacities.get(layer.id) ?? 1) * 100));

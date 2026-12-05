@@ -44,13 +44,13 @@ interface BundleNotice {
 /** Registry reason: the index loaded but shard files it lists are absent (not damaged). */
 const SHARDS_MISSING = 'shards-missing';
 
-const NOT_SYNCED_MESSAGE = "This pack's bundle files have not synced to this device. In Sync settings, turn on Sync all other types.";
+const NOT_SYNCED_MESSAGE = 'This pack\'s bundle files have not synced to this device. In the Sync settings, turn on "Sync all other types".';
 
 /** `index-missing` with the marker present: a bundle write on this device stopped before its commit point. */
-const INCOMPLETE_MESSAGE = 'Tile bundle is incomplete (bundling did not finish). Bundle the folder again, or re-import the pack, to complete it.';
+const INCOMPLETE_MESSAGE = 'Tile bundle is incomplete (bundling did not finish). To complete it, select Resume bundling in the tile set settings, or re-import the pack.';
 
 /** `partial` because some shards have not arrived: the rest of the pack is served. */
-const PARTLY_SYNCED_MESSAGE = "Some of this pack's bundle files have not synced to this device, so some of its tiles are missing. In Sync settings, turn on Sync all other types.";
+const PARTLY_SYNCED_MESSAGE = 'Some of this pack\'s bundle files have not synced to this device, so some of its tiles are missing. In the Sync settings, turn on "Sync all other types".';
 
 function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
@@ -74,7 +74,7 @@ function formatBundleBadge(info: BundleStateLike | null, counts: BundleBadgeCoun
         ? ` (${counts.modes[0]})` : '';
       let line = `Bundled${mode}: ${plural(counts.tiles ?? 0, 'tile', 'tiles')}`;
       if (counts.shards != null) {
-        line += ` in ${plural(counts.shards.count, 'shard', 'shards')}, ${formatMegabytes(counts.shards.bytes)}`;
+        line += ` in ${plural(counts.shards.count, 'bundle file', 'bundle files')}, ${formatMegabytes(counts.shards.bytes)}`;
       }
       if (info.state === 'partial') {
         line += info.reason === SHARDS_MISSING ? ' (some files not on this device yet)' : ' (some tiles unreadable)';
@@ -91,9 +91,9 @@ function formatBundleBadge(info: BundleStateLike | null, counts: BundleBadgeCoun
       }
       return 'Bundle not on this device yet';
     case 'unmounted-corrupt':
-      return `Bundle could not be loaded (${info.reason !== '' ? info.reason : 'corrupt index'})`;
+      return `Bundle could not be loaded (${info.reason !== '' ? info.reason : 'its files are damaged'})`;
     case 'unsupported-version':
-      return 'Bundle needs a newer plugin version';
+      return 'Bundle needs a newer version of Windrose';
   }
 }
 
@@ -133,8 +133,8 @@ function collectBundleNotices(
       notices.push({ folder, kind: 'not-on-device', title: folder, message: NOT_SYNCED_MESSAGE });
     } else if (info.state === 'unmounted-corrupt' || info.state === 'unsupported-version') {
       const reason = info.state === 'unsupported-version'
-        ? 'needs a newer plugin version'
-        : (info.reason !== '' ? info.reason : 'corrupt index');
+        ? 'it needs a newer version of Windrose'
+        : (info.reason !== '' ? info.reason : 'its files are damaged');
       notices.push({ folder, kind: 'failed', title: null, message: `Tile bundle in ${folder} could not be loaded (${reason}).` });
     }
   }
@@ -163,34 +163,34 @@ function shouldShowBundleNotice(opts: {
 
 /** Confirm-modal question before "Bundle folder" (files = loose image count). */
 function bundleFolderConfirmMessage(files: number | null): string {
-  return `Bundle ${files == null ? 'the images in this folder' : plural(files, 'file', 'files')} into a few shard files? The images keep working exactly as before. ` +
-    'The loose files are moved to the trash only after every one has been read back byte-identical from the bundle.';
+  return `Bundle ${files == null ? 'the images in this folder' : plural(files, 'file', 'files')} into a few large bundle files? The tiles keep working exactly as before. ` +
+    'Each loose image file is moved to the trash only after Windrose has read it back from the bundle and confirmed that the copy is identical.';
 }
 
 /** Completion sentence for a "Bundle folder" run (or its refusal). */
 function formatBundleFolderResult(result: BundleFolderResult): string {
   if (result.status === 'refused') return result.message;
   let text = `Bundled ${plural(result.bundled, 'tile', 'tiles')} in ${result.folder} into ` +
-    `${plural(result.shards, 'shard', 'shards')} (${formatMegabytes(result.bytes)}).`;
+    `${plural(result.shards, 'bundle file', 'bundle files')} (${formatMegabytes(result.bytes)}).`;
   const skipped = result.skipped.length;
-  if (skipped > 0) text += ` Left out ${plural(skipped, 'file', 'files')} that could not be read (see developer console).`;
-  if (result.replaced > 0) text += ` Replaced ${plural(result.replaced, 'loose file', 'loose files')} with the bundle.`;
+  if (skipped > 0) text += ` Left out ${plural(skipped, 'file', 'files')} that could not be read. See the developer console for details.`;
+  if (result.replaced > 0) text += ` Moved ${plural(result.replaced, 'loose file', 'loose files')} to the trash because the bundle now holds identical copies.`;
   const kept = result.kept.length;
   if (kept > 0) {
-    text += ` Kept ${plural(kept, 'loose file', 'loose files')} the bundle does not replace with identical bytes (see developer console).`;
+    text += ` Kept ${plural(kept, 'loose file', 'loose files')} that the bundle could not safely replace. See the developer console for details.`;
   }
   if (result.keptPermanentDelete > 0) {
-    text += ` Kept ${plural(result.keptPermanentDelete, 'loose file', 'loose files')} because your trash setting deletes files permanently; ` +
-      'remove them yourself once the bundle looks right.';
+    text += ` Kept ${plural(result.keptPermanentDelete, 'loose file', 'loose files')} because your trash setting deletes files permanently. ` +
+      'Delete them yourself once the bundle looks right.';
   }
   return text;
 }
 
 /** Confirm-modal question before "Compact bundle". */
 function compactBundleConfirmMessage(folder: string): string {
-  return `Compact ${folder}? Large images are re-encoded as smaller WebP (small images stay exact). ` +
-    'This is one-way: the exact bytes are moved to the trash after the compact copy is verified. ' +
-    'Re-import the pack to get them back.';
+  return `Compact ${folder}? Large images are re-encoded as smaller WebP files, which changes their pixels slightly. Small images stay exact. ` +
+    'This cannot be reversed: the exact copies are moved to the trash once the compact copy has been checked. ' +
+    'To get them back, re-import the pack.';
 }
 
 /** Completion sentence for a "Compact bundle" run (or its refusal). */
@@ -200,7 +200,7 @@ function formatCompactBundleResult(result: CompactBundleResult): string {
   let text: string;
   if (!result.retired) {
     text = `Wrote a compact copy of ${result.folder} (${counts}), but kept the exact copy because ${result.keptReason}. ` +
-      'The exact copy still serves every tile (see developer console).';
+      'Every tile still loads from the exact copy. See the developer console for details.';
   } else {
     const saved = Math.max(0, result.bytesBefore - result.bytesAfter);
     text = `Compacted ${result.folder}: ${counts}, saved ${formatMegabytes(saved)} (now ${formatMegabytes(result.bytesAfter)}).`;
@@ -210,7 +210,7 @@ function formatCompactBundleResult(result: CompactBundleResult): string {
 
 /** Confirm-modal question before "Unbundle" (images = served entries). */
 function unbundleConfirmMessage(images: number, compact: boolean): string {
-  let text = `Write the ${plural(images, 'image', 'images')} of this bundle back as loose files and move the bundle files to the trash?`;
+  let text = `Write the ${plural(images, 'image', 'images')} in this bundle back to the folder as loose files, then move the bundle files to the trash?`;
   if (compact) text += ' This bundle is compact: the files will be the re-encoded copies, not the original pack images.';
   return text;
 }
@@ -224,19 +224,19 @@ function formatUnbundleResult(result: UnbundleResult): string {
     text = `Unbundled ${result.folder}: ${written}, bundle files moved to the trash.`;
   } else if (result.keptPermanentDelete) {
     text = `Unbundled ${result.folder}: ${written}. The bundle files were left in place because your trash setting deletes files permanently. ` +
-      "When the loose files look right, delete the folder's bundle.wrbundle file and its index, shards and thumbs folders.";
+      "When the loose files look right, delete the folder's bundle.wrbundle file and its index, shards, and thumbs folders.";
   } else if (result.idMismatches.length > 0) {
-    text = `Unbundled ${result.folder}: ${written}. Kept the bundle: ` +
-      `${plural(result.idMismatches.length, 'tile', 'tiles')} would get different ids as loose files (see developer console).`;
+    text = `Unbundled ${result.folder}: ${written}. Kept the bundle because ` +
+      `${plural(result.idMismatches.length, 'tile', 'tiles')} would get a different ID when read from loose files, and maps find placed tiles by ID. See the developer console for details.`;
   } else {
     text = `Unbundled ${result.folder}: ${written}, bundle files kept.`;
   }
-  if (result.identical > 0) text += ` ${plural(result.identical, 'file was', 'files were')} already there with the same bytes.`;
-  if (result.conflicts.length > 0) text += ` Kept ${plural(result.conflicts.length, 'conflicting file', 'conflicting files')} (see developer console).`;
-  if (result.failed.length > 0) text += ` Could not export ${plural(result.failed.length, 'image', 'images')} (see developer console).`;
-  if (result.newSegment) text += ' New bundle files arrived during the run (sync); unbundle again to export them.';
+  if (result.identical > 0) text += ` ${plural(result.identical, 'file was', 'files were')} already there with identical content.`;
+  if (result.conflicts.length > 0) text += ` Left ${plural(result.conflicts.length, 'existing file', 'existing files')} untouched because the content differs from the bundle. See the developer console for details.`;
+  if (result.failed.length > 0) text += ` Could not export ${plural(result.failed.length, 'image', 'images')}. See the developer console for details.`;
+  if (result.newSegment) text += ' New bundle files arrived through Sync during the run. Unbundle again to export them.';
   if (result.trashFailed > 0) {
-    text += ` Could not move ${plural(result.trashFailed, 'bundle file', 'bundle files')} to the trash; the bundle still serves its tiles.`;
+    text += ` Could not move ${plural(result.trashFailed, 'bundle file', 'bundle files')} to the trash. The tiles still load from the bundle.`;
   }
   if (result.compact) text += ' The exported files are the re-encoded copies, not the original pack images.';
   return text;
@@ -247,7 +247,7 @@ function cleanupConfirmMessage(old: readonly BundleOrphan[], young: readonly Bun
   const bytes = [...old, ...young].reduce((n, o) => n + o.size, 0);
   let text = `Found ${plural(old.length + young.length, 'unused bundle file', 'unused bundle files')} (${formatMegabytes(bytes)}). ` +
     'Move the ones older than 7 days to the trash?';
-  if (young.length > 0) text += ` ${young.length} of them ${young.length === 1 ? 'is' : 'are'} younger than 7 days and will be kept.`;
+  if (young.length > 0) text += ` ${young.length} of them ${young.length === 1 ? 'is' : 'are'} less than 7 days old and will be kept.`;
   return text;
 }
 
@@ -257,9 +257,9 @@ function formatCleanupResult(result: BundleCleanupResult): string {
   const bytes = result.trashed.reduce((n, o) => n + o.size, 0);
   let text = `Cleaned up ${result.folder}: moved ${plural(result.trashed.length, 'unused bundle file', 'unused bundle files')} ` +
     `(${formatMegabytes(bytes)}) to the trash.`;
-  if (result.keptYoung.length > 0) text += ` Kept ${plural(result.keptYoung.length, 'file', 'files')} younger than 7 days.`;
-  if (result.failed.length > 0) text += ` Could not move ${plural(result.failed.length, 'file', 'files')} (see developer console).`;
-  if (result.stopped === true) text += ' Stopped early because new bundle files arrived during the clean-up; run it again later.';
+  if (result.keptYoung.length > 0) text += ` Kept ${plural(result.keptYoung.length, 'file', 'files')} less than 7 days old.`;
+  if (result.failed.length > 0) text += ` Could not move ${plural(result.failed.length, 'file', 'files')}. See the developer console for details.`;
+  if (result.stopped === true) text += ' Stopped early because new bundle files arrived during the clean-up. Run it again later.';
   return text;
 }
 

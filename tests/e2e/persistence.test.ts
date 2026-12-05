@@ -173,7 +173,7 @@ test("Rectangle fill creates multiple cells in data", async ({ page }) => {
   await waitForToolPalette(page);
 
   // Select rectangle tool (look for it by title to be precise)
-  const rectToolBtn = page.locator('.windrose-tool-btn[aria-label*="Rectangle"]');
+  const rectToolBtn = page.locator('.windrose-tool-btn[aria-label*="Fill rectangle"]');
   await rectToolBtn.waitFor({ state: "visible", timeout: 5000 });
   await rectToolBtn.click();
   await page.waitForTimeout(100);

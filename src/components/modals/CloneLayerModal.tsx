@@ -35,10 +35,10 @@ function openNativeCloneLayerModal(options: {
 
       override onOpen(): void {
         const { contentEl, titleEl } = this;
-        titleEl.setText(`Clone Layer: ${layerName}`);
+        titleEl.setText(`Clone layer "${layerName}"`);
 
         contentEl.createEl('p', {
-          text: 'Choose what to include in the cloned layer:'
+          text: 'Clone everything on the layer, or only the map itself, without its objects, text labels, and fog of war.'
         });
 
         const buttonContainer = contentEl.createDiv({ cls: 'modal-button-container' });
@@ -93,10 +93,10 @@ const CloneLayerModal = ({
   return (
     <div className="windrose-modal-overlay" onClick={onCancel}>
       <div className="windrose-modal-content" onClick={handleModalClick}>
-        <h3 className="windrose-modal-title">{`Clone Layer: ${layerName}`}</h3>
+        <h3 className="windrose-modal-title">{`Clone layer "${layerName}"`}</h3>
 
         <p style={{ margin: '0 0 16px 0' }}>
-          Choose what to include in the cloned layer:
+          {'Clone everything on the layer, or only the map itself, without its objects, text labels, and fog of war.'}
         </p>
 
         <div className="windrose-modal-buttons">
@@ -110,13 +110,13 @@ const CloneLayerModal = ({
             className="windrose-modal-btn"
             onClick={() => onClone('mapOnly')}
           >
-            Map Only
+            Map only
           </button>
           <button
             className="windrose-modal-btn windrose-modal-btn-submit"
             onClick={() => onClone('all')}
           >
-            Clone All
+            Clone all
           </button>
         </div>
       </div>

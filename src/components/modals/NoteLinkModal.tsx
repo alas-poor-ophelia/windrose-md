@@ -37,9 +37,9 @@ function openNativeNoteLinkModal(app: App, options: OpenNativeNoteLinkModalOptio
     } = options;
 
     const objectTypeLabel = ((): string => {
-      if (objectType == null || objectType === '') return 'Object';
+      if (objectType == null || objectType === '') return 'this item';
       const type = getObjectType(objectType);
-      return type != null ? type.label : 'Object';
+      return type != null ? type.label : 'this item';
     })();
 
     let noteCache: NoteIndexEntry[] | null = null;
@@ -51,15 +51,15 @@ function openNativeNoteLinkModal(app: App, options: OpenNativeNoteLinkModalOptio
 
       override onOpen(): void {
         const { contentEl, titleEl } = this;
-        titleEl.setText(`Link Note to ${objectTypeLabel}`);
+        titleEl.setText(`Link note to ${objectTypeLabel}`);
 
         const displayName = getDisplayNameFromPath(currentNotePath);
 
         new Setting(contentEl)
-          .setName('Note name')
+          .setName('Note')
           .addSearch(search => {
             this.inputEl = search.inputEl;
-            search.setPlaceholder('Type to search notes...');
+            search.setPlaceholder('Search notes');
             if (displayName !== '') {
               search.setValue(displayName);
             }

@@ -74,7 +74,7 @@ interface CanvasCornerControlsProps {
 const CanvasCornerControls = ({ mapData, onCompassClick, block, showStandaloneCompass }: CanvasCornerControlsProps): VNode => {
   const north = mapData.northDirection ?? 0;
   const wind = useCompassWind(mapData);
-  const standaloneTitle = `North: ${north}° — Click to rotate` + (wind != null ? `\n${wind.label}` : '');
+  const standaloneTitle = `North is at ${north}°. Click to rotate.` + (wind != null ? `\n${wind.label}` : '');
   return (
     <>
       {block != null && (

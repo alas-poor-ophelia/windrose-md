@@ -196,7 +196,7 @@ async function retireLooseImages(
     const names = kept.slice(0, 3).map(k => k.path.split('/').pop() ?? k.path);
     const more = kept.length > 3 ? ', and more' : '';
     new Notice(
-      `Windrose: kept ${kept.length} loose ${kept.length === 1 ? 'file' : 'files'} the new bundle does not replace ` +
+      `Windrose: kept ${kept.length} loose ${kept.length === 1 ? 'file' : 'files'} that the new bundle could not safely replace ` +
       `(${names.join(', ')}${more}). See the developer console for details.`,
       10_000,
     );

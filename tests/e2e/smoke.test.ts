@@ -101,7 +101,7 @@ test("Diagonal fill tool can be selected and clicks register", async ({ page }) 
   await waitForToolPalette(page);
 
   // Select the diagonal fill tool from the rectangle sub-menu
-  await selectSubTool(page, "Rectangle", "Diagonal Fill");
+  await selectSubTool(page, "Fill rectangle", "Diagonal fill");
 
   // Verify the tool button shows as active (the diagonal fill icon should be visible)
   const activeToolBtn = page.locator('.windrose-tool-btn.windrose-tool-btn-active');
@@ -169,7 +169,7 @@ test("Diagonal fill tool shows preview overlay on valid diagonal", async ({ page
   }
 
   // Now select the diagonal fill tool
-  await selectSubTool(page, "Rectangle", "Diagonal Fill");
+  await selectSubTool(page, "Fill rectangle", "Diagonal fill");
   await page.waitForTimeout(200);
 
   // Click near the first cell's corner to start the diagonal fill
@@ -319,7 +319,7 @@ test("Object rotation via toolbar button rotates 45 degrees", async ({ page }) =
   await waitForContainer(page);
   await waitForToolPalette(page);
 
-  const addObjectBtn = page.locator('.windrose-tool-btn[aria-label*="Add Object"]');
+  const addObjectBtn = page.locator('.windrose-tool-btn[aria-label*="Add object"]');
   await addObjectBtn.click();
   await page.waitForTimeout(200);
 
@@ -361,7 +361,7 @@ test("Object rotation via R key rotates 45 degrees", async ({ page }) => {
   await waitForContainer(page);
   await waitForToolPalette(page);
 
-  const addObjectBtn = page.locator('.windrose-tool-btn[aria-label*="Add Object"]');
+  const addObjectBtn = page.locator('.windrose-tool-btn[aria-label*="Add object"]');
   await addObjectBtn.click();
   await page.waitForTimeout(200);
 

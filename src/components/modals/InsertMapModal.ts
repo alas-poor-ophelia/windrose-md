@@ -65,7 +65,7 @@ export class InsertMapModal extends Modal {
       .setDesc('A display name for this map (can be left blank)')
       .addText(text => {
         text
-          .setPlaceholder('E.g., goblin cave level 1')
+          .setPlaceholder('Goblin cave, level 1')
           .onChange(value => { this.mapName = value; });
         if (!hasExisting) {
           window.setTimeout(() => text.inputEl.focus(), 10);

@@ -37,8 +37,8 @@ class ColorEditModal extends Modal {
 
     contentEl.createEl('h2', {
       text: isEdit
-        ? (isBuiltIn ? `Edit: ${this.existingColor?.label ?? ''}` : 'Edit Custom Color')
-        : 'Add Custom Color'
+        ? (isBuiltIn ? `Edit color: ${this.existingColor?.label ?? ''}` : 'Edit custom color')
+        : 'Add custom color'
     });
 
     // Get original built-in values if editing a built-in
@@ -56,7 +56,7 @@ class ColorEditModal extends Modal {
 
     new Setting(contentEl)
       .setName('Color')
-      .setDesc('Choose the color value')
+      .setDesc('Pick a color, or type a six-digit hex code.')
       .addColorPicker(picker => picker
         .setValue(colorValue)
         .onChange((value: string) => {
@@ -80,9 +80,9 @@ class ColorEditModal extends Modal {
     // Label input
     new Setting(contentEl)
       .setName('Label')
-      .setDesc('Display name for this color')
+      .setDesc('Name shown for this color in the color picker.')
       .addText(text => text
-        .setPlaceholder('E.g., ocean blue')
+        .setPlaceholder('Ocean blue')
         .setValue(labelValue)
         .onChange((value: string) => {
           labelValue = value;
@@ -91,7 +91,7 @@ class ColorEditModal extends Modal {
     // Opacity slider
     const opacitySetting = new Setting(contentEl)
       .setName('Opacity')
-      .setDesc('Default opacity when selecting this color');
+      .setDesc('Opacity applied when you select this color.');
 
     const opacityContainer = opacitySetting.controlEl.createDiv({ cls: 'windrose-opacity-control' });
     const opacitySlider = opacityContainer.createEl('input', {
@@ -129,11 +129,11 @@ class ColorEditModal extends Modal {
     saveBtn.addEventListener('click', () => {
       // Validate
       if (!labelValue.trim()) {
-        new Notice('Please enter a label for this color.');
+        new Notice('Enter a label for this color.');
         return;
       }
       if (!/^#[0-9A-Fa-f]{6}$/.test(colorValue)) {
-        new Notice('Please enter a valid hex color (e.g., #4a9eff)');
+        new Notice('Enter a six-digit hex color, such as #4a9eff.');
         return;
       }
 

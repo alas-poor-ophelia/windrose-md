@@ -168,7 +168,7 @@ async function waitForHexInstance(page: any): Promise<void> {
  */
 async function optInDetailLevels(page: any): Promise<void> {
   await openSettingsModal(page);
-  await page.locator('.windrose-settings-tab:has-text("Hex Grid")').click();
+  await page.locator('.windrose-settings-tab:has-text("Hex grid")').click();
   const modal = page.locator(".windrose-settings-modal");
   const toggle = modal.locator('.setting-item:has-text("Enable detail levels") .checkbox-container').first();
   await toggle.waitFor({ state: "visible", timeout: 5000 });
@@ -176,7 +176,7 @@ async function optInDetailLevels(page: any): Promise<void> {
   const confirm = page.locator(".modal:has-text('Enable detail levels?')");
   await confirm.waitFor({ state: "visible", timeout: 5000 });
   await confirm.locator("button", { hasText: "Enable" }).click();
-  await modal.getByText("Child hexes per parent edge", { exact: false }).first().waitFor({ state: "visible", timeout: 3000 });
+  await modal.getByText("Subdivision per level", { exact: false }).first().waitFor({ state: "visible", timeout: 3000 });
   const saveBtn = page.locator('.modal-button-container .mod-cta, .windrose-modal-btn-submit').first();
   await saveBtn.dispatchEvent("click");
   await page.waitForTimeout(500);
@@ -430,7 +430,7 @@ describe("Lattice ladder phase 6 UI", () => {
       const current = before.chips.filter((c) => c.current);
       expect(current, "exactly one current chip").toHaveLength(1);
       expect(current[0].isButton, "the camera rung is a span, not a button").toBe(false);
-      expect(before.readout).toContain(`level: L${current[0].level}`);
+      expect(before.readout).toContain(`Level ${current[0].level}`);
       expect(before.activeLevel, "instance exposes getActiveLevel").not.toBeNull();
       expect(before.activeLevel).toBe(current[0].level);
 
@@ -441,7 +441,7 @@ describe("Lattice ladder phase 6 UI", () => {
       await page.waitForTimeout(500);
 
       const after = await readOverlay(page);
-      expect(after.readout).toContain(`level: L${target.level}`);
+      expect(after.readout).toContain(`Level ${target.level}`);
       expect(after.chips.find((c) => c.current)?.level).toBe(target.level);
       expect(after.activeLevel, "instance exposes getActiveLevel").not.toBeNull();
       expect(after.activeLevel).toBe(target.level);
@@ -470,7 +470,7 @@ describe("Lattice ladder phase 6 UI", () => {
       expect(cameraLevel, "zoom 8 vs 0.5 must land on different rungs for this test to mean anything").not.toBe(lockedLevel);
       expect(locked.lockPressed).toBe("true");
       expect(locked.lockIsLocked).toBe(true);
-      expect(locked.readout).toContain(`edit: L${lockedLevel}`);
+      expect(locked.readout).toContain(`Editing level ${lockedLevel}`);
       expect(locked.chips.find((c) => c.level === lockedLevel)?.locked).toBe(true);
       expect(locked.activeLevel, "instance exposes getActiveLevel").not.toBeNull();
       expect(locked.activeLevel).toBe(cameraLevel);
@@ -508,12 +508,12 @@ describe("Lattice ladder phase 6 UI", () => {
     await navigateToMap(page, TEST_MAPS.hex);
     await waitForContainer(page);
     await openSettingsModal(page);
-    await page.locator('.windrose-settings-tab:has-text("Hex Grid")').click();
+    await page.locator('.windrose-settings-tab:has-text("Hex grid")').click();
     const modal = page.locator(".windrose-settings-modal");
     // A classic hex map shows only the opt-in toggle; the parameter rows appear
     // once it is switched on and confirmed. Cancel afterwards so no lod block
     // is ever saved.
-    const params = ["Child hexes per parent edge", "Minimum cell size", "Deepest level"];
+    const params = ["Subdivision per level", "Minimum hex size", "Deepest level"];
     expect(await modal.getByText("Enable detail levels", { exact: false }).count(), 'missing "Enable detail levels"').toBeGreaterThan(0);
     expect(await modal.getByText(/ladder|rung/i).count(), "no ladder/rung wording in the modal").toBe(0);
     for (const label of params) {
@@ -540,7 +540,7 @@ describe("Lattice ladder phase 6 UI", () => {
     for (const label of params) {
       expect(await modal.getByText(label, { exact: false }).count(), `missing "${label}" after opt-in`).toBeGreaterThan(0);
     }
-    expect(await modal.getByText("Opens at level", { exact: false }).count(), 'missing "Opens at level" readout').toBeGreaterThan(0);
+    expect(await modal.getByText("opens on level", { exact: false }).count(), 'missing "opens on level" readout').toBeGreaterThan(0);
     await closeSettingsModal(page);
     expect(errors).toHaveLength(0);
   });
@@ -549,19 +549,19 @@ describe("Lattice ladder phase 6 UI", () => {
     const errors = setupErrorTracking(page);
     await gotoLodFixture(page);
     await openSettingsModal(page);
-    await page.locator('.windrose-settings-tab:has-text("Hex Grid")').click();
+    await page.locator('.windrose-settings-tab:has-text("Hex grid")').click();
     const modal = page.locator(".windrose-settings-modal");
     const row = modal.locator('.setting-item:has-text("Enable detail levels")').first();
     await row.waitFor({ state: "visible", timeout: 5000 });
     const toggle = row.locator(".checkbox-container").first();
     expect(await toggle.evaluate((el: Element) => el.classList.contains("is-enabled")), "toggle is on").toBe(true);
     expect(await toggle.evaluate((el: Element) => el.classList.contains("is-disabled")), "toggle is disabled").toBe(true);
-    expect(await row.getByText("content above level 0", { exact: false }).count(), "reason shown").toBeGreaterThan(0);
+    expect(await row.getByText("content on deeper levels", { exact: false }).count(), "reason shown").toBeGreaterThan(0);
 
     // D-4: the child-hexes select is locked, with the reason in its description.
-    const mRow = modal.locator('.setting-item:has-text("Child hexes per parent edge")').first();
+    const mRow = modal.locator('.setting-item:has-text("Subdivision per level")').first();
     expect(await mRow.locator("select").first().isDisabled(), "child hexes select is disabled").toBe(true);
-    expect(await mRow.getByText("cannot change once the map has content above level 0", { exact: false }).count()).toBeGreaterThan(0);
+    expect(await mRow.getByText("cannot change once the map has content on deeper levels", { exact: false }).count()).toBeGreaterThan(0);
     await closeSettingsModal(page);
     expect(errors).toHaveLength(0);
   });
@@ -599,10 +599,10 @@ describe("Lattice ladder phase 6 UI", () => {
       await row.waitFor({ state: "visible", timeout: 3000 });
 
       const select = row.locator("select").first();
-      expect(await select.inputValue(), "Off (classic) is the default").toBe("off");
+      expect(await select.inputValue(), "Off is the default").toBe("off");
       const labels: string[] = await select.locator("option").allTextContents();
-      expect(labels[0]).toBe("Off (classic)");
-      expect(labels.some((l) => /child hexes per edge/.test(l)), "plain preset labels").toBe(true);
+      expect(labels[0]).toBe("Off");
+      expect(labels.some((l) => /hexes across each hex/.test(l)), "plain preset labels").toBe(true);
       expect(labels.some((l) => /m = |ladder/i.test(l)), "no raw m = / ladder labels").toBe(false);
 
       // A preset asks first; Cancel keeps the dialog open and creates nothing.
@@ -709,9 +709,9 @@ describe("Lattice ladder depth authoring (lod-fixture)", () => {
     await page.waitForTimeout(400);
 
     // Area Select is a sub-tool of the select group (ToolPalette.tsx:297-304):
-    // right-click the group button (aria-label from setTooltip, "Select/Move")
+    // right-click the group button (aria-label from setTooltip, "Select and move")
     // and pick it from the .windrose-subtool-menu flyout (ToolPalette.tsx:154-166).
-    await selectSubTool(page, "Select/Move", "Area Select");
+    await selectSubTool(page, "Select and move", "Select area");
     const canvas = page.locator(".windrose-canvas-wrapper canvas").first();
     await canvas.scrollIntoViewIfNeeded();
     const box = await canvas.boundingBox();

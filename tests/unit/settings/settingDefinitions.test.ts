@@ -81,11 +81,11 @@ describe('buildSettingDefinitions', () => {
     expect(rootShape).toEqual([
       'row', // import banner (visible only with cached old data)
       'group:Features',
-      'page:Display & behavior',
+      'page:Display and behavior',
       'page:Color palette',
       'page:Dungeon generation',
       'page:Fog of war',
-      'page:Measurement & travel',
+      'page:Measurement and travel',
       'page:Tile sets',
       'page:Objects',
       'page:Keyboard shortcuts',
@@ -101,12 +101,12 @@ describe('buildSettingDefinitions', () => {
     const named = headings.filter((h): h is string => typeof h === 'string' && h !== '');
     const fixedPrefix = [
       'Features',
-      'Map behavior', 'Color settings', 'Hex map settings',
+      'Map size and behavior', 'Default colors', 'Hex maps',
       'Color palette',
       'Dungeon generation',
       'Fog of war',
       'Distance measurement', 'Travel packs', 'Your travel packs', 'Weather',
-      'Tile sets', 'Tile folders',
+      'Tile sets', 'Your tile sets',
       'Object sets', 'Object customization'
     ];
     expect(named.slice(0, fixedPrefix.length)).toEqual(fixedPrefix);
@@ -123,13 +123,13 @@ describe('buildSettingDefinitions', () => {
     const tab = makeTab({ features: { dungeonGenerator: false, fogOfWar: false, measurement: false, tiles: false } });
     setPlugin({ settings: tab.plugin.settings } as never);
     const defs = buildSettingDefinitions(tab);
-    for (const name of ['Dungeon generation', 'Fog of war', 'Measurement & travel', 'Tile sets']) {
+    for (const name of ['Dungeon generation', 'Fog of war', 'Measurement and travel', 'Tile sets']) {
       const page = pageByName(defs, name);
       const visible = ('visible' in page ? page.visible : undefined) as (() => boolean) | undefined;
       expect(typeof visible, `page "${name}" visible()`).toBe('function');
       expect(visible?.()).toBe(false);
     }
-    for (const name of ['Display & behavior', 'Color palette', 'Objects', 'Keyboard shortcuts']) {
+    for (const name of ['Display and behavior', 'Color palette', 'Objects', 'Keyboard shortcuts']) {
       const page = pageByName(defs, name);
       expect('visible' in page ? page.visible : undefined, `page "${name}" is ungated`).toBeUndefined();
     }
@@ -160,12 +160,12 @@ describe('buildSettingDefinitions', () => {
     const tab = makeTab({ features: { hexMaps: false, dungeonGenerator: false, fogOfWar: false, measurement: false } });
     setPlugin({ settings: tab.plugin.settings } as never);
     const defs = buildSettingDefinitions(tab);
-    for (const heading of ['Hex map settings', 'Dungeon generation', 'Fog of war', 'Distance measurement']) {
+    for (const heading of ['Hex maps', 'Dungeon generation', 'Fog of war', 'Distance measurement']) {
       const group = groupByHeading(defs, heading);
       expect(typeof group.visible).toBe('function');
       expect((group.visible as () => boolean)()).toBe(false);
     }
-    expect(groupByHeading(defs, 'Color settings').visible).toBeUndefined();
+    expect(groupByHeading(defs, 'Default colors').visible).toBeUndefined();
   });
 
   it('shows the blur slider only while soft edges is enabled', () => {
@@ -209,9 +209,9 @@ describe('buildSettingDefinitions', () => {
     });
     const fog = groupByHeading(buildSettingDefinitions(tab), 'Fog of war');
     const names = (fog.items ?? []).map(i => ('name' in i ? i.name : ''));
-    expect(names).toContain('Rolling mist (active)');
+    expect(names).toContain('Rolling mist (in use)');
     expect(names).not.toContain('Some tiles');
-    const row = (fog.items ?? []).find(i => 'name' in i && i.name === 'Rolling mist (active)');
+    const row = (fog.items ?? []).find(i => 'name' in i && i.name === 'Rolling mist (in use)');
     expect(row != null && 'render' in row && typeof row.render === 'function').toBe(true);
   });
 
@@ -236,7 +236,7 @@ describe('buildSettingDefinitions', () => {
     const measurement = groupByHeading(buildSettingDefinitions(tab), 'Distance measurement');
     const dropdown = controlItems(measurement).find(i => i.control.key === 'distanceUnitHex');
     const options = (dropdown?.control as { options: Record<string, string> }).options;
-    expect(options.lg).toBe('lg (pack disabled)');
+    expect(options.lg).toBe('lg (travel pack turned off)');
   });
 
   it('shows the import banner only with cached old data and not dismissed', () => {
@@ -278,8 +278,8 @@ describe('buildSettingDefinitions', () => {
       expect(displayValueOf(makeTab({ tilesetFolders: ['Assets/tiles', '  '] }), 'Tile sets')()).toBe('1 folder');
     });
 
-    it('names the active fog texture, falling back to Default and Custom', () => {
-      expect(displayValueOf(makeTab({ fogOfWarImage: null }), 'Fog of war')()).toBe('Default');
+    it('names the active fog texture, falling back to Solid color and Custom image', () => {
+      expect(displayValueOf(makeTab({ fogOfWarImage: null }), 'Fog of war')()).toBe('Solid color');
       const withPack = makeTab({
         installedContentPacks: [
           { id: 'mist', name: 'Rolling mist', version: '1.0.0', type: 'fog-pack', vaultPath: 'windrose-content/mist' }
@@ -287,7 +287,7 @@ describe('buildSettingDefinitions', () => {
         fogOfWarImage: 'windrose-content/mist/mist.jpg'
       });
       expect(displayValueOf(withPack, 'Fog of war')()).toBe('Rolling mist');
-      expect(displayValueOf(makeTab({ fogOfWarImage: 'some/manual/path.png' }), 'Fog of war')()).toBe('Custom');
+      expect(displayValueOf(makeTab({ fogOfWarImage: 'some/manual/path.png' }), 'Fog of war')()).toBe('Custom image');
     });
 
     it('shows the active object set name with a modified marker', () => {
@@ -402,7 +402,7 @@ describe('feature flag interaction with settingsAccessor', () => {
     const tab = makeTab();
     setPlugin({ settings: tab.plugin.settings } as never);
     const defs = buildSettingDefinitions(tab);
-    const hex = groupByHeading(defs, 'Hex map settings');
+    const hex = groupByHeading(defs, 'Hex maps');
     expect((hex.visible as () => boolean)()).toBe(true);
     tab.plugin.settings.features = { hexMaps: false };
     expect((hex.visible as () => boolean)()).toBe(false);

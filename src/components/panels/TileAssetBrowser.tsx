@@ -441,7 +441,7 @@ const TileAssetBrowser = memo(({
       portal.style.setProperty('left', clampedLeft + 'px');
     }
 
-    label.textContent = hoveredTile.filename + (rotation ? ` (${rotation}°)` : '') + (flipH ? ' [flipped]' : '');
+    label.textContent = hoveredTile.filename + (rotation ? ` (${rotation}°)` : '') + (flipH ? ' (flipped)' : '');
 
     const { app: previewApp, getCachedImage: previewGetCachedImage } = previewInputsRef.current;
     const isHoveredSelected = selectedTilesetId === tileToTilesetIdRef.current.get(hoveredTile.vaultPath) && selectedTileId === hoveredTile.id;
@@ -721,7 +721,7 @@ const TileAssetBrowser = memo(({
     if (filteredTiles.length === 0) {
       rows.push({
         type: 'empty',
-        message: searchFilter !== '' ? 'No matching tiles' : 'No tiles loaded',
+        message: searchFilter !== '' ? 'No matching tiles' : 'No tiles to show. Clear any filters or switch stratum.',
       });
     }
 
@@ -888,13 +888,13 @@ const TileAssetBrowser = memo(({
           ) : (
             <div className="windrose-tile-browser-empty-message">
               <Icon icon="lucide-image" size={24} />
-              <span>No tilesets configured</span>
+              <span>No tile sets yet. Add a Dungeondraft pack or a folder of images in settings.</span>
               <button
                 className="windrose-tile-browser-configure-btn"
                 onClick={openTilesetSettings}
               >
                 <Icon icon="lucide-settings" size={14} />
-                <span>Configure tile sets</span>
+                <span>Open tile set settings</span>
               </button>
             </div>
           )}
@@ -945,7 +945,7 @@ const TileAssetBrowser = memo(({
               {onTilesetOverrideChange != null && tilesets.length > 0 && (
                 <button
                   className="windrose-tb-iconbtn ghost"
-                  ref={tooltipRef('Tileset settings')}
+                  ref={tooltipRef('Tile set display settings')}
                   onClick={() => setShowTilesetConfig(!showTilesetConfig)}
                 >
                   <Icon icon="lucide-sliders-horizontal" size={15} />
@@ -1013,12 +1013,12 @@ const TileAssetBrowser = memo(({
       <div className="windrose-tb-filter">
         <DrawerSearch
           value={searchFilter}
-          placeholder={compact ? 'Search tiles…' : 'Filter tiles…'}
+          placeholder={compact ? 'Search tiles' : 'Search tiles by name or tag'}
           onInput={setSearchFilter}
         />
         <button
           className={`windrose-tb-filtbtn ${compact ? 'icon' : ''} ${activeFilterCount > 0 ? 'on' : ''}`}
-          ref={tooltipRef('All filters')}
+          ref={tooltipRef('Filter by tag or pack')}
           onClick={() => { setFilterView('types'); }}
         >
           <Icon icon="lucide-filter" size={13} />
@@ -1070,7 +1070,7 @@ const TileAssetBrowser = memo(({
           ))}
           {packFilter.size > 0 && (
             <button className="windrose-tb-packclear" onClick={() => setPackFilter(new Set())}>
-              clear
+              Clear
             </button>
           )}
         </div>
@@ -1101,7 +1101,7 @@ const TileAssetBrowser = memo(({
             className="windrose-tb-merge-adjust"
             onClick={() => setOrganize(true)}
           >
-            Adjust
+            Organize
           </button>
         </div>
       )}
@@ -1232,7 +1232,7 @@ const TileAssetBrowser = memo(({
                 </div>
                 {groupedTiles.size === 0 && (showBundleNotice ? <BundleNoticePanel notices={bundleNotices} /> : (
                   <div className="windrose-tb-empty">
-                    {searchFilter !== '' ? 'No matching tiles' : 'No tiles loaded'}
+                    {searchFilter !== '' ? 'No matching tiles' : 'No tiles to show. Clear any filters or switch stratum.'}
                   </div>
                 ))}
               </>
@@ -1253,7 +1253,7 @@ const TileAssetBrowser = memo(({
                 </div>
                 {groupedTiles.size === 0 && (showBundleNotice ? <BundleNoticePanel notices={bundleNotices} /> : (
                   <div className="windrose-tb-empty">
-                    {searchFilter !== '' ? 'No matching tiles' : 'No tiles loaded'}
+                    {searchFilter !== '' ? 'No matching tiles' : 'No tiles to show. Clear any filters or switch stratum.'}
                   </div>
                 ))}
               </>

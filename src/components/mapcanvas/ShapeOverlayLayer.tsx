@@ -263,10 +263,10 @@ const ShapeOverlayLayer = ({
         </button>
         <span style={{ color: 'var(--text-faint)', fontSize: '11px', margin: '0 4px' }}>|</span>
         <span style={{ color: 'var(--text-muted)', fontSize: '12px' }}>
-          {activeShape === 'square' ? 'Click two corners' : 'Click center, then edge'}
+          {activeShape === 'square' ? 'Click two corners' : 'Click the center, then the edge'}
         </span>
         <span style={{ color: 'var(--text-faint)', fontSize: '11px' }}>
-          {isFreeformPlacement ? 'Freeform placement' : 'Snapping to grid — hold Alt+Shift for freeform'}
+          {isFreeformPlacement ? 'Freeform placement (not snapped to the grid)' : 'Snaps to the grid. Hold Alt+Shift to place freely.'}
         </span>
       </div>
       </>

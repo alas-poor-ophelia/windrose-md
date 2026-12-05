@@ -147,7 +147,7 @@ const OnboardingSurvey = (): VNode | null => {
     return (
       <div className="windrose-onb-body">
         <div className="windrose-onb-prompt">{q.prompt}</div>
-        {q.multi === true && <div className="windrose-onb-hint">Pick any that apply — or none to keep both.</div>}
+        {q.multi === true && <div className="windrose-onb-hint">Your answers decide which tools are shown. Select one or both here. If you select neither, both stay on.</div>}
         <div className="windrose-onb-options">
           {q.options.map(opt => (
             <button
@@ -168,9 +168,9 @@ const OnboardingSurvey = (): VNode | null => {
     const flags = reviewFlags ?? allFeaturesEnabled();
     return (
       <div className="windrose-onb-body">
-        <div className="windrose-onb-prompt">Your Windrose setup</div>
+        <div className="windrose-onb-prompt">Review your features</div>
         <div className="windrose-onb-hint">
-          Toggle anything you like — you can change all of these anytime in Settings → Windrose → Features.
+          Checked features are on. The tools for unchecked features are hidden. You can change this later in Settings → Windrose → Features.
         </div>
         <div className="windrose-onb-features">
           {FEATURE_DEFINITIONS.map(def => (
@@ -197,9 +197,9 @@ const OnboardingSurvey = (): VNode | null => {
         <div className="windrose-onb-head">
           <div className="windrose-onb-title">
             <Icon icon="lucide-compass" size={18} />
-            <span>Welcome to Windrose</span>
+            <span>Set up Windrose</span>
           </div>
-          <button className="windrose-onb-skip" onClick={handleSkip} ref={tooltipRef('Skip — enable everything')}>
+          <button className="windrose-onb-skip" onClick={handleSkip} ref={tooltipRef('Skip and turn on every feature')}>
             Skip
           </button>
         </div>

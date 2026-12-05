@@ -82,7 +82,7 @@ function objectSetRow(tab: SettingsTabThis, set: ObjectSet): SettingGroupItem {
   const active = set.id === tab.plugin.settings.activeObjectSetId;
   return {
     name: set.name + (active ? ' (active)' : ''),
-    desc: [scope.join('+'), set.source].filter(s => s !== '').join(' · '),
+    desc: [scope.join(' and '), set.source].filter(s => s !== '').join(' · '),
     render: (setting) => {
       setting.addExtraButton(btn => btn
         .setIcon('pencil')
@@ -106,7 +106,7 @@ function objectSetRow(tab: SettingsTabThis, set: ObjectSet): SettingGroupItem {
 function activeSetDropdownRow(tab: SettingsTabThis, sets: ObjectSet[], isDirty: boolean): SettingGroupItem {
   return {
     name: 'Active set',
-    desc: 'Switch to a saved set (overwrites current objects)',
+    desc: 'Choosing a set replaces your current custom objects, custom categories, and changes to built-in objects. If you have unsaved changes, Windrose offers to save them as a set first.',
     render: (setting) => {
       setting.addDropdown(dropdown => {
         dropdown.addOption('__defaults__', 'Defaults (built-in)');
@@ -114,7 +114,7 @@ function activeSetDropdownRow(tab: SettingsTabThis, sets: ObjectSet[], isDirty: 
           const scope: string[] = [];
           if (set.data.hex) scope.push('hex');
           if (set.data.grid) scope.push('grid');
-          dropdown.addOption(set.id, set.name + (scope.length ? ' [' + scope.join('+') + ']' : ''));
+          dropdown.addOption(set.id, set.name + (scope.length ? ' [' + scope.join(' and ') + ']' : ''));
         }
         const current = tab.plugin.settings.activeObjectSetId;
         dropdown.setValue(current != null && current !== '' ? current : '__defaults__');
@@ -122,13 +122,13 @@ function activeSetDropdownRow(tab: SettingsTabThis, sets: ObjectSet[], isDirty: 
           // Prompt to save current objects before switching
           if (isDirty) {
             if (await new ConfirmModal(tab.app, {
-              message: 'Save your current objects as a set before switching?',
-              confirmText: 'Save',
-              cancelText: value === '__defaults__' ? 'Reset Without Saving' : 'Switch Without Saving'
+              message: 'Your current objects have changes that are not saved in a set, and switching replaces them. Save them as a new set first?',
+              confirmText: 'Save as set',
+              cancelText: value === '__defaults__' ? 'Reset without saving' : 'Switch without saving'
             }).openAndGetValue()) {
               const name = await new PromptModal(tab.app, {
                 message: 'Name for the saved set:',
-                defaultValue: 'My Objects'
+                defaultValue: 'My objects'
               }).openAndGetValue();
               if (name != null && name !== '') {
                 ObjectSetHelpers.saveCurrentAsSet(tab.plugin, name);
@@ -158,12 +158,12 @@ function buildObjectSetsSections(tab: SettingsTabThis): SettingDefinitionItem[] 
   const isDirty = ObjectSetHelpers.isDirty(tab.plugin);
 
   const introItems: SettingGroupItem[] = [
-    infoItem('Save and swap between named collections of object customizations.')
+    infoItem('An object set is a saved copy of your custom objects, custom categories, and changes to built-in objects. Save several and switch between them.')
   ];
   if (activeSet != null) {
     introItems.push(infoItem(`Active set: ${activeSet.name}${isDirty ? ' (modified)' : ''}`));
   } else if (isDirty) {
-    introItems.push(infoItem('Objects modified from defaults'));
+    introItems.push(infoItem('No active set. Your objects differ from the built-in defaults.'));
   }
   introItems.push(activeSetDropdownRow(tab, sets, isDirty));
 
@@ -181,8 +181,8 @@ function buildObjectSetsSections(tab: SettingsTabThis): SettingDefinitionItem[] 
         if (set == null) return;
         void (async () => {
           if (await new ConfirmModal(tab.app, {
-              message: 'Delete set "' + set.name + '"?',
-              confirmText: 'Delete',
+              message: 'Delete the object set "' + set.name + '"? Your current objects stay as they are. This cannot be undone.',
+              confirmText: 'Delete set',
               isDestructive: true
             }).openAndGetValue()) {
             ObjectSetHelpers.deleteSet(tab.plugin, set.id);
@@ -198,39 +198,39 @@ function buildObjectSetsSections(tab: SettingsTabThis): SettingDefinitionItem[] 
     type: 'group',
     items: [
       {
-        name: 'Save current as set',
-        desc: 'Snapshot the current object customizations under a name',
+        name: 'Save current objects as a set',
+        desc: 'Save a copy of your current custom objects, custom categories, and changes to built-in objects, for both hex and grid maps, under a name you choose.',
         action: () => {
           void (async () => {
             const name = await new PromptModal(tab.app, {
               message: 'Name for the new set:',
-              defaultValue: 'My Objects'
+              defaultValue: 'My objects'
             }).openAndGetValue();
             if (name == null || name === '') return;
             ObjectSetHelpers.saveCurrentAsSet(tab.plugin, name);
             await tab.plugin.saveSettings();
-            new Notice('Saved set: ' + name);
+            new Notice('Saved object set "' + name + '".');
             tab.update();
           })();
         }
       },
       {
-        name: 'Import from folder',
-        desc: 'Load object set packages from a vault folder',
+        name: 'Import set from folder',
+        desc: 'Add an object set from a vault folder that contains an objects.json file, such as a folder made by exporting a set.',
         action: () => {
           new ObjectSetImportModal(tab.app, tab.plugin, () => saveAndRebuild(tab)).open();
         }
       },
       {
-        name: 'Browse content packs',
-        desc: 'Download object packs from the content library',
+        name: 'Browse object packs',
+        desc: 'Download object packs from the content library. Each pack is added as an object set.',
         action: () => {
           new ContentPackBrowserModal(tab.app, tab.plugin, 'object-pack', () => saveAndRebuild(tab)).open();
         }
       },
       {
-        name: 'Auto-load folder',
-        desc: 'Vault folder to scan for object set packages on startup',
+        name: 'Object sets folder',
+        desc: 'Vault folder that holds object sets, one subfolder per set. Exported sets and downloaded object packs are saved here. Scanning adds the sets in this folder that are not in the list yet and reloads the ones that are.',
         render: (setting) => {
           setting.addSearch(search => {
             new FolderSuggest(tab.app, search.inputEl);
@@ -247,7 +247,7 @@ function buildObjectSetsSections(tab: SettingsTabThis): SettingDefinitionItem[] 
             .onClick(async () => {
               const added = await ObjectSetHelpers.scanAutoLoadFolder(tab.plugin);
               await tab.plugin.saveSettings();
-              new Notice(added > 0 ? 'Found ' + added + ' new set(s)' : 'No new sets found');
+              new Notice(added > 0 ? 'Added ' + added + (added === 1 ? ' object set.' : ' object sets.') : 'No new object sets found.');
               tab.update();
             }));
         }
@@ -270,7 +270,7 @@ function buildCustomizationGroup(tab: SettingsTabThis): SettingDefinitionItem {
   const items: SettingGroupItem[] = [
     {
       name: 'Map type',
-      desc: 'Select which map type to configure objects for',
+      desc: 'Hex maps and grid maps have separate objects and categories. Choose which ones the settings below show.',
       render: (setting) => {
         setting.addDropdown(dropdown => dropdown
           .addOption('grid', 'Grid maps')
@@ -284,21 +284,21 @@ function buildCustomizationGroup(tab: SettingsTabThis): SettingDefinitionItem {
     },
     {
       name: 'Add custom object',
-      desc: 'Create a new map object with your own symbol',
+      desc: 'Create an object from a symbol, an icon, or an image in your vault.',
       action: () => {
         new ObjectEditModal(tab.app, tab.plugin, null, () => saveAndRebuild(tab), tab.selectedMapType).open();
       }
     },
     {
       name: 'Add custom category',
-      desc: 'Create a new category to organize objects',
+      desc: 'Create a category to group objects under in the objects panel.',
       action: () => {
         new CategoryEditModal(tab.app, tab.plugin, null, () => saveAndRebuild(tab), tab.selectedMapType).open();
       }
     },
     {
-      name: 'Import / export',
-      desc: 'Share object configurations as JSON files',
+      name: 'Import and export',
+      desc: 'Export the custom objects, custom categories, and changes to built-in objects for the selected map type to a JSON file, or import such a file.',
       render: (setting) => {
         setting.addButton(btn => btn
           .setButtonText('Import')
@@ -316,18 +316,18 @@ function buildCustomizationGroup(tab: SettingsTabThis): SettingDefinitionItem {
 
   if (hasAnyCustomizations) {
     items.push({
-      name: `Reset ${tab.selectedMapType === 'hex' ? 'hex' : 'grid'} to defaults`,
-      desc: `Restore built-in objects for ${tab.selectedMapType} maps. Does not affect saved sets.`,
+      name: `Reset ${tab.selectedMapType === 'hex' ? 'hex' : 'grid'} objects to defaults`,
+      desc: `Remove every custom object, custom category, and change to built-in objects for ${tab.selectedMapType} maps. Saved sets are not affected.`,
       action: () => {
         void (async () => {
           const counts: string[] = [];
-          if (hasOverrides) counts.push(`${Object.keys(mapTypeSettings.objectOverrides).length} modification(s)`);
-          if (hasCustomObjects) counts.push(`${mapTypeSettings.customObjects.length} custom object(s)`);
-          if (hasCustomCategories) counts.push(`${mapTypeSettings.customCategories.length} custom category(ies)`);
+          if (hasOverrides) counts.push(`${Object.keys(mapTypeSettings.objectOverrides).length} changed built-in ${Object.keys(mapTypeSettings.objectOverrides).length === 1 ? 'object' : 'objects'}`);
+          if (hasCustomObjects) counts.push(`${mapTypeSettings.customObjects.length} custom ${mapTypeSettings.customObjects.length === 1 ? 'object' : 'objects'}`);
+          if (hasCustomCategories) counts.push(`${mapTypeSettings.customCategories.length} custom ${mapTypeSettings.customCategories.length === 1 ? 'category' : 'categories'}`);
 
           if (await new ConfirmModal(tab.app, {
-            message: `This will remove ${counts.join(', ')} for ${tab.selectedMapType} maps. Saved sets are not affected. Maps using custom objects will show "?" placeholders.`,
-            confirmText: 'Reset to Defaults',
+            message: `This removes the following for ${tab.selectedMapType} maps: ${counts.join(', ')}. Saved sets are not affected. Custom objects already placed on maps will show as "?". This cannot be undone.`,
+            confirmText: 'Reset to defaults',
             isDestructive: true
           }).openAndGetValue()) {
             tab.updateObjectSettingsForMapType({
@@ -376,7 +376,7 @@ function objectRow(tab: SettingsTabThis, obj: ResolvedObject, isHiddenSection: b
         if (isHiddenSection) {
           setting.addExtraButton(btn => btn
             .setIcon('eye')
-            .setTooltip('Show in palette')
+            .setTooltip('Show in the objects panel')
             .onClick(() => {
               const overrides = tab.plugin.settings[overridesKey];
               if (overrides?.[obj.id]) {
@@ -390,7 +390,7 @@ function objectRow(tab: SettingsTabThis, obj: ResolvedObject, isHiddenSection: b
         } else {
           setting.addExtraButton(btn => btn
             .setIcon('eye-off')
-            .setTooltip('Hide from palette')
+            .setTooltip('Hide from the objects panel')
             .onClick(() => {
               tab.plugin.settings[overridesKey] ??= {};
               tab.plugin.settings[overridesKey][obj.id] ??= {};
@@ -405,7 +405,7 @@ function objectRow(tab: SettingsTabThis, obj: ResolvedObject, isHiddenSection: b
             .onClick(() => {
               void (async () => {
                 if (await new ConfirmModal(tab.app, {
-                    message: `Reset "${obj.label}" to its default symbol and name?`,
+                    message: `Reset "${obj.label}" to its built-in symbol, label, category, and position in the list?`,
                     confirmText: 'Reset',
                     isDestructive: true
                   }).openAndGetValue()) {
@@ -418,10 +418,10 @@ function objectRow(tab: SettingsTabThis, obj: ResolvedObject, isHiddenSection: b
         }
       } else {
         const targetType = tab.selectedMapType === 'hex' ? 'grid' : 'hex';
-        const targetLabel = targetType === 'hex' ? 'Hex' : 'Grid';
+        const targetLabel = targetType === 'hex' ? 'hex' : 'grid';
         setting.addExtraButton(btn => btn
           .setIcon('copy')
-          .setTooltip(`Copy to ${targetLabel}`)
+          .setTooltip(`Copy to ${targetLabel} maps`)
           .onClick(async () => {
             const targetObjectsKey: CustomObjectsKey = targetType === 'hex' ? 'customHexObjects' : 'customGridObjects';
             const targetCategoriesKey: CustomCategoriesKey = targetType === 'hex' ? 'customHexCategories' : 'customGridCategories';
@@ -462,7 +462,7 @@ function objectRow(tab: SettingsTabThis, obj: ResolvedObject, isHiddenSection: b
 
             tab.settingsChanged = true;
             await tab.plugin.saveSettings();
-            new Notice(`Copied "${obj.label}" to ${targetLabel} maps`);
+            new Notice(`Copied "${obj.label}" to ${targetLabel} maps.`);
           }));
         setting.addExtraButton(btn => btn
           .setIcon('trash-2')
@@ -470,8 +470,8 @@ function objectRow(tab: SettingsTabThis, obj: ResolvedObject, isHiddenSection: b
           .onClick(() => {
             void (async () => {
               if (await new ConfirmModal(tab.app, {
-                  message: `Delete "${obj.label}"? Maps using this object will show a "?" placeholder.`,
-                  confirmText: 'Delete',
+                  message: `Delete "${obj.label}"? Maps that use this object will show "?" in its place. This cannot be undone.`,
+                  confirmText: 'Delete object',
                   isDestructive: true
                 }).openAndGetValue()) {
                 const customObjectsKey = customObjectsKeyFor(tab);
@@ -534,7 +534,7 @@ function categoryList(tab: SettingsTabThis, category: ResolvedCategory, category
   const list: SettingDefinitionList = {
     type: 'list',
     heading: label,
-    emptyState: 'No objects in this category',
+    emptyState: 'No objects in this category. To add one, edit an object and choose this category.',
     onReorder: (oldIndex, newIndex) => applyCategoryReorder(tab, category, categoryObjects, oldIndex, newIndex),
     items: dedupeRowNames(categoryObjects.map(obj => objectRow(tab, obj, false)))
   };
@@ -555,12 +555,12 @@ function categoryList(tab: SettingsTabThis, category: ResolvedCategory, category
         .onClick(() => {
           void (async () => {
             if (allCategoryObjects.length > 0) {
-              new Notice(`Cannot delete "${category.label}" - it contains ${allCategoryObjects.length} object(s). Move or delete them first.`);
+              new Notice(`Cannot delete "${category.label}". It contains ${allCategoryObjects.length} ${allCategoryObjects.length === 1 ? 'object' : 'objects'}. Move or delete ${allCategoryObjects.length === 1 ? 'it' : 'them'} first.`);
               return;
             }
             if (await new ConfirmModal(tab.app, {
-                message: `Delete category "${category.label}"?`,
-                confirmText: 'Delete',
+                message: `Delete the category "${category.label}"?`,
+                confirmText: 'Delete category',
                 isDestructive: true
               }).openAndGetValue()) {
               const categoriesKey = customCategoriesKeyFor(tab);
@@ -602,7 +602,7 @@ function buildObjectTypesSections(tab: SettingsTabThis): SettingDefinitionItem[]
       // lone description read as an empty section.
       type: 'group',
       items: [
-        infoItem('Customize map objects: modify built-in objects, create custom objects, or hide objects you don\'t use.')
+        infoItem('Objects are the symbols you place on a map. Change the built-in ones, add your own, or hide the ones you don\'t use.')
       ]
     },
     ...buildObjectSetsSections(tab),
@@ -624,7 +624,7 @@ function buildObjectTypesSections(tab: SettingsTabThis): SettingDefinitionItem[]
       type: 'group',
       heading: `Hidden objects (${hiddenObjects.length})`,
       items: [
-        infoItem('Built-in objects you\'ve hidden from the palette.'),
+        infoItem('Built-in objects you have hidden from the objects panel.'),
         ...dedupeRowNames(hiddenObjects.map(obj => objectRow(tab, obj, true)))
       ]
     });

@@ -52,7 +52,7 @@ const SubHexRow = ({ open, show, breadcrumbs, onNavigate, hasAdjacent, showAdjac
           {onCopyLink != null && (
             <button
               onClick={onCopyLink}
-              ref={tooltipRef('Copy link to this sub-hex view')}
+              ref={tooltipRef('Copy link to this sub-map')}
               style={{
                 ...ROW_BUTTON_STYLE,
                 background: 'var(--background-secondary)',

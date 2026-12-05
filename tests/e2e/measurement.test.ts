@@ -229,7 +229,7 @@ test("Clicking a saved route opens the edit menu and rename updates the label", 
   const nameInput = editModal.locator('input[type="text"]');
   expect(await nameInput.inputValue()).toBe("Old Name");
   await nameInput.fill("New Name");
-  await editModal.locator("button", { hasText: "Save changes" }).click();
+  await editModal.locator("button", { hasText: "Save" }).click();
   await page.waitForTimeout(400);
 
   // Labels are hover-revealed: move back onto the route before reading it

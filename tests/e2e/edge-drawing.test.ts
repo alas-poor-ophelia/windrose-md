@@ -29,7 +29,7 @@ test("Edge draw tool can be selected via sub-tool menu", async ({ page }) => {
   await waitForContainer(page);
 
   await waitForToolPalette(page);
-  await selectSubTool(page, "Draw", "Paint Edges");
+  await selectSubTool(page, "Draw", "Paint edges");
 
   // Verify an active tool button exists after sub-tool selection
   const activeBtn = page.locator('.windrose-tool-btn.windrose-tool-btn-active');
@@ -51,7 +51,7 @@ test("Edge drawing creates edges in data", async ({ page }) => {
   const initialEdgeCount = await getLayerEdgeCount(page, mapId, activeLayerId!);
 
   await waitForToolPalette(page);
-  await selectSubTool(page, "Draw", "Paint Edges");
+  await selectSubTool(page, "Draw", "Paint edges");
 
   const center = await getCanvasCenter(page);
   // Drag along grid lines to create edges
@@ -79,7 +79,7 @@ test("Multiple edge strokes accumulate in data", async ({ page }) => {
   expect(activeLayerId).not.toBeNull();
 
   await waitForToolPalette(page);
-  await selectSubTool(page, "Draw", "Paint Edges");
+  await selectSubTool(page, "Draw", "Paint edges");
 
   const center = await getCanvasCenter(page);
 

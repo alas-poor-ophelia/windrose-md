@@ -46,7 +46,7 @@ const TileSubtoolRibbon = ({ form, activeSubtool, onSubtoolChange, onThreshold, 
         const title = isDefault
           ? `${meta.title} (default)`
           : gate === 'available'
-            ? `${meta.title} — not typical for this tile`
+            ? `${meta.title} (unusual for this tile)`
             : meta.title;
         return (
           <button

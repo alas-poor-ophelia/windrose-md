@@ -314,7 +314,7 @@ const SelectionActionsOverlay = ({
               onAddCustomColor={onAddCustomColor}
               onDeleteCustomColor={onDeleteCustomColor}
               pendingCustomColorRef={pendingCustomColorRef}
-              title="Object Color"
+              title="Object color"
               closeOnSelect
               position="above"
               portalled
@@ -483,7 +483,7 @@ const SelectionActionsOverlay = ({
                     />
                     <span className="windrose-sel-unit-label">{distanceUnit ?? 'ft'}</span>
                     <button
-                      ref={(el) => { if (el != null && lightColorButtonRef != null) lightColorButtonRef.current = el; tooltipRef('Light Color')(el); }}
+                      ref={(el) => { if (el != null && lightColorButtonRef != null) lightColorButtonRef.current = el; tooltipRef('Light color')(el); }}
                       className="windrose-sel-light-color-swatch"
                       onClick={() => onLightColorSwatchClick?.()}
                     >
@@ -496,7 +496,7 @@ const SelectionActionsOverlay = ({
                         onColorSelect={(color: string) => onLightColorSelect?.(color)}
                         onClose={() => onLightColorPickerClose?.()}
                         onReset={() => {}}
-                        title="Light Color"
+                        title="Light color"
                         position="above"
                         portalled
                         anchorRef={lightColorButtonRef}

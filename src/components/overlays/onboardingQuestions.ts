@@ -40,32 +40,32 @@ const ONBOARDING_QUESTIONS: OnboardingQuestion[] = [
     prompt: 'What kind of maps will you make?',
     multi: true,
     options: [
-      { id: 'grid', label: 'Dungeons, buildings & battlemaps', desc: 'Square-grid maps — graph paper in Obsidian.' },
-      { id: 'hex', label: 'Overland worlds & regions', desc: 'Hex maps for worldbuilding, kingdoms, and travel.' },
+      { id: 'grid', label: 'Dungeons, buildings, and battle maps', desc: 'Maps on a square grid.' },
+      { id: 'hex', label: 'Worlds and regions', desc: 'Maps on a hex grid. You can group hexes into regions and open a hex as its own map.' },
     ],
   },
   {
     id: 'visualStyle',
-    prompt: 'What visual style do you want?',
+    prompt: 'How should your maps look?',
     options: [
-      { id: 'simple', label: 'Clean & simple', desc: 'Colored cells, icons, labels, and freehand sketching.' },
-      { id: 'rich', label: 'Rich & illustrated', desc: 'Image tiles, textures, and walls — including Dungeondraft assets.' },
+      { id: 'simple', label: 'Simple', desc: 'Colored cells, symbols, text labels, and freehand drawing. Turns off image tiles, walls, and shape overlays.' },
+      { id: 'rich', label: 'Illustrated', desc: 'Everything in Simple, plus image tiles, walls, and paths. You can import Dungeondraft packs.' },
     ],
   },
   {
     id: 'runGames',
     prompt: 'Will you run games from these maps?',
     options: [
-      { id: 'yes', label: 'Yes — I’m a GM', desc: 'Reveal maps to players with fog of war, measure distances, and mark positions with the beacon.' },
-      { id: 'no', label: 'No — worldbuilding & notes', desc: 'Maps as reference and documentation.' },
+      { id: 'yes', label: 'Yes, I run games', desc: 'Keeps fog of war, distance measurement, and the beacon, a marker that shows where the party is.' },
+      { id: 'no', label: 'No, they are for worldbuilding and notes', desc: 'Turns off fog of war, distance measurement, and the beacon.' },
     ],
   },
   {
     id: 'dungeonGen',
-    prompt: 'Interested in procedurally generated dungeons?',
+    prompt: 'Do you want randomly generated dungeons?',
     options: [
-      { id: 'yes', label: 'Yes, generate them for me', desc: 'One command produces a stocked random dungeon.' },
-      { id: 'no', label: 'No, I’ll draw my own', desc: 'You can always enable the generator later.' },
+      { id: 'yes', label: 'Yes, generate them', desc: 'Adds a command and a button that generate a dungeon on a grid map: rooms, corridors, doors, and objects.' },
+      { id: 'no', label: 'No, I will draw my own', desc: 'Turns off the dungeon generator.' },
     ],
   },
 ];

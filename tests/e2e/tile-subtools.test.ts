@@ -272,7 +272,7 @@ test("Selecting a wall strip switches the active tool to wall", async ({ page })
 
   const footer = page.locator(".windrose-tb-footer");
   await footer.waitFor({ state: "visible", timeout: 5000 });
-  const snap = footer.locator('button[aria-label*="Grid snap"]');
+  const snap = footer.locator('button[aria-label*="grid snap"]');
   await snap.waitFor({ state: "visible", timeout: 5000 });
   expect(await snap.isVisible()).toBe(true);
 

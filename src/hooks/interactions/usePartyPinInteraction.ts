@@ -177,7 +177,7 @@ function usePartyPinInteraction(
     dragPositionRef.current = null;
     didDragMoveRef.current = false;
     if (fullCellPressRef.current && !moved) {
-      new Notice(`This cell is full: one cell holds at most ${getMaxObjectsPerCell()} beacons.`);
+      new Notice(`No room here. One cell or hex holds at most ${getMaxObjectsPerCell()} beacons.`);
     }
     fullCellPressRef.current = false;
     if (!pin || !finalPosition || !moved) {

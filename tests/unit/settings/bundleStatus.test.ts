@@ -15,18 +15,18 @@ describe('formatBundleBadge', () => {
   it('reports bundled folders with tiles, shards and size', () => {
     const info: BundleStateLike = { state: 'mounted', reason: '' };
     expect(formatBundleBadge(info, { tiles: 5400, shards: { count: 12, bytes: 3.5 * 1024 * 1024 } }))
-      .toBe('Bundled: 5400 tiles in 12 shards, 3.5 MB');
+      .toBe('Bundled: 5400 tiles in 12 bundle files, 3.5 MB');
     expect(formatBundleBadge(info, { tiles: 3, shards: null })).toBe('Bundled: 3 tiles');
     expect(formatBundleBadge({ state: 'partial', reason: '' }, { tiles: 2, shards: { count: 1, bytes: 0 } }))
-      .toBe('Bundled: 2 tiles in 1 shard, 0.0 MB (some tiles unreadable)');
+      .toBe('Bundled: 2 tiles in 1 bundle file, 0.0 MB (some tiles unreadable)');
   });
 
   it('words every failure state', () => {
     expect(formatBundleBadge({ state: 'not-on-device', reason: 'marker-missing' })).toBe('Bundle not on this device yet');
     expect(formatBundleBadge({ state: 'not-on-device', reason: 'folder-absent' })).toBe('Folder not found');
-    expect(formatBundleBadge({ state: 'unmounted-corrupt', reason: 'index-hash-mismatch' }))
-      .toBe('Bundle could not be loaded (index-hash-mismatch)');
-    expect(formatBundleBadge({ state: 'unsupported-version', reason: 'major 2' })).toBe('Bundle needs a newer plugin version');
+    expect(formatBundleBadge({ state: 'unmounted-corrupt', reason: 'its index files are damaged' }))
+      .toBe('Bundle could not be loaded (its index files are damaged)');
+    expect(formatBundleBadge({ state: 'unsupported-version', reason: 'major 2' })).toBe('Bundle needs a newer version of Windrose');
     expect(formatBundleBadge(null)).toBe('Checking folder…');
   });
 
@@ -46,7 +46,7 @@ describe('collectBundleNotices', () => {
     'Packs/synced': { state: 'mounted', reason: '' },
     'Packs/pending': { state: 'not-on-device', reason: 'marker-missing' },
     'Packs/typo': { state: 'not-on-device', reason: 'folder-absent' },
-    'Packs/broken': { state: 'unmounted-corrupt', reason: 'index-hash-mismatch' },
+    'Packs/broken': { state: 'unmounted-corrupt', reason: 'its index files are damaged' },
     'Packs/future': { state: 'unsupported-version', reason: 'major 2' },
   };
   const getInfo = (f: string): BundleStateLike | null => states[f] ?? null;
@@ -58,8 +58,8 @@ describe('collectBundleNotices', () => {
     );
     expect(notices).toEqual([
       { folder: 'Packs/pending', kind: 'not-on-device', title: 'Packs/pending', message: NOT_SYNCED_MESSAGE },
-      { folder: 'Packs/broken', kind: 'failed', title: null, message: 'Tile bundle in Packs/broken could not be loaded (index-hash-mismatch).' },
-      { folder: 'Packs/future', kind: 'failed', title: null, message: 'Tile bundle in Packs/future could not be loaded (needs a newer plugin version).' },
+      { folder: 'Packs/broken', kind: 'failed', title: null, message: 'Tile bundle in Packs/broken could not be loaded (its index files are damaged).' },
+      { folder: 'Packs/future', kind: 'failed', title: null, message: 'Tile bundle in Packs/future could not be loaded (it needs a newer version of Windrose).' },
     ]);
   });
 });
@@ -91,7 +91,7 @@ describe('in-progress bundling', () => {
     expect(formatBundleBadge(info, { writing: false, looseFiles: 2 })).toBe('Tile bundle is incomplete (bundling did not finish)');
   });
   it('words the browser notice for a hand-registered folder', () => {
-    expect(INCOMPLETE_MESSAGE).toBe('Tile bundle is incomplete (bundling did not finish). Bundle the folder again, or re-import the pack, to complete it.');
+    expect(INCOMPLETE_MESSAGE).toBe('Tile bundle is incomplete (bundling did not finish). To complete it, select Resume bundling in the tile set settings, or re-import the pack.');
   });
 });
 

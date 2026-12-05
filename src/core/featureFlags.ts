@@ -27,18 +27,18 @@ interface FeatureDefinition {
  * review step, and getFeatureFlags().
  */
 const FEATURE_DEFINITIONS: FeatureDefinition[] = [
-  { id: 'hexMaps', label: 'Hex maps', desc: 'Create hex maps for overland worlds and regions. Existing hex maps always remain viewable.' },
-  { id: 'regions', label: 'Regions', desc: 'Paint named subregions onto hex maps and manage them in the region panel.' },
-  { id: 'outlines', label: 'Outlines', desc: 'Draw polygon outlines on hex maps (borders, territories).' },
-  { id: 'subMaps', label: 'Sub-maps', desc: 'Drill into a hex to create a nested detail map. Existing sub-maps stay navigable.' },
-  { id: 'fogOfWar', label: 'Fog of war', desc: 'Reveal maps to players gradually with paintable fog.' },
-  { id: 'dungeonGenerator', label: 'Dungeon generator', desc: 'Procedurally generate random dungeons.' },
-  { id: 'tiles', label: 'Image tiles', desc: 'Paint with image tiles and textures, including Dungeondraft asset packs.' },
-  { id: 'walls', label: 'Walls & paths', desc: 'Draw wall and path tiles along lines and curves.' },
-  { id: 'notePins', label: 'Note pins', desc: 'Pin notes to map locations and deep-link back to them.' },
-  { id: 'partyPin', label: 'Beacon', desc: 'Mark a live position on the map with a movable beacon.' },
-  { id: 'shapeOverlays', label: 'Shape overlays', desc: 'Place resizable shape overlays (circles, cones, areas) on the map.' },
-  { id: 'measurement', label: 'Distance measurement', desc: 'Measure distances in cells or map units.' },
+  { id: 'hexMaps', label: 'Hex maps', desc: 'Create maps on a hex grid, for worlds and regions. Existing hex maps still open when this is off.' },
+  { id: 'regions', label: 'Regions', desc: 'Group hexes into named, colored regions and list them in the regions panel.' },
+  { id: 'outlines', label: 'Outlines', desc: 'Draw outlines on hex maps, such as borders and territories.' },
+  { id: 'subMaps', label: 'Sub-maps', desc: 'Open a hex as its own map and draw it in more detail. Existing sub-maps still open when this is off.' },
+  { id: 'fogOfWar', label: 'Fog of war', desc: 'Cover parts of a map with fog, then uncover them as the players explore.' },
+  { id: 'dungeonGenerator', label: 'Dungeon generator', desc: 'Generate a random dungeon on a grid map: rooms, corridors, doors, and objects.' },
+  { id: 'tiles', label: 'Image tiles', desc: 'Paint with images from your vault or from Dungeondraft packs.' },
+  { id: 'walls', label: 'Walls and paths', desc: 'Draw walls and paths along lines and curves, using tile images. Requires image tiles.' },
+  { id: 'notePins', label: 'Note pins', desc: 'Pin a note to a place on the map, and copy links that open the map at a place.' },
+  { id: 'partyPin', label: 'Beacon', desc: 'Mark where the party is with a movable marker that can show its range and list what is nearby.' },
+  { id: 'shapeOverlays', label: 'Shape overlays', desc: 'Place movable rectangles and circles over the map, for things such as spell areas.' },
+  { id: 'measurement', label: 'Distance measurement', desc: 'Measure distance and travel time along a path, and save paths as routes.' },
 ];
 
 // ===========================================

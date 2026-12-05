@@ -116,7 +116,7 @@ export function useObjectLinking({
       if (targetObject) {
         // Prevent self-linking
         if (targetObject.id === linkingFrom.objectId && mapData.activeLayerId === linkingFrom.layerId) {
-          new Notice('Cannot link an object to itself');
+          new Notice('An object cannot link to itself. Choose a different object.');
           return true;
         }
 
@@ -194,13 +194,13 @@ export function useObjectLinking({
 
     const targetLayer = mapData.layers.find(l => l.id === layerId);
     if (!targetLayer) {
-      new Notice('Linked layer no longer exists');
+      new Notice('The layer this link points to no longer exists. Remove the link.');
       return;
     }
 
     const targetObject = targetLayer.objects?.find((o: MapObject) => o.id === objectId);
     if (!targetObject) {
-      new Notice('Linked object no longer exists');
+      new Notice('The linked object no longer exists. Remove the link.');
       return;
     }
 

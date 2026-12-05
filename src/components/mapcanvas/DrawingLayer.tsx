@@ -364,11 +364,11 @@ const DrawingLayer = ({
             step="1"
             value={edgeWidth ?? 3}
             onInput={(e) => setEdgeWidth(parseInt((e.target as HTMLInputElement).value, 10))}
-            ref={tooltipRef(edgeWidth != null ? `Thickness: ${edgeWidth}px` : 'Thickness: automatic')}
+            ref={tooltipRef(edgeWidth != null ? `Thickness: ${edgeWidth} px` : 'Thickness: automatic')}
             style={{ width: '80px', minHeight: '28px' }}
           />
           <span className="windrose-floating-bar-label-faint">
-            {edgeWidth != null ? `${edgeWidth}px` : 'Auto'}
+            {edgeWidth != null ? `${edgeWidth} px` : 'Auto'}
           </span>
           {edgeWidth != null && (
             <button

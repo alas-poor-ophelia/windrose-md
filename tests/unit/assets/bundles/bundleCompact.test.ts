@@ -121,7 +121,7 @@ describe('compactEncode encoder outcomes', () => {
 
   it('stays exact when the gain is too small (> 0.8 of the source)', async () => {
     const big = new Blob([new Uint8Array(SIZE * 0.8 + 1)], { type: 'image/webp' });
-    expect(await run(png(SIZE), 'image/png', codec({ blob: big }))).toEqual({ kind: 'exact', reason: 'too little size gain' });
+    expect(await run(png(SIZE), 'image/png', codec({ blob: big }))).toEqual({ kind: 'exact', reason: 'saves too little space' });
     const ok = new Blob([new Uint8Array(SIZE * 0.8)], { type: 'image/webp' });
     expect((await run(png(SIZE), 'image/png', codec({ blob: ok }))).kind).toBe('compact');
   });
@@ -131,7 +131,7 @@ describe('compactEncode verification', () => {
   it('rejects a re-encode whose alpha moved by more than 2', async () => {
     const decoded = pixels(8, 8, i => (i === 5 ? [120, 80, 40, 252] : [120, 80, 40, 255]));
     const r = await run(png(SIZE), 'image/png', codec({ decoded }));
-    expect(r).toEqual({ kind: 'exact', reason: 'alpha changed beyond tolerance' });
+    expect(r).toEqual({ kind: 'exact', reason: 'transparency changed too much' });
     const within = pixels(8, 8, i => (i === 5 ? [120, 80, 40, 253] : [120, 80, 40, 255]));
     expect((await run(png(SIZE), 'image/png', codec({ decoded: within }))).kind).toBe('compact');
   });
@@ -140,7 +140,7 @@ describe('compactEncode verification', () => {
     const noisy = pixels(8, 8, i => (i % 2 === 0 ? [140, 60, 40, 255] : [120, 80, 40, 255]));
     const r = await run(png(SIZE), 'image/png', codec({ decoded: noisy }));
     expect(r.kind).toBe('exact');
-    expect(r.kind === 'exact' ? r.reason : '').toMatch(/PSNR/);
+    expect(r.kind === 'exact' ? r.reason : '').toMatch(/colors changed too much/);
 
     const source = pixels(8, 8, i => (i % 2 === 0 ? [0, 0, 0, 4] : [120, 80, 40, 255]));
     const decoded = pixels(8, 8, i => (i % 2 === 0 ? [255, 255, 255, 4] : [120, 80, 40, 255]));

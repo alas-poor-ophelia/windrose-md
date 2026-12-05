@@ -355,7 +355,7 @@ function useRouteWeather(input: RouteWeatherInput): RouteWeatherResult {
         if (speed != null && !speed.ok) return { modeId: mode.id, name: mode.name, text: speed.reason, isError: true };
         const walk = walks[i];
         if (walk == null) return { modeId: mode.id, name: mode.name, text: '', isError: false };
-        if (!walk.ok) return { modeId: mode.id, name: mode.name, text: walk.reason ?? 'Too long to cost', isError: false };
+        if (!walk.ok) return { modeId: mode.id, name: mode.name, text: walk.reason ?? 'Too long to estimate', isError: false };
         const added = walk.totalHours - walk.fairHours;
         return {
           modeId: mode.id,

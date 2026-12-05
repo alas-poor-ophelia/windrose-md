@@ -35,8 +35,8 @@ function useDrawerRibbon({ tilesEnabled, tilePane, selectPane, tileRailSel, setT
       {tilePane === 'tiles' && (
         <>
           <div className="windrose-fd-subrib-div" />
-          <button className={`windrose-fd-ribtab interactive-child ${tileRailSel === 'recent' ? 'on' : ''}`} ref={tooltipRef('Recent')} onClick={() => setTileRailSel(tileRailSel === 'recent' ? 'all' : 'recent')}><Icon icon="lucide-clock" size={16} /></button>
-          <button className={`windrose-fd-ribtab interactive-child ${tileRailSel === 'starred' ? 'on' : ''}`} ref={tooltipRef('Starred')} onClick={() => setTileRailSel(tileRailSel === 'starred' ? 'all' : 'starred')}><Icon icon="lucide-star" size={16} /></button>
+          <button className={`windrose-fd-ribtab interactive-child ${tileRailSel === 'recent' ? 'on' : ''}`} ref={tooltipRef('Recent tiles')} onClick={() => setTileRailSel(tileRailSel === 'recent' ? 'all' : 'recent')}><Icon icon="lucide-clock" size={16} /></button>
+          <button className={`windrose-fd-ribtab interactive-child ${tileRailSel === 'starred' ? 'on' : ''}`} ref={tooltipRef('Starred tiles')} onClick={() => setTileRailSel(tileRailSel === 'starred' ? 'all' : 'starred')}><Icon icon="lucide-star" size={16} /></button>
         </>
       )}
       {tilePane === 'tiles' && selectedTileForm != null && (

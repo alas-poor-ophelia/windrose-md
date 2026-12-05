@@ -338,7 +338,7 @@ function useSubHexNavigation({
   // labels so an edit that does not rename anything keeps the same array.
   const breadcrumbLabels: string[] = [];
   if (isInSubHex) {
-    breadcrumbLabels.push(rootMapData?.name ?? 'World Map');
+    breadcrumbLabels.push(rootMapData?.name ?? 'Main map');
     for (let i = 0; i < path.length; i++) {
       breadcrumbLabels.push(getMapAtSubHexPath(rootMapData, path.slice(0, i + 1))?.name ?? `Hex (${path[i]})`);
     }

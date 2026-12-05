@@ -90,7 +90,7 @@ function TileScaleSlider({ value, onChange, compact = false }: {
       ) : (
         <button
           className="windrose-tb-cap windrose-tb-cap-edit"
-          ref={tooltipRef('Edit scale')}
+          ref={tooltipRef('Enter an exact scale')}
           onClick={() => setEditing(true)}
         >{value}×</button>
       )}
@@ -118,10 +118,10 @@ function WallToolBar({ surface }: { surface: WallToolSurface }): VNode {
   // A selected gap wins over the opening-mode placement hint: portal mode's
   // click-to-edit selects doors, and the footer must edit the door it selects.
   if (surface.assetForm === 'opening' && !(surface.mode === 'edit' && surface.edit?.gap != null)) {
-    return <span className="windrose-tb-cap">Click a wall to place a door · Click a placed door to edit it · Alt-click for a bare opening</span>;
+    return <span className="windrose-tb-cap">Click a wall to place a door. Click a placed door to edit it. Alt-click a wall to cut an opening with no door.</span>;
   }
   if (!surface.hasAsset && surface.assetForm !== 'opening') {
-    return <span className="windrose-tb-cap">Pick a wall or path strip</span>;
+    return <span className="windrose-tb-cap">Choose a wall or path tile to draw with</span>;
   }
   if (surface.mode === 'edit' && surface.edit?.gap != null) {
     // A gap handle is selected → the footer edits the door, not the wall.
@@ -140,7 +140,7 @@ function WallToolBar({ surface }: { surface: WallToolSurface }): VNode {
           onInput={(e: Event) => g.setWidth(parseFloat((e.target as HTMLInputElement).value))}
           style={{ flex: 1, minWidth: 40 }}
         />
-        <span className="windrose-tb-cap" style={{ minWidth: 40, textAlign: 'right' }}>{g.widthCells} cell</span>
+        <span className="windrose-tb-cap" style={{ minWidth: 40, textAlign: 'right' }}>{g.widthCells} {g.widthCells === 1 ? 'cell' : 'cells'}</span>
         <button
           className={`windrose-tb-iconbtn ${g.flip ? 'active' : ''}`}
           ref={tooltipRef('Flip door (mirror across the wall)')}
@@ -160,7 +160,7 @@ function WallToolBar({ surface }: { surface: WallToolSurface }): VNode {
         <button className="windrose-tb-iconbtn" ref={tooltipRef('Delete opening (Delete)')} onClick={g.deleteGap}>
           <Icon icon="lucide-trash-2" size={14} />
         </button>
-        <button className="windrose-tb-iconbtn" ref={tooltipRef('Done editing opening (Escape)')} onClick={g.deselectGap}>
+        <button className="windrose-tb-iconbtn" ref={tooltipRef('Done editing (Esc)')} onClick={g.deselectGap}>
           <Icon icon="lucide-x" size={14} />
         </button>
       </>
@@ -173,7 +173,7 @@ function WallToolBar({ surface }: { surface: WallToolSurface }): VNode {
         <span
           className="windrose-tb-cap"
           style={{ minWidth: 34 }}
-          ref={tooltipRef('Pick another strip to restyle this one · Alt-click a wall to cut an opening')}
+          ref={tooltipRef('Choose another wall or path tile to restyle this one. Alt-click a wall to cut an opening.')}
         >{edit.vertexCount} pts</span>
         <span className="label">Width</span>
         <input
@@ -197,7 +197,7 @@ function WallToolBar({ surface }: { surface: WallToolSurface }): VNode {
         <button className="windrose-tb-iconbtn" ref={tooltipRef('Delete wall (Delete)')} onClick={edit.deleteWall}>
           <Icon icon="lucide-trash-2" size={14} />
         </button>
-        <button className="windrose-tb-iconbtn" ref={tooltipRef('Deselect (Escape)')} onClick={edit.deselect}>
+        <button className="windrose-tb-iconbtn" ref={tooltipRef('Deselect (Esc)')} onClick={edit.deselect}>
           <Icon icon="lucide-x" size={14} />
         </button>
       </>
@@ -209,14 +209,14 @@ function WallToolBar({ surface }: { surface: WallToolSurface }): VNode {
       <span className="windrose-tb-cap" style={{ minWidth: 34 }}>{surface.vertexCount} pts</span>
       <button
         className={`windrose-tb-iconbtn ${surface.snapEnabled ? 'active' : ''}`}
-        ref={tooltipRef(surface.snapEnabled ? 'Grid snap: ON' : 'Grid snap: OFF')}
+        ref={tooltipRef(surface.snapEnabled ? 'Turn off grid snap' : 'Turn on grid snap')}
         onClick={surface.toggleSnap}
       >
         <Icon icon="lucide-magnet" size={14} />
       </button>
       <button
         className={`windrose-tb-iconbtn ${surface.angleSnapEnabled ? 'active' : ''}`}
-        ref={tooltipRef(surface.angleSnapEnabled ? '45° angle snap: ON (or hold Alt)' : '45° angle snap: OFF (or hold Alt)')}
+        ref={tooltipRef(surface.angleSnapEnabled ? 'Turn off 45° angle snap' : 'Turn on 45° angle snap (or hold Alt while drawing)')}
         onClick={surface.toggleAngleSnap}
       >
         <Icon icon="lucide-triangle-right" size={14} />
@@ -232,7 +232,7 @@ function WallToolBar({ surface }: { surface: WallToolSurface }): VNode {
       </button>
       <button
         className="windrose-tb-iconbtn"
-        ref={tooltipRef('Cancel (Escape)')}
+        ref={tooltipRef('Cancel wall (Esc)')}
         disabled={!surface.isDrawing}
         onClick={surface.cancelDrawing}
       >
@@ -325,7 +325,7 @@ function LoadedBrushFooter({
           <div className="chip-tile compact">
             <LoadedChipThumb url={thumbUrl} />
           </div>
-          <button className="windrose-tb-iconbtn" ref={tooltipRef('Rotate')} onClick={onRotateCW}>
+          <button className="windrose-tb-iconbtn" ref={tooltipRef('Rotate clockwise')} onClick={onRotateCW}>
             <Icon icon="lucide-rotate-cw" size={12} />
           </button>
           <span className="sep" />
@@ -351,7 +351,7 @@ function LoadedBrushFooter({
           )}
           <button
             className="windrose-tb-iconbtn ghost"
-            ref={tooltipRef('Clear brush')}
+            ref={tooltipRef('Deselect tile')}
             onClick={onTileDeselect}
             style={{ width: 22, height: 22 }}
           >
@@ -378,12 +378,12 @@ function LoadedBrushFooter({
         <div className="meta">
           <div className="n">{selectedTile.filename}</div>
           <div className="s">
-            {selectedTile.category ?? 'Uncategorized'}{loadedOnLabel != null ? ` · loaded on ${loadedOnLabel}` : ''}
+            {selectedTile.category ?? 'Uncategorized'}{loadedOnLabel != null ? ` · placed in the ${loadedOnLabel} stratum` : ''}
           </div>
         </div>
         <button
           className="windrose-tb-iconbtn ghost"
-          ref={tooltipRef('Clear brush')}
+          ref={tooltipRef('Deselect tile')}
           onClick={onTileDeselect}
         >
           <Icon icon="lucide-x" size={14} />
@@ -411,7 +411,7 @@ function LoadedBrushFooter({
               onInput={(e: Event) => onBrushSizeChange(parseFloat((e.target as HTMLInputElement).value))}
               style={{ flex: 1, minWidth: 40 }}
             />
-            <span className="windrose-tb-cap" style={{ minWidth: 30, textAlign: 'right' }}>{brushSize ?? 1}c</span>
+            <span className="windrose-tb-cap" style={{ minWidth: 30, textAlign: 'right' }}>{brushSize ?? 1} {(brushSize ?? 1) === 1 ? 'cell' : 'cells'}</span>
             <span className="sep" />
             <span className="label">Soft</span>
             <input
@@ -440,7 +440,7 @@ function LoadedBrushFooter({
             <button
               className={`windrose-tb-iconbtn ${flipH ? 'active' : ''}`}
               onClick={() => onFlipChange(!flipH)}
-              ref={tooltipRef('Flip horizontal')}
+              ref={tooltipRef('Flip horizontally')}
             >
               <Icon icon="lucide-flip-horizontal" size={14} />
             </button>
@@ -449,7 +449,7 @@ function LoadedBrushFooter({
               <button
                 className={`windrose-tb-iconbtn ${paintEdgeBlend === true ? 'active' : ''}`}
                 onClick={() => onPaintEdgeBlendChange(paintEdgeBlend !== true)}
-                ref={tooltipRef(paintEdgeBlend === true ? 'Edge blend: ON — new cells paint with soft edges' : 'Edge blend: OFF — new cells paint with hard edges')}
+                ref={tooltipRef(paintEdgeBlend === true ? 'Paint new cells with hard edges' : 'Paint new cells with soft, blended edges')}
               >
                 <Icon icon="lucide-droplet" size={14} />
               </button>
@@ -461,7 +461,7 @@ function LoadedBrushFooter({
                 const idx = modes.indexOf(tileFitMode);
                 onTileFitModeChange(modes[(idx + 1) % modes.length]);
               }}
-              ref={tooltipRef(`Fit: ${tileFitMode}`)}
+              ref={tooltipRef(`Fit in cell: ${tileFitMode === 'fill' ? 'stretch to fill' : tileFitMode === 'contain' ? 'keep proportions' : 'auto'} (click to change)`)}
             >
               <Icon icon={tileFitMode === 'contain' ? 'lucide-minimize-2' : tileFitMode === 'fill' ? 'lucide-maximize-2' : 'lucide-scan'} size={14} />
             </button>

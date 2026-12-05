@@ -96,7 +96,7 @@ function useHexContextMenu({
       // A detail-levels map has no sub-maps (depth is the ladder), so a plain
       // hex has no menu: say why instead of showing nothing.
       if (mapData.lod !== undefined && !hasSubHex && !region) {
-        new Notice('Sub-maps are off on a map with detail levels: zoom in to add detail.');
+        new Notice('This map uses detail levels, so you cannot add sub-maps to it. Zoom in to add finer detail.');
         return;
       }
 
@@ -109,7 +109,7 @@ function useHexContextMenu({
       // depth is the ladder (design 06, s19 item 2).
       if (mapData.lod === undefined && (hasSubHex || isFeatureEnabled('subMaps'))) {
         menu.addItem((item: MenuItem) => {
-          item.setTitle(hasSubHex ? `Enter Sub-Hex ${hexName}` : `Create Sub-Hex ${hexName}`);
+          item.setTitle(hasSubHex ? `Open sub-map at ${hexName}` : `Create sub-map at ${hexName}`);
           item.setIcon(hasSubHex ? 'lucide-arrow-down-right' : 'lucide-plus-circle');
           item.onClick(() => {
             // Open at a fit zoom computed against the LIVE canvas — the
@@ -139,7 +139,7 @@ function useHexContextMenu({
         const path = subHexPath != null && subHexPath !== '' ? `${subHexPath}/${hexKey}` : hexKey;
         const subName = mapData.subHexMaps?.[hexKey]?.mapData?.name ?? '';
         menu.addItem((item: MenuItem) => {
-          item.setTitle('Copy sub-map embed');
+          item.setTitle('Copy map block for this sub-map');
           item.setIcon('lucide-copy');
           item.onClick(() => {
             const block = [
@@ -151,7 +151,7 @@ function useHexContextMenu({
               '```'
             ].join('\n');
             void navigator.clipboard.writeText(block);
-            new Notice('Sub-map embed block copied');
+            new Notice('Copied a map block for this sub-map. Paste it into a note to embed the sub-map there.');
           });
         });
       }
@@ -163,7 +163,7 @@ function useHexContextMenu({
       // no undo, so the destructive confirm is mandatory.
       if (hasSubHex) {
         menu.addItem((item: MenuItem) => {
-          item.setTitle(`Delete Sub-Hex ${hexName}`);
+          item.setTitle(`Delete sub-map at ${hexName}…`);
           item.setIcon('lucide-trash-2');
           item.setWarning(true);
           item.onClick(() => {
@@ -172,16 +172,16 @@ function useHexContextMenu({
               if (subHex == null) return;
               const s = summarizeSubHexTree(subHex);
               const parts: string[] = [];
-              if (s.cells > 0) parts.push(`${s.cells} painted cell${s.cells === 1 ? '' : 's'}`);
+              if (s.cells > 0) parts.push(`${s.cells} painted ${s.cells === 1 ? 'hex' : 'hexes'}`);
               if (s.curves > 0) parts.push(`${s.curves} shape${s.curves === 1 ? '' : 's'}`);
               if (s.tiles > 0) parts.push(`${s.tiles} tile${s.tiles === 1 ? '' : 's'}`);
               if (s.objects > 0) parts.push(`${s.objects} object${s.objects === 1 ? '' : 's'}`);
               if (s.labels > 0) parts.push(`${s.labels} text label${s.labels === 1 ? '' : 's'}`);
-              if (s.nested > 0) parts.push(`${s.nested} nested sub-hex map${s.nested === 1 ? '' : 's'}`);
-              const contents = parts.length > 0 ? `It contains ${parts.join(', ')}.` : 'It is empty.';
+              if (s.nested > 0) parts.push(`${s.nested} ${s.nested === 1 ? 'sub-map' : 'sub-maps'} of its own`);
+              const contents = parts.length > 0 ? `Contents: ${parts.join(', ')}.` : 'It is empty.';
               const confirmed = await new ConfirmModal(app, {
-                message: `Delete the sub-hex map at ${hexName}?\n${contents}\nThis cannot be undone. Links into this sub-map will open the nearest remaining level instead.`,
-                confirmText: 'Delete',
+                message: `Delete the sub-map at ${hexName}?\n${contents}\nThis cannot be undone. Links to this sub-map will open its parent map instead.`,
+                confirmText: 'Delete sub-map',
                 isDestructive: true
               }).openAndGetValue();
               if (!confirmed) return;
@@ -193,7 +193,7 @@ function useHexContextMenu({
               // live props before committing; there is no undo for this.
               const live = liveRef.current;
               if (live.subHexPath !== (subHexPath ?? null) || live.mapData?.subHexMaps?.[hexKey] == null) {
-                new Notice('Sub-hex delete cancelled: the map changed');
+                new Notice('The map changed while the dialog was open, so nothing was deleted.');
                 return;
               }
               updateMapData(prev => {
@@ -202,7 +202,7 @@ function useHexContextMenu({
                 delete remaining[hexKey];
                 return { ...prev, subHexMaps: remaining };
               });
-              new Notice(`Sub-hex map ${hexName} deleted`);
+              new Notice(`Deleted the sub-map at ${hexName}.`);
             })();
           });
         });
@@ -212,7 +212,7 @@ function useHexContextMenu({
         menu.addSeparator();
 
         menu.addItem((item: MenuItem) => {
-          item.setTitle(`Edit Region: ${region.name}`);
+          item.setTitle(`Edit region: ${region.name}`);
           item.setIcon('lucide-pencil');
           item.onClick(() => {
             doc.dispatchEvent(new CustomEvent('windrose:edit-region', { detail: { regionId: region.id, instanceId } }));
@@ -220,7 +220,7 @@ function useHexContextMenu({
         });
 
         menu.addItem((item: MenuItem) => {
-          item.setTitle(region.visible ? 'Hide Region' : 'Show Region');
+          item.setTitle(region.visible ? 'Hide region' : 'Show region');
           item.setIcon(region.visible ? 'lucide-eye-off' : 'lucide-eye');
           item.onClick(() => {
             const updated = (mapData.regions ?? []).map((r: Region) =>

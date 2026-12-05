@@ -112,7 +112,7 @@ function show(linkEl: HTMLElement, href: string, parsed: DeepLinkData): void {
     });
   } catch (err: unknown) {
     console.error(HL, 'renderPreview failed', err);
-    host.setText('Preview failed to load.');
+    host.setText('The map preview could not be loaded.');
   }
 }
 

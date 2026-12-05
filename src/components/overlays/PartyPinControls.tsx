@@ -216,9 +216,9 @@ const PartyPinControls = ({
           <Icon icon="lucide-users" size={14} />
           <span>Beacon</span>
           <button
-            ref={(el) => { if (el != null) iconButtonRef.current = el; tooltipRef('Beacon Icon')(el); }}
+            ref={(el) => { if (el != null) iconButtonRef.current = el; tooltipRef('Beacon icon')(el); }}
             className="windrose-party-controls-icon"
-            aria-label="Beacon Icon"
+            aria-label="Beacon icon"
             onClick={() => setShowIconPicker(open => !open)}
           >
             {(() => {
@@ -229,17 +229,17 @@ const PartyPinControls = ({
             })()}
           </button>
           <button
-            ref={(el) => { if (el != null) colorButtonRef.current = el; tooltipRef('Beacon Color')(el); }}
+            ref={(el) => { if (el != null) colorButtonRef.current = el; tooltipRef('Beacon color')(el); }}
             className="windrose-party-controls-color"
-            aria-label="Beacon Color"
+            aria-label="Beacon color"
             onClick={() => setShowColorPicker(open => !open)}
           >
             <span className="windrose-party-controls-color-swatch" style={{ backgroundColor: pin.color }} />
           </button>
           <button
             className="windrose-party-controls-remove"
-            ref={tooltipRef('Remove Beacon')}
-            aria-label="Remove Beacon"
+            ref={tooltipRef('Remove beacon (Delete)')}
+            aria-label="Remove beacon"
             onClick={handleRemove}
           >
             <Icon icon="lucide-trash-2" size={14} />
@@ -258,7 +258,7 @@ const PartyPinControls = ({
               setShowIconPicker(false);
             }}
             onClose={() => setShowIconPicker(false)}
-            title="Beacon Icon"
+            title="Beacon icon"
             position="above"
             portalled
             anchorRef={iconButtonRef}
@@ -275,7 +275,7 @@ const PartyPinControls = ({
             onReset={() => {
               updatePin({ color: PARTY_PIN_DEFAULTS.color });
             }}
-            title="Beacon Color"
+            title="Beacon color"
             position="above"
             portalled
             anchorRef={colorButtonRef}
@@ -312,14 +312,14 @@ const PartyPinControls = ({
           </div>
         </label>
         {rangeInvalid && (
-          <div className="windrose-party-controls-error">Range must be a number greater than zero</div>
+          <div className="windrose-party-controls-error">Enter a range greater than zero.</div>
         )}
 
         <div className="windrose-party-controls-styles">
           <button
             className={pin.rangeStyle === 'circle' ? 'is-active' : ''}
-            ref={tooltipRef('Circle ring')}
-            aria-label="Circle ring"
+            ref={tooltipRef('Draw the range as a circle')}
+            aria-label="Draw the range as a circle"
             onClick={() => setRangeStyle('circle')}
           >
             <Icon icon="lucide-circle-dashed" size={14} />
@@ -327,8 +327,8 @@ const PartyPinControls = ({
           </button>
           <button
             className={pin.rangeStyle === 'cells' ? 'is-active' : ''}
-            ref={tooltipRef('Highlight cells in range')}
-            aria-label="Highlight cells in range"
+            ref={tooltipRef('Highlight every cell or hex in range')}
+            aria-label="Highlight every cell or hex in range"
             onClick={() => setRangeStyle('cells')}
           >
             <Icon icon="lucide-layout-grid" size={14} />

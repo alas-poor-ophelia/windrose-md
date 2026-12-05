@@ -185,7 +185,7 @@ describe('pckMetadata', () => {
 
 			expect(result.ok).toBe(false);
 			if (result.ok) return;
-			expect(result.error).toContain('does not allow third-party');
+			expect(result.error).toContain('has not allowed other mapping software');
 		});
 
 		it('accepts packs whose allow_3rd_party field is missing (pre-flag packers)', async () => {
@@ -214,7 +214,7 @@ describe('pckMetadata', () => {
 
 			expect(result.ok).toBe(false);
 			if (result.ok) return;
-			expect(result.error).toContain('No pack.json');
+			expect(result.error).toContain('has no pack.json');
 		});
 
 		it('returns error for invalid JSON', async () => {
@@ -226,7 +226,7 @@ describe('pckMetadata', () => {
 
 			expect(result.ok).toBe(false);
 			if (result.ok) return;
-			expect(result.error).toContain('Invalid JSON');
+			expect(result.error).toContain('not valid JSON');
 		});
 
 		it('handles missing optional fields gracefully', async () => {

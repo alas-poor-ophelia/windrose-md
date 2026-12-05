@@ -83,45 +83,45 @@ const VisibilityToolbar = ({
     {
       id: 'grid',
       icon: 'lucide-grid-2x-2x',
-      tooltip: 'Toggle grid visibility'
+      tooltip: 'grid'
     },
     {
       id: 'objects',
       icon: 'lucide-boxes',
-      tooltip: 'Toggle object visibility'
+      tooltip: 'objects'
     },
     {
       id: 'textLabels',
       icon: 'lucide-type',
-      tooltip: 'Toggle text label visibility'
+      tooltip: 'text labels'
     },
     {
       id: 'savedRoutes',
       icon: 'lucide-route',
-      tooltip: 'Toggle route visibility'
+      tooltip: 'saved routes'
     },
     {
       id: 'hexCoordinates',
       icon: 'lucide-key-round',
-      tooltip: 'Toggle coordinate visibility (or hold C)',
+      tooltip: 'hex coordinates. The C key also shows them.',
       hexOnly: true
     },
     {
       id: 'regions',
       icon: 'lucide-hexagon',
-      tooltip: 'Toggle region visibility',
+      tooltip: 'regions',
       hexOnly: true
     },
     {
       id: 'outlines',
       icon: 'lucide-spline',
-      tooltip: 'Toggle outline visibility',
+      tooltip: 'outlines',
       hexOnly: true
     },
     {
       id: 'weather',
       icon: 'lucide-cloud-sun',
-      tooltip: 'Toggle weather visibility',
+      tooltip: 'weather',
       requiresWeather: true
     }
   ];
@@ -138,7 +138,7 @@ const VisibilityToolbar = ({
             key={layer.id}
             className={`windrose-visibility-btn ${isVisible !== true ? 'windrose-visibility-btn-hidden' : ''}`}
             onClick={() => onToggleLayer(layer.id)}
-            ref={tooltipRef(`${layer.tooltip} (currently ${isVisible === true ? 'visible' : 'hidden'})`)}
+            ref={tooltipRef(`${isVisible === true ? 'Hide' : 'Show'} ${layer.tooltip}`)}
           >
             <Icon icon={layer.icon} />
             {isVisible !== true && (
@@ -168,7 +168,7 @@ const VisibilityToolbar = ({
             <button
               className={`windrose-fow-toggle-btn ${showFogTools ? 'expanded' : ''}`}
               onClick={onFogToolsToggle}
-              ref={tooltipRef('Fog of War tools')}
+              ref={tooltipRef('Fog of war tools')}
             >
               <Icon icon="lucide-cloud-fog" />
               <span className="windrose-fow-label">Fog</span>
@@ -194,8 +194,8 @@ const VisibilityToolbar = ({
               className={`windrose-visibility-btn${viewLocked ? ' windrose-visibility-btn-active' : ''}`}
               onClick={onToggleViewLock}
               ref={tooltipRef(viewLocked
-                ? 'View locked: picture frame reopens here (click to unlock)'
-                : 'Lock current view as the picture frame default')}
+                ? 'Unlock the view that picture frame mode opens at'
+                : 'Lock the current view as the one picture frame mode opens at')}
             >
               <Icon icon={viewLocked ? 'lucide-lock' : 'lucide-lock-open'} />
             </button>

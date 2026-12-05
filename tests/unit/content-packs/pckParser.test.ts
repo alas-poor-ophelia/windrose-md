@@ -147,12 +147,12 @@ describe('pckParser', () => {
 			const view = new DataView(buffer);
 			view.setUint32(0, 0x504B0304, true); // ZIP magic
 
-			await expect(parsePck(new BufferPckSource(buffer))).rejects.toThrow('Not a valid Godot PCK file');
+			await expect(parsePck(new BufferPckSource(buffer))).rejects.toThrow('not a Dungeondraft pack');
 		});
 
 		it('rejects files too small for a header', async () => {
 			const buffer = new ArrayBuffer(16);
-			await expect(parsePck(new BufferPckSource(buffer))).rejects.toThrow('File too small');
+			await expect(parsePck(new BufferPckSource(buffer))).rejects.toThrow('too small to be a Dungeondraft pack');
 		});
 
 		it('rejects truncated file table', async () => {
@@ -161,7 +161,7 @@ describe('pckParser', () => {
 			view.setUint32(0, GDPC_MAGIC, true);
 			view.setUint32(0x54, 100, true);
 
-			await expect(parsePck(new BufferPckSource(buffer))).rejects.toThrow('Unexpected end of file');
+			await expect(parsePck(new BufferPckSource(buffer))).rejects.toThrow('the pack file is incomplete');
 		});
 
 		it('preserves MD5 bytes', async () => {
@@ -250,7 +250,7 @@ describe('pckParser', () => {
 			view.setUint32(0, 0, true);
 			view.setUint32(4, 1, true);
 
-			expect(() => readUint64LE(view, 0)).toThrow('exceeds 4GB');
+			expect(() => readUint64LE(view, 0)).toThrow('larger than 4 GB');
 		});
 	});
 });

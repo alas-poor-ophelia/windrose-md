@@ -27,7 +27,7 @@ beforeEach(() => resetDataFile());
  * initially shows Note Pin) and place a pin at the canvas center
  */
 async function placePartyPin(page: any): Promise<{ x: number; y: number }> {
-  await selectSubTool(page, "Note Pin", "Beacon");
+  await selectSubTool(page, "note pin", "Beacon");
   const center = await getCanvasCenter(page);
   await page.mouse.click(center.x, center.y);
   await page.waitForTimeout(300);
@@ -40,10 +40,10 @@ test("Party pin tool activates as a Pin group subtool", async ({ page }) => {
   await navigateToMap(page, TEST_MAPS.grid);
   await waitForContainer(page);
 
-  await selectSubTool(page, "Note Pin", "Beacon");
+  await selectSubTool(page, "note pin", "Beacon");
 
   // The group button now carries the party pin identity and active state
-  const toolBtn = page.locator('.windrose-tool-btn[aria-label*="Beacon"]');
+  const toolBtn = page.locator('.windrose-tool-btn[aria-label*="beacon"]');
   const classes = await toolBtn.getAttribute("class");
   expect(classes).toContain("windrose-tool-btn-active");
 
@@ -111,7 +111,7 @@ test("Cells ring style highlights in-range cells", async ({ page }) => {
 
   await placePartyPin(page);
 
-  const cellsToggle = page.locator('.windrose-party-controls-styles button[aria-label="Highlight cells in range"]');
+  const cellsToggle = page.locator('.windrose-party-controls-styles button[aria-label="Highlight every cell or hex in range"]');
   await cellsToggle.click();
   await page.waitForTimeout(300);
 
@@ -157,7 +157,7 @@ test("Removing the pin clears the overlay and undo restores it", async ({ page }
   await placePartyPin(page);
   expect(await page.locator(".windrose-party-pin-overlay").isVisible()).toBe(true);
 
-  const removeBtn = page.locator('.windrose-party-controls button[aria-label="Remove Beacon"]');
+  const removeBtn = page.locator('.windrose-party-controls button[aria-label="Remove beacon"]');
   await removeBtn.click();
   await page.waitForTimeout(300);
 
@@ -183,7 +183,7 @@ test("Icon picker assigns a glyph to the pin head and clear restores the dot", a
   await placePartyPin(page);
 
   const card = page.locator(".windrose-party-controls");
-  await card.locator('button[aria-label="Beacon Icon"]').click();
+  await card.locator('button[aria-label="Beacon icon"]').click();
   await page.waitForTimeout(300);
 
   const picker = page.locator(".windrose-icon-picker");
@@ -201,7 +201,7 @@ test("Icon picker assigns a glyph to the pin head and clear restores the dot", a
   expect(await glyph.count()).toBe(1);
 
   // Clear restores the dot
-  await card.locator('button[aria-label="Beacon Icon"]').click();
+  await card.locator('button[aria-label="Beacon icon"]').click();
   await page.waitForTimeout(300);
   await page.locator(".windrose-icon-picker-clear").click();
   await page.waitForTimeout(400);
@@ -220,7 +220,7 @@ test("Nearby list shows an explicit empty state when nothing is in range", async
 
   const empty = page.locator(".windrose-party-controls-nearby-empty");
   expect(await empty.isVisible()).toBe(true);
-  expect(await empty.textContent()).toBe("Nothing in range");
+  expect(await empty.textContent()).toBe("Nothing in range. Objects with a linked note or a label, and other beacons, show here when they are within range.");
 
   expect(errors).toHaveLength(0);
 });
@@ -284,7 +284,7 @@ test("Party note is created in the vault and pin removal offers guarded deletion
   expect(await page.locator('.windrose-party-controls button[aria-label="Open beacon note"]').isVisible()).toBe(true);
 
   // Removing the pin offers note deletion (never silent) — accept it
-  await page.locator('.windrose-party-controls button[aria-label="Remove Beacon"]').click();
+  await page.locator('.windrose-party-controls button[aria-label="Remove beacon"]').click();
   await page.waitForTimeout(400);
 
   const confirm = page.locator(".modal").last();
@@ -310,7 +310,7 @@ test("Select tool selects the party pin and shows its controls", async ({ page }
   const center = await placePartyPin(page);
 
   // Switching to select hides the card until the pin is actually selected
-  await selectToolByTitle(page, "Select/Move");
+  await selectToolByTitle(page, "Select and move");
   await page.waitForTimeout(200);
   expect(await page.locator(".windrose-party-controls").count()).toBe(0);
 
@@ -355,7 +355,7 @@ test("Party pin places with a ring on hex maps", async ({ page }) => {
   expect(await page.locator(".windrose-party-pin-ring").isVisible()).toBe(true);
 
   // Cells mode renders the hex bloom as polygons
-  const cellsToggle = page.locator('.windrose-party-controls-styles button[aria-label="Highlight cells in range"]');
+  const cellsToggle = page.locator('.windrose-party-controls-styles button[aria-label="Highlight every cell or hex in range"]');
   await cellsToggle.click();
   await page.waitForTimeout(300);
 

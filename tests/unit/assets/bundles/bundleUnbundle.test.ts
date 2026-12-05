@@ -122,7 +122,7 @@ describe('unbundleFolder', () => {
     expect(fv.trashed).toEqual([]);
     expect(reg.getBundleState(FOLDER)).toBe('mounted');
     const text = formatUnbundleResult(result);
-    expect(text).toContain('Kept 1 conflicting file (see developer console).');
+    expect(text).toContain('Left 1 existing file untouched because the content differs from the bundle. See the developer console for details.');
     expect(text).toContain('bundle files kept.');
   });
 
@@ -141,14 +141,14 @@ describe('unbundleFolder', () => {
     expect(fv.trashed).toEqual([]);
     expect(formatUnbundleResult(result)).toBe(
       `Unbundled ${FOLDER}: 3 files written. The bundle files were left in place because your trash setting deletes files permanently. ` +
-      "When the loose files look right, delete the folder's bundle.wrbundle file and its index, shards and thumbs folders.",
+      "When the loose files look right, delete the folder's bundle.wrbundle file and its index, shards, and thumbs folders.",
     );
   });
 
   it('says the exported files of a compact bundle are the re-encoded copies', async () => {
     await seed(fv, 'compact');
     expect(unbundleConfirmMessage(3, true)).toBe(
-      'Write the 3 images of this bundle back as loose files and move the bundle files to the trash? ' +
+      'Write the 3 images in this bundle back to the folder as loose files, then move the bundle files to the trash? ' +
       'This bundle is compact: the files will be the re-encoded copies, not the original pack images.',
     );
     const result = await unbundleFolder(fv.app, FOLDER);
@@ -184,7 +184,7 @@ describe('unbundleFolder', () => {
     if (result.status !== 'done') return;
     expect(result).toMatchObject({ written: 3, retired: false, newSegment: true });
     expect(fv.trashed).toEqual([]);
-    expect(formatUnbundleResult(result)).toContain('unbundle again to export them');
+    expect(formatUnbundleResult(result)).toContain('Unbundle again to export them');
   });
 
   it('refuses a folder that is not mounted', async () => {
@@ -233,7 +233,7 @@ describe('unbundleFolder', () => {
     expect(fv.trashed).toEqual([]);
     expect(reg.getBundleState(FOLDER)).toBe('mounted');
     expect(formatUnbundleResult(result)).toBe(
-      `Unbundled ${FOLDER}: 2 files written. Kept the bundle: 2 tiles would get different ids as loose files (see developer console).`,
+      `Unbundled ${FOLDER}: 2 files written. Kept the bundle because 2 tiles would get a different ID when read from loose files, and maps find placed tiles by ID. See the developer console for details.`,
     );
   });
 

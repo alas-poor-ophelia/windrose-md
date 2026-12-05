@@ -38,7 +38,7 @@ class ObjectSetRenameModal extends Modal {
     saveBtn.onclick = () => {
       const trimmed = newName.trim();
       if (!trimmed) {
-        new Notice('Name cannot be empty');
+        new Notice('Enter a name.');
         return;
       }
       this.onSave(trimmed);

@@ -634,7 +634,7 @@ async function extractToBundle(
 		skipped.push(...result.skipped);
 		landed = added.filter(p => !writerSkipped.has(p.key));
 		if (result.indexFile === '' || result.entryCount === 0) {
-			commitError = 'no texture could be bundled';
+			commitError = 'none of the pack\'s images could be stored in the tile bundle';
 			landed = [];
 		}
 	} catch (e) {
@@ -829,7 +829,7 @@ async function classifyLandedTextures(
 	// Merges into the shared store (which notifies the renderer, so open
 	// maps resolve the new per-tile render modes without a reload) and saves.
 	const saved = await commitTileMetadataDelta(app, base, metadata);
-	if (!saved) throw new Error('tile metadata save was refused or failed');
+	if (!saved) throw new Error('The tile details file (windrose-tile-metadata.json) could not be saved.');
 	return stats;
 }
 
@@ -1015,8 +1015,8 @@ async function runDdImportUnlocked(
 	} catch (e) {
 		console.error('[Windrose] Pack classification phase failed:', e);
 		new Notice(
-			'Windrose: pack files imported, but tile classification could not be saved. ' +
-			'Re-import the pack to complete classification (files re-extract in place).',
+			'Windrose: the pack\'s images were imported, but its tile details (tags, strata, and wall settings) could not be saved. ' +
+			'Re-import the pack to save them. Re-importing overwrites the same files, so nothing is duplicated.',
 			12_000
 		);
 	}
@@ -1086,7 +1086,7 @@ async function runDdImport(
 			total: listTextureEntries(archive).length,
 			packName: meta.name,
 			cancelled: false,
-			error: 'another import of this pack is still running; wait for it to finish and try again',
+			error: 'another import of this pack is still running (wait for it to finish, then try again)',
 		};
 	}
 	const run = runDdImportUnlocked(app, plugin, source, archive, meta, onProgress, wizard, isCancelled, opts);
@@ -1164,13 +1164,13 @@ async function restoreDdClassification(
 	const state = await ensureMounted(app, folder);
 	const marker = getBundleMarker(folder);
 	if ((state !== 'mounted' && state !== 'partial') || marker == null) {
-		return refuse(`the tile bundle in ${folder} is not loaded`);
+		return refuse(`The tile bundle in ${folder} is not loaded.`);
 	}
 	if (!isSameDdPack(marker, meta)) {
-		return refuse(`the pack file is "${meta.name}" (${meta.id}), but this folder holds "${marker.name}" (${marker.packId})`);
+		return refuse(`That file is the pack "${meta.name}" (${meta.id}), but this folder holds "${marker.name}" (${marker.packId}). Choose the pack file this tile set was imported from.`);
 	}
 	if (restoresInFlight.has(folder) || importsInFlight.has(folder) || isBundleWriteInProgress(folder)) {
-		return refuse('an import or another restore of this pack is still running');
+		return refuse('An import or another restore of this pack is still running. Wait for it to finish, then try again.');
 	}
 	restoresInFlight.add(folder);
 	try {
@@ -1198,7 +1198,7 @@ async function restoreDdClassification(
 			if (key == null) unmatched.push(p.relativePath);
 			else landed.push({ ...p, key, destPath: keyToPath.get(key) ?? p.destPath });
 		});
-		if (landed.length === 0) return { ...refuse('none of the pack\'s textures are in this bundle'), unmatched };
+		if (landed.length === 0) return { ...refuse('None of the images in the pack match a tile in this bundle.'), unmatched };
 
 		const confirmed = await (opts.confirm?.({ packName: meta.name, matched: landed.length, total: plans.length })
 			?? Promise.resolve(true));

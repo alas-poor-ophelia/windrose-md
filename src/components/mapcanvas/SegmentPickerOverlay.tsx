@@ -313,7 +313,7 @@ const SegmentPickerOverlay = ({
           onTouchEnd={(e: Event) => e.stopPropagation()}
         >
           <div className="windrose-segment-picker-title">
-            Select Segments
+            Select segments
           </div>
 
           <div className="windrose-segment-picker-subtitle">
@@ -386,10 +386,10 @@ const SegmentPickerOverlay = ({
 
           <div className="windrose-segment-picker-actions">
             <button onClick={handleSelectAll} className="windrose-segment-picker-btn">
-              Select All
+              Select all
             </button>
             <button onClick={handleClearAll} className="windrose-segment-picker-btn">
-              Clear All
+              Clear all
             </button>
           </div>
 

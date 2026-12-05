@@ -21,7 +21,7 @@ async function navigateToLink(plugin: Plugin, parsed: DeepLinkData, sourcePath: 
       await plugin.app.workspace.openLinkText(linkPath, '', false);
     } catch (err) {
       console.error('[Windrose] Deep link: failed to open note', err);
-      new Notice('Failed to open map note');
+      new Notice('Could not open the note that contains this map.');
       return;
     }
     await new Promise(resolve => window.setTimeout(resolve, 100));
@@ -65,7 +65,7 @@ function registerProtocolHandler(plugin: Plugin): void {
       window.setTimeout(() => emitNavigationEvent(parsed), 100);
     } catch (err) {
       console.error('[Windrose] Protocol handler failed:', err);
-      new Notice('Failed to open map note');
+      new Notice('Could not open the note that contains this map.');
     }
   });
 }

@@ -236,7 +236,7 @@ const DUNGEON_STYLES: Record<string, { name: string; description: string; overri
   classic: {
     // Default balanced dungeon - no overrides needed
     name: 'Classic',
-    description: 'Balanced mix of rooms and corridors',
+    description: 'A mix of rectangular and round rooms, with doors on most entrances',
     overrides: {
       waterChance: 0.15,
       diagonalCorridorChance: 0.5
@@ -244,7 +244,7 @@ const DUNGEON_STYLES: Record<string, { name: string; description: string; overri
   },
   cavern: {
     name: 'Cavern',
-    description: 'Natural cave system with organic passages',
+    description: 'Round caves joined by winding passages, with no doors and more water',
     overrides: {
       circleChance: 0.6,
       complexRoomChance: 0.05,
@@ -259,7 +259,7 @@ const DUNGEON_STYLES: Record<string, { name: string; description: string; overri
   },
   fortress: {
     name: 'Fortress',
-    description: 'Military structure with wide corridors and many doors',
+    description: 'Rectangular rooms, wide corridors, and a door on almost every entrance',
     overrides: {
       circleChance: 0,
       complexRoomChance: 0.25,
@@ -274,7 +274,7 @@ const DUNGEON_STYLES: Record<string, { name: string; description: string; overri
   },
   crypt: {
     name: 'Crypt',
-    description: 'Tight passages with hidden chambers',
+    description: 'Small rooms, narrow corridors, and more secret doors',
     overrides: {
       circleChance: 0.1,
       complexRoomChance: 0.1,

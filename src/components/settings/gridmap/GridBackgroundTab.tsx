@@ -73,10 +73,10 @@ function GridBackgroundTab(): VNode | null {
         onToggle={setImagePickerOpen}
         subtitle={backgroundImagePath != null && backgroundImagePath !== '' ? (backgroundImageDisplayName || 'Image selected') : 'No image'}
       >
-        <SettingItem name="Image" description="Add a background image for your grid map" vertical>
+        <SettingItem name="Image" description="An image from your vault, drawn behind the grid." vertical>
           <ImageSearchField
             value={backgroundImageDisplayName}
-            placeholder="Search for image..."
+            placeholder="Search images"
             onSearch={(value: string) => {
               setBackgroundImageDisplayName(value);
               void handleImageSearch(value);
@@ -96,11 +96,11 @@ function GridBackgroundTab(): VNode | null {
           title="Grid alignment"
           isOpen={alignmentOpen}
           onToggle={setAlignmentOpen}
-          subtitle="Align Windrose grid with background"
+          subtitle="Match the image to the map's grid"
         >
           <SettingItem
             name="Background grid size"
-            description="Pixel size of each grid cell on your background image. Windrose will scale to match."
+            description="Width in pixels of one grid square in the image. Windrose scales the image so its squares match the map's cells."
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               <input
@@ -179,14 +179,14 @@ function GridBackgroundTab(): VNode | null {
           {onOpenAlignmentMode && (
             <SettingItem
               name="Interactive alignment"
-              description="Drag the image to align with the grid"
+              description="Drag the image on the map until it lines up with the grid. This dialog closes without saving, so save other changes first."
             >
               <button
                 onClick={() => onOpenAlignmentMode?.(imageOffsetX, imageOffsetY)}
                 class="mod-cta"
                 style={{ padding: '6px 12px', fontSize: '13px' }}
               >
-                Open
+                Align image…
               </button>
             </SettingItem>
           )}

@@ -254,7 +254,7 @@ function useWallTools({
   const commitOpeningInsert = useCallback((wx: number, wy: number, bare: boolean, widthOverride?: number) => {
     const corridor = wallHitCorridor(cellSize, getLiveZoom());
     const wall = nearestWallInCorridor(getWalls(), wx, wy, corridor, isOpenableWall);
-    if (wall == null) { new Notice('Click on a wall to place a door'); return; }
+    if (wall == null) { new Notice('Click a wall to place a door or opening.'); return; }
     // Bare threshold (ribbon entry OR Alt-click) omits the art. The ribbon entry
     // uses a default 1-cell width; Alt-click keeps the armed asset's derived width.
     const bareEffective = bare || isBareThreshold;
@@ -263,7 +263,7 @@ function useWallTools({
       : { tilesetId: selectedTilesetId, tileId: selectedTileId };
     const widthCells = widthOverride ?? (isBareThreshold ? BARE_THRESHOLD_WIDTH_CELLS : deriveOpeningWidthCells());
     const plan = planGapInsert(wall, wx, wy, widthCells, cellSize, tile);
-    if (plan == null) { new Notice('Not enough room on this wall segment for a door'); return; }
+    if (plan == null) { new Notice('This part of the wall is too short for a door or opening.'); return; }
     // suppress=false: exactly one history entry; the wall stays in the static
     // raster (passing true would drop it AND write no undo entry, G-F2).
     updateWall(wall.id, w => ({ ...w, gaps: [...(w.gaps ?? []), plan.gap] }), false);

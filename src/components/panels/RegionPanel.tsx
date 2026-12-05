@@ -39,7 +39,7 @@ const RegionPanel = ({
 
   const getDisplayName = (name: string): string => {
     return name.length > REGION_NAME_MAX_LENGTH
-      ? name.slice(0, REGION_NAME_TRUNCATE_AT) + '...'
+      ? name.slice(0, REGION_NAME_TRUNCATE_AT) + '…'
       : name;
   };
 
@@ -121,8 +121,8 @@ const RegionPanel = ({
           onClick={(e) => handleRegionClick(region.id, e)}
           onContextMenu={(e) => handleRegionContextMenu(region, e)}
           ref={tooltipRef(weatherLines.has(region.id)
-            ? `${region.name} (${region.hexes.length} hexes) — ${weatherLines.get(region.id) ?? ''}`
-            : `${region.name} (${region.hexes.length} hexes)`)}
+            ? `${region.name} (${region.hexes.length} ${region.hexes.length === 1 ? 'hex' : 'hexes'})\n${weatherLines.get(region.id) ?? ''}`
+            : `${region.name} (${region.hexes.length} ${region.hexes.length === 1 ? 'hex' : 'hexes'})`)}
         >
           <span
             className="windrose-region-color-dot"

@@ -105,21 +105,21 @@ function sourceExactReason(bytes: Uint8Array, mime: string): string | null {
   const isWebp = ascii(bytes, 0, 'RIFF') && ascii(bytes, 8, 'WEBP');
   if (isPng) return pngExactReason(bytes);
   if (isWebp) return webpExactReason(bytes);
-  return `unsupported source type (${mime})`;
+  return `not a PNG or WebP image (${mime})`;
 }
 
 /** Pixel comparison: null when within tolerance, else the reason. */
 function verifyPixels(src: CompactPixels, out: CompactPixels): string | null {
-  if (src.width !== out.width || src.height !== out.height) return 're-encode changed the dimensions';
+  if (src.width !== out.width || src.height !== out.height) return 'the re-encoded image came out with different dimensions';
   const total = src.width * src.height;
-  if (src.data.length < total * 4 || out.data.length < total * 4) return 're-encode pixel data incomplete';
+  if (src.data.length < total * 4 || out.data.length < total * 4) return 'the re-encoded image could not be checked';
   const stride = Math.max(1, Math.ceil(total / VERIFY_MAX_SAMPLES));
   let sq = 0;
   let n = 0;
   for (let p = 0; p < total; p += stride) {
     const i = p * 4;
     const a = src.data[i + 3];
-    if (Math.abs(a - out.data[i + 3]) > COMPACT_MAX_ALPHA_DELTA) return 'alpha changed beyond tolerance';
+    if (Math.abs(a - out.data[i + 3]) > COMPACT_MAX_ALPHA_DELTA) return 'transparency changed too much';
     if (a < VERIFY_MIN_ALPHA) continue;
     for (let c = 0; c < 3; c++) {
       const d = src.data[i + c] - out.data[i + c];
@@ -129,7 +129,7 @@ function verifyPixels(src: CompactPixels, out: CompactPixels): string | null {
   }
   if (n === 0 || sq === 0) return null;
   const psnr = 10 * Math.log10((255 * 255) / (sq / n));
-  return psnr >= COMPACT_MIN_PSNR ? null : `color PSNR ${psnr.toFixed(1)} dB below ${COMPACT_MIN_PSNR}`;
+  return psnr >= COMPACT_MIN_PSNR ? null : `colors changed too much (${psnr.toFixed(1)} dB, needs ${COMPACT_MIN_PSNR} dB or more)`;
 }
 
 function bitmapPixels(bmp: ImageBitmap): { canvas: HTMLCanvasElement; pixels: CompactPixels } | null {
@@ -188,19 +188,19 @@ export async function compactEncode(
   const codec = opts.codec ?? canvasCodec;
   try {
     const enc = await codec.encode(bytes, mime, opts.quality);
-    if (enc == null) return { kind: 'exact', reason: 'source failed to decode' };
+    if (enc == null) return { kind: 'exact', reason: 'the image could not be decoded' };
     const { blob } = enc;
-    if (blob == null) return { kind: 'exact', reason: 'encoder returned no image' };
-    if (blob.type !== 'image/webp') return { kind: 'exact', reason: `encoder returned ${blob.type || 'an unknown type'}, not WebP` };
-    if (blob.size > COMPACT_MAX_RATIO * bytes.byteLength) return { kind: 'exact', reason: 'too little size gain' };
+    if (blob == null) return { kind: 'exact', reason: 're-encoding produced no image' };
+    if (blob.type !== 'image/webp') return { kind: 'exact', reason: `re-encoding produced ${blob.type || 'an unknown type'}, not WebP` };
+    if (blob.size > COMPACT_MAX_RATIO * bytes.byteLength) return { kind: 'exact', reason: 'saves too little space' };
     const out = new Uint8Array(await blob.arrayBuffer());
     const decoded = await codec.decode(out, 'image/webp');
-    if (decoded == null) return { kind: 'exact', reason: 're-encode failed to decode' };
+    if (decoded == null) return { kind: 'exact', reason: 'the re-encoded image could not be read back' };
     const bad = verifyPixels(enc.source, decoded);
     if (bad != null) return { kind: 'exact', reason: bad };
     return { kind: 'compact', bytes: out, mime: 'image/webp' };
   } catch (e) {
-    return { kind: 'exact', reason: `re-encode failed (${e instanceof Error ? e.message : String(e)})` };
+    return { kind: 'exact', reason: `re-encoding failed (${e instanceof Error ? e.message : String(e)})` };
   }
 }
 

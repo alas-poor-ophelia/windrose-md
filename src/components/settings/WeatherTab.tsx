@@ -37,8 +37,8 @@ function WeatherTab(): VNode {
   }
 
   const zoneDescription = isHexMap
-    ? 'Weather for every hex that no weather-bound region covers'
-    : 'Weather for the whole map';
+    ? 'Weather for every hex outside the regions that have their own weather zone.'
+    : 'Weather for the whole map.';
 
   return (
     <div class="windrose-settings-tab-content">
@@ -49,7 +49,7 @@ function WeatherTab(): VNode {
           onChange={(value: string) => setWeather({ weatherZoneId: value })}
         />
       </SettingItem>
-      <SettingItem name="Animate weather" description="Show falling rain and snow, drifting fog and cloud shadows on this map">
+      <SettingItem name="Animate weather" description="Show falling rain and snow, drifting fog, and cloud shadows on this map.">
         {isInSubHex ? (
           <NativeDropdown
             value={weather.weatherAnimate == null ? '' : (weather.weatherAnimate ? 'on' : 'off')}

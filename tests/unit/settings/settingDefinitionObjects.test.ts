@@ -125,7 +125,7 @@ describe('buildObjectTypesSections', () => {
     expect(emptyCat?.type).toBe('list');
     expect(emptyCat?.extraButtons).toHaveLength(2);
     expect(emptyCat?.items ?? []).toHaveLength(0);
-    expect(emptyCat?.emptyState).toBe('No objects in this category');
+    expect(emptyCat?.emptyState).toBe('No objects in this category. To add one, edit an object and choose this category.');
   });
 
   it('gives object rows symbol aliases for the native settings search', () => {

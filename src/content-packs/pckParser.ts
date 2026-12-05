@@ -78,7 +78,7 @@ function readUint64LE(view: DataView, offset: number): number {
 	const low = view.getUint32(offset, true);
 	const high = view.getUint32(offset + 4, true);
 	if (high > 0) {
-		throw new Error('64-bit value exceeds 4GB — pack file too large');
+		throw new Error('the pack file is larger than 4 GB, which Windrose cannot read');
 	}
 	return low;
 }
@@ -99,7 +99,7 @@ function tryParseDirectory(bytes: Uint8Array, fileLength: number): ParseAttempt 
 
 	const magic = view.getUint32(0, true);
 	if (magic !== GDPC_MAGIC) {
-		return { status: 'error', error: 'Not a valid Godot PCK file (expected GDPC magic bytes)' };
+		return { status: 'error', error: 'this file is not a Dungeondraft pack' };
 	}
 
 	const header: PckHeader = {
@@ -120,7 +120,7 @@ function tryParseDirectory(bytes: Uint8Array, fileLength: number): ParseAttempt 
 		if (cursor + n <= windowLen) return null;
 		return windowLen < fileLength
 			? { status: 'grow' }
-			: { status: 'error', error: 'Unexpected end of file while reading PCK directory' };
+			: { status: 'error', error: 'the pack file is incomplete (it ends in the middle of its list of contents)' };
 	};
 
 	for (let i = 0; i < header.fileCount; i++) {
@@ -155,7 +155,7 @@ function tryParseDirectory(bytes: Uint8Array, fileLength: number): ParseAttempt 
 
 async function parsePck(source: PckSource): Promise<PckArchive> {
 	if (source.byteLength < 0x58) {
-		throw new Error('File too small to be a valid PCK archive');
+		throw new Error('this file is too small to be a Dungeondraft pack');
 	}
 
 	let windowSize = Math.min(source.byteLength, INITIAL_DIRECTORY_WINDOW);
@@ -166,7 +166,7 @@ async function parsePck(source: PckSource): Promise<PckArchive> {
 		if (attempt.status === 'error') throw new Error(attempt.error);
 		// 'grow' — the directory is larger than our window. Read more and retry.
 		if (windowSize >= source.byteLength) {
-			throw new Error('Unexpected end of file while reading PCK directory');
+			throw new Error('the pack file is incomplete (it ends in the middle of its list of contents)');
 		}
 		windowSize = Math.min(source.byteLength, windowSize * 4);
 	}

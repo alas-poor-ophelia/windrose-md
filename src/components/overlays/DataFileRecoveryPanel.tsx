@@ -68,17 +68,18 @@ const DataFileRecoveryPanel = ({ dataPath, kind = 'unreadable', foundAt = null, 
       const maps = backup.mapCount === 1 ? '1 map' : `${String(backup.mapCount)} maps`;
       const confirmed = await new ConfirmModal(app, {
         message: [
-          `Restore backup from ${when}? It contains ${maps}.`,
-          `The current unreadable file will be preserved as ${dataPath}.corrupt-<timestamp>.`,
+          `Restore the backup from ${when}? It contains ${maps}.`,
+          'This replaces the data file for every map, so changes made after the backup are not restored.',
+          `Windrose first saves the unreadable file as ${dataPath}.corrupt-<timestamp>.`,
         ].join('\n'),
-        confirmText: 'Restore',
+        confirmText: 'Restore backup',
         cancelText: 'Cancel',
       }).openAndGetValue();
       if (!confirmed) return;
 
       const result = await restoreFromBackup(app, backup);
       if (!result.ok) {
-        new Notice('Backup could not be restored. Check the developer console for details.', 10_000);
+        new Notice('The backup could not be restored. See the developer console for details.', 10_000);
         return;
       }
       if (onRestored != null) {
@@ -99,14 +100,14 @@ const DataFileRecoveryPanel = ({ dataPath, kind = 'unreadable', foundAt = null, 
       const confirmed = await new ConfirmModal(app, {
         message: [
           `Create a new empty data file at ${dataPath}?`,
-          'If this vault is synced, make sure your existing data file is not simply still downloading, or the empty file could overwrite it.',
+          'If this vault syncs, first make sure your existing data file is not still downloading. Otherwise the empty file could overwrite it.',
         ].join('\n'),
         confirmText: 'Create',
         cancelText: 'Cancel',
       }).openAndGetValue();
       if (!confirmed) return;
       if (!(await createEmptyDataFile(app))) {
-        new Notice('Data file was not created. A file may already exist at that path.', 10_000);
+        new Notice('The data file was not created. A file may already exist at that path.', 10_000);
       }
       if (onRestored != null) onRestored();
       else new Notice('Reopen the map to load it.', 10_000);
@@ -118,7 +119,7 @@ const DataFileRecoveryPanel = ({ dataPath, kind = 'unreadable', foundAt = null, 
   if (kind === 'missing') {
     return (
       <div className="windrose-loading">
-        <p>Data file not found. To avoid overwriting your maps, editing is disabled.</p>
+        <p>The map data file was not found. Editing is disabled so that a new file cannot overwrite your maps.</p>
         <p><code>{dataPath}</code></p>
         {foundAt != null && foundAt !== ''
           ? (
@@ -126,7 +127,7 @@ const DataFileRecoveryPanel = ({ dataPath, kind = 'unreadable', foundAt = null, 
               A data file with this name was found at <code>{foundAt}</code>. Move it back to <code>{dataPath}</code>, or create a new data file here.
             </p>
           )
-          : <p>If the file was moved or is still syncing, put it back and check again. Otherwise create a new empty data file here.</p>}
+          : <p>If the file was moved or is still syncing, put it back and check again. If it was deleted, look beside it for a backup (a file ending in .bak1.json, .bak2.json, or .bak-daily.json), copy the backup to this path, and check again. Otherwise create a new empty data file here.</p>}
         <p>
           <button className="mod-cta" disabled={busy} onClick={() => { onRestored?.(); }}>
             Check again
@@ -143,17 +144,17 @@ const DataFileRecoveryPanel = ({ dataPath, kind = 'unreadable', foundAt = null, 
   if (kind === 'schema') {
     return (
       <div className="windrose-loading">
-        <p>This map needs a newer or fixed version of the plugin. To avoid changing it, editing is disabled.</p>
-        <p>The data file is not damaged. Update the plugin, then reload Obsidian.</p>
+        <p>This version of Windrose cannot open this map. The map was saved by a newer version, or this version has a bug. Editing is disabled so that the map is not changed.</p>
+        <p>The data file is not damaged. Update Windrose, then reload Obsidian.</p>
       </div>
     );
   }
 
   return (
     <div className="windrose-loading">
-      <p>Map data file could not be read. To avoid overwriting your data, editing is disabled.</p>
+      <p>The map data file could not be read. Editing is disabled so that nothing overwrites it.</p>
       <p><code>{dataPath}</code></p>
-      <p>Restore or repair the file, then reload Obsidian.</p>
+      <p>Restore the latest backup below. Or repair the file yourself, then reload Obsidian.</p>
       <p>
         <button
           className="mod-cta"
@@ -163,7 +164,7 @@ const DataFileRecoveryPanel = ({ dataPath, kind = 'unreadable', foundAt = null, 
           Restore from backup
         </button>
       </p>
-      {probe === 'none' && <p>No usable backup found.</p>}
+      {probe === 'none' && <p>No usable backup found. Repair the file yourself, or replace it with a copy from your own backup or sync history, then reload Obsidian.</p>}
     </div>
   );
 };

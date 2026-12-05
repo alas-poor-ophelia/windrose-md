@@ -390,7 +390,7 @@ test.skip("Oversized fill region aborts with a Notice and places nothing", async
   // and each auto-dismisses, which makes an index-based visible check flaky.
   await page.waitForFunction(
     () => Array.from(document.querySelectorAll(".notice")).some(
-      (n) => /unbounded|too large/i.test((n as HTMLElement).textContent ?? "")
+      (n) => /not enclosed|larger than/i.test((n as HTMLElement).textContent ?? "")
     ),
     undefined,
     { timeout: 8000, polling: 100 }

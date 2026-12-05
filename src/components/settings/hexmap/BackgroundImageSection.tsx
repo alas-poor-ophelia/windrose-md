@@ -65,10 +65,10 @@ function BackgroundImageSection(): VNode {
       onToggle={handleToggle}
       subtitle={subtitle}
     >
-      <SettingItem name="Image" description="Add an image to automatically size the hex grid" vertical>
+      <SettingItem name="Image" description="An image from your vault, drawn behind the hexes. Windrose sizes the hex grid to fit it." vertical>
         <ImageSearchField
           value={backgroundImageDisplayName}
-          placeholder="Search for image..."
+          placeholder="Search images"
           onSearch={(value: string) => {
             setBackgroundImageDisplayName(value);
             void handleImageSearch(value);

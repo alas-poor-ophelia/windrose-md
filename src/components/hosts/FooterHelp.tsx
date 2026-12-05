@@ -23,16 +23,16 @@ function colorDisplayName(selectedColor: string): string {
 
 function toolHint(currentTool: ToolId, selectedObjectType: string | null): string {
   switch (currentTool) {
-    case 'select': return 'Click to select text/objects | Drag to move | Press R to rotate | Press Delete to remove';
-    case 'draw': return 'Click/drag to draw';
-    case 'erase': return 'Click/drag to erase (text first, then objects, tiles, walls, then cells)';
-    case 'rectangle': return 'Click two corners to fill rectangle';
-    case 'circle': return 'Click edge point, then center to fill circle';
-    case 'clearArea': return 'Click two corners to clear area';
-    case 'addObject': return selectedObjectType != null && selectedObjectType !== '' ? 'Click to place object' : 'Select an object from the sidebar';
-    case 'addNote': return 'Click to place note pin';
-    case 'addText': return 'Click to add text label';
-    default: return 'Select a tool';
+    case 'select': return 'Click text or an object to select it. Drag to move it. Press R to rotate it or Delete to remove it.';
+    case 'draw': return 'Click or drag to paint cells.';
+    case 'erase': return 'Click or drag to erase. Text goes first, then objects, tiles, walls, and cells.';
+    case 'rectangle': return 'Click two corners to fill a rectangle.';
+    case 'circle': return 'Click the center, then the edge, to fill a circle.';
+    case 'clearArea': return 'Click two corners to clear everything in the rectangle.';
+    case 'addObject': return selectedObjectType != null && selectedObjectType !== '' ? 'Click to place the object.' : 'Choose an object in the objects panel.';
+    case 'addNote': return 'Click to place a note pin.';
+    case 'addText': return 'Click to add a text label.';
+    default: return '';
   }
 }
 
@@ -40,7 +40,7 @@ const FooterHelp = ({ mapId, mapData, selectedColor, currentTool, selectedObject
   const layer = getActiveLayer(mapData);
   return (
     <div className="windrose-footer">
-      Map ID: {mapId} | Color: {colorDisplayName(selectedColor)} | {toolHint(currentTool, selectedObjectType)} | Undo/redo available | Middle-click, two-finger drag, or trackpad scroll to pan | Wheel or pinch to zoom | Click compass to rotate | {allAuthoredCells(layer).length} cells filled | {layer.objects.length} objects placed | {layer.textLabels.length} text labels
+      Map ID: {mapId}. Color: {colorDisplayName(selectedColor)}. {toolHint(currentTool, selectedObjectType)} Pan with a middle-button drag, a two-finger drag, or a trackpad scroll. Zoom with the wheel or a pinch. Click the compass to rotate. Painted cells: {allAuthoredCells(layer).length}. Objects: {layer.objects.length}. Text labels: {layer.textLabels.length}.
     </div>
   );
 };

@@ -90,8 +90,8 @@ const TileFilterScreen = ({
             ))}
             <div className="windrose-tb-frow note">
               <Icon icon="lucide-layout-dashboard" size={16} />
-              <span className="lbl">Grid</span>
-              <span className="auto">auto · {isGrid ? 'grid' : String(mapType)} map</span>
+              <span className="lbl">Map type</span>
+              <span className="auto">automatic: {isGrid ? 'grid' : String(mapType)} map</span>
             </div>
           </div>
           {activeFilterCount > 0 && (
@@ -113,7 +113,7 @@ const TileFilterScreen = ({
                 <Icon icon="lucide-search" size={14} />
                 <input
                   autoFocus
-                  placeholder={`Search ${f.label.toLowerCase()}…`}
+                  placeholder={`Search ${f.label.toLowerCase()}`}
                   value={filterSearch}
                   onInput={(e: Event) => setFilterSearch((e.target as HTMLInputElement).value)}
                 />
@@ -143,7 +143,7 @@ const TileFilterScreen = ({
                 );
               })}
               {vis.length === 0 && (
-                <div className="windrose-tb-fempty">No {f.label.toLowerCase()} match “{filterSearch}”.</div>
+                <div className="windrose-tb-fempty">No {f.label.toLowerCase()} match "{filterSearch}".</div>
               )}
             </div>
             <button className="windrose-tb-fbig" onClick={() => { onViewChange('types'); }}>

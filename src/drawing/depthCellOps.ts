@@ -108,14 +108,14 @@ function levelCellAtWorld(
 /** Sentence-case notice text for a refused deep write. */
 function depthRefusalMessage(reason: DepthWriteRefusal): string {
   switch (reason) {
-    case 'over-budget': return 'Cannot edit this level: over the map\'s size budget.';
-    case 'too-many-cells': return 'Cannot edit this level: too many cells in one operation.';
-    case 'level-out-of-range': return 'Cannot edit this level: this zoom level cannot be edited.';
-    case 'quarantined': return 'Cannot edit this level: this map\'s detail levels are read-only here.';
-    case 'nested-classic': return 'Cannot edit this level: this map has sub-maps, and converting it is not available yet.';
-    case 'nested-level': return 'Detail levels are not available inside a sub-hex map.';
-    case 'not-a-ladder': return 'Cannot edit this level: this map cannot take detail edits.';
-    case 'unknown-layer': return 'Cannot edit this level: that layer no longer exists.';
+    case 'over-budget': return 'This map is close to its maximum size, so nothing more can be added on deeper levels. Remove some content first.';
+    case 'too-many-cells': return 'That adds too many hexes to a deeper level in one action. Try a smaller area.';
+    case 'level-out-of-range': return 'This level cannot be edited. It is past the "Deepest level" set in the map settings.';
+    case 'quarantined': return 'Windrose cannot read this map\'s detail level data, so only level 0 can be edited. The data is left as it is. Check that Windrose is up to date.';
+    case 'nested-classic': return 'Detail levels cannot be used on a map that has sub-maps.';
+    case 'nested-level': return 'Detail levels are not available inside a sub-map.';
+    case 'not-a-ladder': return 'Detail levels are not active on this map, so only level 0 can be edited.';
+    case 'unknown-layer': return 'That layer no longer exists. Choose another layer and try again.';
   }
 }
 

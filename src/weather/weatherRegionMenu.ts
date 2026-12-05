@@ -56,7 +56,7 @@ function addWeatherZoneMenuItems(
   for (const zone of zones) {
     const isCurrent = region.weatherZoneId === zone.id;
     menu.addItem((item: MenuItem) => {
-      item.setTitle(`Weather: ${zone.name}`);
+      item.setTitle(`Weather zone: ${zone.name}`);
       item.setIcon('lucide-cloud-sun');
       item.setChecked(isCurrent);
       item.onClick(() => {
@@ -67,7 +67,7 @@ function addWeatherZoneMenuItems(
 
   if (bound) {
     menu.addItem((item: MenuItem) => {
-      item.setTitle('Remove weather');
+      item.setTitle('Remove weather zone');
       item.setIcon('lucide-cloud-off');
       item.onClick(() => onChange(undefined));
     });

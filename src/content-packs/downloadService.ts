@@ -134,7 +134,7 @@ async function installTravelPack(plugin: PluginLike, pack: RegistryPack, payload
   }
   await plugin.saveSettings();
 
-  new Notice(pack.name + ' installed successfully.');
+  new Notice('Installed "' + pack.name + '".');
   return installed;
 }
 
@@ -142,7 +142,7 @@ async function downloadAndInstallPack(
   plugin: PluginLike,
   pack: RegistryPack
 ): Promise<InstalledPack> {
-  const notice = new Notice('Downloading ' + pack.name + '...', 0);
+  const notice = new Notice('Downloading "' + pack.name + '"…', 0);
   try {
     return await downloadAndInstallPackInner(plugin, pack);
   } finally {
@@ -243,7 +243,7 @@ async function downloadAndInstallPackInner(
   }
   await plugin.saveSettings();
 
-  new Notice(pack.name + ' installed successfully.');
+  new Notice('Installed "' + pack.name + '".');
   return installed;
 }
 

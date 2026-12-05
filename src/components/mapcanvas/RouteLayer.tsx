@@ -179,7 +179,7 @@ const RouteLayer = ({ currentTool, onSavedRoutesChange }: RouteLayerProps): VNod
         showLabel: route.showLabel
       },
       title: 'Edit route',
-      submitText: 'Save changes'
+      submitText: 'Save'
     }).openAndGetValue().then(options => {
       if (options == null) return;
       onSavedRoutesChange?.(updateSavedRoute(mapData.savedRoutes ?? [], route.id, options));
@@ -226,7 +226,7 @@ const RouteLayer = ({ currentTool, onSavedRoutesChange }: RouteLayerProps): VNod
       .onClick(() => handleEditRoute(route)));
     if (terrainSampling.available && route.points.length >= 2) {
       menu.addItem(item => item
-        .setTitle('Recategorize terrain')
+        .setTitle('Reset terrain from map')
         .setIcon('wand-2')
         .onClick(() => handleRecategorizeRoute(route)));
     }

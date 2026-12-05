@@ -44,7 +44,7 @@ function PreferencesTab(): VNode {
 
   const handleExportImage = async (): Promise<void> => {
     if (mapData == null || geometry == null) {
-      setExportError('Map data not available');
+      setExportError('The map has not finished loading. Try again in a moment.');
       return;
     }
 
@@ -64,14 +64,14 @@ function PreferencesTab(): VNode {
       const result: ExportResult = await saveMapImageToVault(app, mapData, geometry, options);
 
       if (result.success) {
-        setExportSuccess(`Map saved to: ${result.path}`);
+        setExportSuccess(`Saved the image to ${result.path}`);
         window.setTimeout(() => setExportSuccess(null), 5000);
       } else {
-        setExportError(result.error ?? 'Export failed. Please try again.');
+        setExportError(result.error ?? 'Could not export the image. Try again.');
       }
     } catch (error) {
       console.error('[PreferencesTab] Export error:', error);
-      setExportError((error as Error).message || 'Export failed. Please try again.');
+      setExportError((error as Error).message || 'Could not export the image. See the developer console for details.');
     } finally {
       setIsExporting(false);
     }
@@ -83,7 +83,7 @@ function PreferencesTab(): VNode {
     <div class="windrose-settings-tab-content">
       <SettingItem
         name="Remember pan and zoom"
-        description="Restore map position when reopening"
+        description="Reopen this map at the position and zoom you left it at. When off, the map opens recentered."
       >
         <NativeToggle
           value={preferences.rememberPanZoom}
@@ -92,8 +92,8 @@ function PreferencesTab(): VNode {
       </SettingItem>
 
       <SettingItem
-        name="Remember sidebar state"
-        description="Restore sidebar collapsed/expanded state"
+        name="Remember panel state"
+        description="Reopen this map with the tiles and objects panel open or collapsed, as you left it."
       >
         <NativeToggle
           value={preferences.rememberSidebarState}
@@ -103,7 +103,7 @@ function PreferencesTab(): VNode {
 
       <SettingItem
         name="Remember expanded state"
-        description="Restore expanded/compact map view"
+        description={'Reopen this map expanded to the full width of the pane if you left it that way. When off, the "Start maps expanded" plugin setting decides.'}
       >
         <NativeToggle
           value={preferences.rememberExpandedState}
@@ -113,7 +113,7 @@ function PreferencesTab(): VNode {
 
       <SettingItem
         name="Always show map controls"
-        description="Keep zoom, layers, and settings buttons visible instead of auto-hiding"
+        description={'Keep the zoom, layers, and settings buttons visible on this map instead of hiding them automatically. Applies only while "Custom appearance settings" is on in the Appearance tab.'}
       >
         <NativeToggle
           value={alwaysShowControls}
@@ -125,7 +125,7 @@ function PreferencesTab(): VNode {
 
       <SettingItem
         name="Export as image"
-        description="Choose layers and content, then save your map as a PNG file"
+        description="Choose layers and content, then save your map as a PNG file."
       >
         <button
           class="mod-cta"
@@ -133,7 +133,7 @@ function PreferencesTab(): VNode {
           disabled={isExporting}
           style={{ opacity: isExporting ? 0.6 : 1 }}
         >
-          {isExporting ? 'Exporting...' : 'Export'}
+          {isExporting ? 'Exporting…' : 'Export…'}
         </button>
       </SettingItem>
 

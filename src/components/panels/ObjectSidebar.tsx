@@ -146,7 +146,7 @@ const ObjectSidebar = memo(({ selectedObjectType, onObjectTypeSelect, onToolChan
       )}
 
       <div className="windrose-tb-filter">
-        <DrawerSearch value={searchFilter} placeholder="Filter objects…" onInput={setSearchFilter} />
+        <DrawerSearch value={searchFilter} placeholder="Filter objects" onInput={setSearchFilter} />
       </div>
 
       <div className="windrose-object-sidebar-body">
@@ -202,7 +202,7 @@ const ObjectSidebar = memo(({ selectedObjectType, onObjectTypeSelect, onToolChan
 
         {objectsByCategory.length === 0 && (
           <div className="windrose-object-sidebar-empty">
-            {searchFilter != null && searchFilter !== '' ? 'No matching objects' : 'No objects available'}
+            {searchFilter != null && searchFilter !== '' ? 'No objects match the filter' : 'No objects to show'}
           </div>
         )}
         </div>
@@ -212,7 +212,7 @@ const ObjectSidebar = memo(({ selectedObjectType, onObjectTypeSelect, onToolChan
         <button
           className={`windrose-object-sidebar-action-btn ${isFreeformMode ? 'windrose-object-sidebar-action-active' : ''}`}
           onClick={onFreeformToggle}
-          ref={tooltipRef(isFreeformMode ? 'Disable freeform placement' : 'Enable freeform placement')}
+          ref={tooltipRef(isFreeformMode ? 'Turn off freeform placement' : 'Turn on freeform placement (not snapped to the grid)')}
         >
           <Icon icon="lucide-diamond" size={14} />
         </button>

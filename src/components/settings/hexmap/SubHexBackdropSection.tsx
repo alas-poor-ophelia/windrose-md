@@ -36,8 +36,8 @@ function SubHexBackdropSection(): VNode | null {
 
   return (
     <SettingItem
-      name="Parent map backdrop"
-      description="Show a still of the parent map behind this sub-map"
+      name="Show parent map behind this sub-map"
+      description="Draws a still image of the parent map behind this sub-map."
     >
       <select
         value={toChoice(showParentBackdrop)}
@@ -51,7 +51,7 @@ function SubHexBackdropSection(): VNode | null {
           fontSize: '13px'
         }}
       >
-        <option value="global">Use global setting</option>
+        <option value="global">Use plugin setting</option>
         <option value="show">Show</option>
         <option value="hide">Hide</option>
       </select>

@@ -87,7 +87,7 @@ function depthModeAction(isLadder: boolean, depthMode: DepthMode, invoke: ((e?: 
   const isPop = depthMode === 'pop';
   return {
     id: 'depthMode',
-    label: isPop ? 'Hides at next zoom level' : 'Holds size when zooming in',
+    label: isPop ? 'Keep visible on deeper detail levels' : 'Hide on deeper detail levels',
     icon: isPop ? 'lucide-eye-off' : 'lucide-anchor',
     group: 'transform',
     visible: isLadder,
@@ -144,12 +144,12 @@ function buildObjectActions(
       active: isResizing
     },
     {
-      id: 'freeform', label: isFreeform ? 'Snap to Grid' : 'Freeform',
+      id: 'freeform', label: isFreeform ? 'Snap to grid' : 'Freeform (not snapped to the grid)',
       icon: 'lucide-diamond', group: 'transform', visible: true,
       invoke: handlers.onFreeformToggle, active: isFreeform, iconOnly: true
     },
     {
-      id: 'measure', label: options?.isMeasuring === true ? 'Hide Ruler' : 'Ruler',
+      id: 'measure', label: options?.isMeasuring === true ? 'Stop measuring drags' : 'Measure distance when dragged',
       icon: 'lucide-ruler', group: 'transform', visible: true,
       invoke: handlers.onMeasureToggle ?? ((): void => {}), active: options?.isMeasuring === true, iconOnly: true
     },
@@ -158,7 +158,7 @@ function buildObjectActions(
 
     // Content group
     {
-      id: 'label', label: 'Label', icon: 'lucide-sticky-note',
+      id: 'label', label: 'Hover note', icon: 'lucide-sticky-note',
       group: 'content', visible: !isNotePin, invoke: handlers.onLabel
     },
     {
@@ -168,24 +168,24 @@ function buildObjectActions(
 
     // Links group (expandable in toolbar, flat in context menu)
     {
-      id: 'linkNote', label: item.data?.linkedNote != null && item.data.linkedNote !== '' ? 'Edit Note Link' : 'Link Note',
+      id: 'linkNote', label: item.data?.linkedNote != null && item.data.linkedNote !== '' ? 'Edit note link' : 'Link note',
       icon: 'lucide-scroll-text', group: 'links', visible: true, invoke: handlers.onLinkNote
     },
     {
-      id: 'linkObject', label: hasLinkedObject ? 'Edit Object Link' : 'Link Object',
+      id: 'linkObject', label: hasLinkedObject ? 'Edit object link' : 'Link object',
       icon: 'lucide-link-2', group: 'links', visible: true,
       invoke: handlers.onLinkObject, active: hasLinkedObject
     },
     {
-      id: 'followLink', label: 'Follow Link', icon: 'lucide-arrow-right-circle',
+      id: 'followLink', label: 'Go to linked object', icon: 'lucide-arrow-right-circle',
       group: 'links', visible: true, disabled: !hasLinkedObject, invoke: handlers.onFollowLink
     },
     {
-      id: 'removeLink', label: 'Remove Link', icon: 'lucide-unlink',
+      id: 'removeLink', label: 'Remove object link', icon: 'lucide-unlink',
       group: 'links', visible: true, disabled: !hasLinkedObject, invoke: handlers.onRemoveLink
     },
     {
-      id: 'copyLink', label: 'Copy Link', icon: 'lucide-link',
+      id: 'copyLink', label: 'Copy link to this object', icon: 'lucide-link',
       group: 'links', visible: isFeatureEnabled('notePins'), invoke: handlers.onCopyLink, iconOnly: true
     },
 
@@ -197,7 +197,7 @@ function buildObjectActions(
 
     // Player group
     {
-      id: 'playerToggle', label: options?.isPlayer === true ? 'Remove Player' : 'Mark as Player',
+      id: 'playerToggle', label: options?.isPlayer === true ? 'Unmark as player' : 'Mark as player',
       icon: 'lucide-user', group: 'player', visible: true,
       invoke: handlers.onPlayerToggle ?? ((): void => {}), active: options?.isPlayer === true, iconOnly: true
     },
@@ -223,7 +223,7 @@ function buildTextActions(handlers: TextHandlers, options?: TextActionOptions): 
     depthModeAction(options?.isLadder === true, options?.depthMode ?? DEFAULT_DEPTH_MODE, handlers.onDepthModeToggle),
     levelsAction(options?.isLadder === true, options?.hasExplicitLevels === true, handlers.onLevels),
     {
-      id: 'copyLink', label: 'Copy Link', icon: 'lucide-link',
+      id: 'copyLink', label: 'Copy link to this text label', icon: 'lucide-link',
       group: 'links', visible: isFeatureEnabled('notePins'), invoke: handlers.onCopyLink, iconOnly: true
     },
     {
@@ -240,16 +240,16 @@ function buildMultiActions(
 ): SelectionAction[] {
   return [
     {
-      id: 'rotate', label: 'Rotate All', icon: 'lucide-rotate-cw',
+      id: 'rotate', label: 'Rotate all', icon: 'lucide-rotate-cw',
       group: 'transform', visible: true, invoke: handlers.onRotateAll
     },
     levelsAction(options?.isLadder === true, options?.hasExplicitLevels === true, handlers.onLevels),
     {
-      id: 'duplicate', label: 'Duplicate All', icon: 'lucide-copy',
+      id: 'duplicate', label: 'Duplicate all', icon: 'lucide-copy',
       group: 'content', visible: true, invoke: handlers.onDuplicateAll
     },
     {
-      id: 'delete', label: 'Delete All', icon: 'lucide-trash-2',
+      id: 'delete', label: 'Delete all', icon: 'lucide-trash-2',
       group: 'danger', visible: true, invoke: handlers.onDeleteAll
     }
   ];
@@ -274,7 +274,7 @@ function buildShapeOverlayActions(
       group: 'transform', visible: item.data?.shape !== 'circle', invoke: handlers.onRotate
     },
     {
-      id: 'freeform', label: isFreeform ? 'Snap to Grid' : 'Freeform',
+      id: 'freeform', label: isFreeform ? 'Snap to grid' : 'Freeform (not snapped to the grid)',
       icon: 'lucide-diamond', group: 'transform', visible: true,
       invoke: handlers.onFreeformToggle, active: isFreeform, iconOnly: true
     },

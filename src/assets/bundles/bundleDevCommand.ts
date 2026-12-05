@@ -22,7 +22,7 @@ export interface BundleDevHost {
 class TilesetFolderSuggestModal extends SuggestModal<string> {
   constructor(app: App, private readonly folders: string[], private readonly onPick: (folder: string) => void) {
     super(app);
-    this.setPlaceholder('Pick a tileset folder to bundle');
+    this.setPlaceholder('Tile set folder to bundle');
   }
 
   getSuggestions(query: string): string[] {
@@ -56,18 +56,18 @@ async function bundleFolder(host: BundleDevHost, folder: string): Promise<void> 
 /** Open the folder picker; on pick, bundle the folder in place. */
 export function openBundleTileFolderDev(host: BundleDevHost): void {
   if (!Platform.isDesktopApp) {
-    new Notice('Bundling a tile folder needs the desktop app.');
+    new Notice('Bundling a tile set folder is only available on desktop.');
     return;
   }
   const folders = (host.settings.tilesetFolders ?? []).map(f => f.trim().replace(/\/+$/, '')).filter(f => f !== '');
   if (folders.length === 0) {
-    new Notice('No tileset folders registered.');
+    new Notice('No tile sets yet. Add one in the plugin settings first.');
     return;
   }
   new TilesetFolderSuggestModal(host.app, folders, (folder) => {
     void bundleFolder(host, folder).catch((err: unknown) => {
       console.error('[bundleDevCommand] bundling failed', err);
-      new Notice(`Bundling ${folder} failed: ${(err as Error)?.message ?? String(err)}`);
+      new Notice(`Could not bundle ${folder}: ${(err as Error)?.message ?? String(err)}`);
     });
   }).open();
 }

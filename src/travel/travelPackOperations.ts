@@ -87,7 +87,7 @@ function createTravelMode(overrides: Partial<Omit<TravelMode, 'id'>> = {}): Trav
 function createTravelAllowance(overrides: Partial<Omit<TravelAllowance, 'id'>> = {}): TravelAllowance {
   return {
     id: generateTravelId('allowance'),
-    name: overrides.name ?? 'New allowance',
+    name: overrides.name ?? 'New day length',
     timeValue: overrides.timeValue ?? 8,
     timeUnit: overrides.timeUnit ?? 'hours',
   };
@@ -247,7 +247,7 @@ function isPositiveNumber(value: unknown): value is number {
 function checkUniqueIds(list: { id: string }[], label: string, errors: string[]): void {
   const seen = new Set<string>();
   for (const item of list) {
-    if (seen.has(item.id)) errors.push(`Duplicate ${label} id: ${item.id}`);
+    if (seen.has(item.id)) errors.push(`Duplicate ${label} ID: ${item.id}.`);
     seen.add(item.id);
   }
 }
@@ -261,22 +261,22 @@ function validateTravelPackImport(data: unknown): TravelPackValidation {
   const errors: string[] = [];
 
   if (!isRecord(data)) {
-    return { valid: false, errors: ['File is not a JSON object'] };
+    return { valid: false, errors: ['This file is not a travel pack.'] };
   }
   if (data.format !== TRAVEL_PACK_FORMAT) {
     const found = typeof data.format === 'string' ? data.format : 'missing';
-    return { valid: false, errors: [`Not a travel pack file (format: ${found})`] };
+    return { valid: false, errors: [`This file is not a travel pack (format: ${found}).`] };
   }
   if (!isPositiveNumber(data.formatVersion) || data.formatVersion > TRAVEL_PACK_FORMAT_VERSION) {
-    return { valid: false, errors: [`Unsupported travel pack format version: ${String(data.formatVersion)}`] };
+    return { valid: false, errors: [`Windrose cannot read travel pack format version ${String(data.formatVersion)}. If the file comes from a newer Windrose, update the plugin.`] };
   }
   const rawPack = data.pack;
   if (!isRecord(rawPack)) {
-    return { valid: false, errors: ['Missing pack contents'] };
+    return { valid: false, errors: ['The file has no pack contents.'] };
   }
 
-  if (!isNonEmptyString(rawPack.id)) errors.push('Pack id is missing');
-  if (!isNonEmptyString(rawPack.name)) errors.push('Pack name is missing');
+  if (!isNonEmptyString(rawPack.id)) errors.push('The pack has no ID.');
+  if (!isNonEmptyString(rawPack.name)) errors.push('The pack has no name.');
 
   const units: TravelUnit[] = [];
   const terrains: TravelTerrain[] = [];
@@ -286,11 +286,11 @@ function validateTravelPackImport(data: unknown): TravelPackValidation {
   const rawUnits = Array.isArray(rawPack.units) ? rawPack.units : [];
   for (const [i, raw] of rawUnits.entries()) {
     if (!isRecord(raw) || !isNonEmptyString(raw.id) || !isNonEmptyString(raw.name)) {
-      errors.push(`Unit #${i + 1} is missing an id or name`);
+      errors.push(`Unit #${i + 1} is missing an ID or name.`);
       continue;
     }
-    if (!isPositiveNumber(raw.factor)) errors.push(`Unit "${String(raw.name)}" needs a conversion factor greater than zero`);
-    if (!isNonEmptyString(raw.baseUnit)) errors.push(`Unit "${String(raw.name)}" needs a base unit`);
+    if (!isPositiveNumber(raw.factor)) errors.push(`Unit "${String(raw.name)}" needs a conversion factor greater than zero.`);
+    if (!isNonEmptyString(raw.baseUnit)) errors.push(`Unit "${String(raw.name)}" needs a base unit.`);
     units.push({
       id: raw.id,
       name: raw.name,
@@ -303,10 +303,10 @@ function validateTravelPackImport(data: unknown): TravelPackValidation {
   const rawTerrains = Array.isArray(rawPack.terrains) ? rawPack.terrains : [];
   for (const [i, raw] of rawTerrains.entries()) {
     if (!isRecord(raw) || !isNonEmptyString(raw.id) || !isNonEmptyString(raw.name)) {
-      errors.push(`Terrain #${i + 1} is missing an id or name`);
+      errors.push(`Terrain #${i + 1} is missing an ID or name.`);
       continue;
     }
-    if (!isPositiveNumber(raw.multiplier)) errors.push(`Terrain "${String(raw.name)}" needs a speed multiplier greater than zero`);
+    if (!isPositiveNumber(raw.multiplier)) errors.push(`Terrain "${String(raw.name)}" needs a speed multiplier greater than zero.`);
     terrains.push({
       id: raw.id,
       name: raw.name,
@@ -320,12 +320,12 @@ function validateTravelPackImport(data: unknown): TravelPackValidation {
   const rawModes = Array.isArray(rawPack.modes) ? rawPack.modes : [];
   for (const [i, raw] of rawModes.entries()) {
     if (!isRecord(raw) || !isNonEmptyString(raw.id) || !isNonEmptyString(raw.name)) {
-      errors.push(`Mode #${i + 1} is missing an id or name`);
+      errors.push(`Travel mode #${i + 1} is missing an ID or name.`);
       continue;
     }
-    if (!isPositiveNumber(raw.distance)) errors.push(`Mode "${String(raw.name)}" needs a distance greater than zero`);
-    if (!isPositiveNumber(raw.timeValue)) errors.push(`Mode "${String(raw.name)}" needs a time span greater than zero`);
-    if (!TIME_UNITS.includes(raw.timeUnit as TravelTimeUnit)) errors.push(`Mode "${String(raw.name)}" has an invalid time unit`);
+    if (!isPositiveNumber(raw.distance)) errors.push(`Travel mode "${String(raw.name)}" needs a distance greater than zero.`);
+    if (!isPositiveNumber(raw.timeValue)) errors.push(`Travel mode "${String(raw.name)}" needs a time span greater than zero.`);
+    if (!TIME_UNITS.includes(raw.timeUnit as TravelTimeUnit)) errors.push(`Travel mode "${String(raw.name)}" needs a time unit of minutes, hours, or days.`);
 
     const rawUnit = raw.unit;
     let unit: TravelMode['unit'] | null = null;
@@ -333,11 +333,11 @@ function validateTravelPackImport(data: unknown): TravelPackValidation {
       unit = { type: 'standard', unit: rawUnit.unit };
     } else if (isRecord(rawUnit) && rawUnit.type === 'custom' && isNonEmptyString(rawUnit.unitId)) {
       if (!unitIds.has(rawUnit.unitId)) {
-        errors.push(`Mode "${String(raw.name)}" references a custom unit that is not in the pack`);
+        errors.push(`Travel mode "${String(raw.name)}" uses a custom unit that is not in the pack.`);
       }
       unit = { type: 'custom', unitId: rawUnit.unitId };
     } else {
-      errors.push(`Mode "${String(raw.name)}" has an invalid distance unit`);
+      errors.push(`Travel mode "${String(raw.name)}" needs a distance unit.`);
     }
 
     if (unit != null) {
@@ -355,11 +355,11 @@ function validateTravelPackImport(data: unknown): TravelPackValidation {
   const rawAllowances = Array.isArray(rawPack.allowances) ? rawPack.allowances : [];
   for (const [i, raw] of rawAllowances.entries()) {
     if (!isRecord(raw) || !isNonEmptyString(raw.id) || !isNonEmptyString(raw.name)) {
-      errors.push(`Allowance #${i + 1} is missing an id or name`);
+      errors.push(`Day length #${i + 1} is missing an ID or name.`);
       continue;
     }
-    if (!isPositiveNumber(raw.timeValue)) errors.push(`Allowance "${String(raw.name)}" needs a time value greater than zero`);
-    if (raw.timeUnit !== 'minutes' && raw.timeUnit !== 'hours') errors.push(`Allowance "${String(raw.name)}" must be in minutes or hours`);
+    if (!isPositiveNumber(raw.timeValue)) errors.push(`Day length "${String(raw.name)}" needs a time greater than zero.`);
+    if (raw.timeUnit !== 'minutes' && raw.timeUnit !== 'hours') errors.push(`Day length "${String(raw.name)}" must be in minutes or hours.`);
     allowances.push({
       id: raw.id,
       name: raw.name,
@@ -370,8 +370,8 @@ function validateTravelPackImport(data: unknown): TravelPackValidation {
 
   checkUniqueIds(units, 'unit', errors);
   checkUniqueIds(terrains, 'terrain', errors);
-  checkUniqueIds(modes, 'mode', errors);
-  checkUniqueIds(allowances, 'allowance', errors);
+  checkUniqueIds(modes, 'travel mode', errors);
+  checkUniqueIds(allowances, 'day length', errors);
 
   if (errors.length > 0) {
     return { valid: false, errors };

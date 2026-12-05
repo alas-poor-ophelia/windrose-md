@@ -716,7 +716,7 @@ const DungeonMapTracker = ({ mapId = 'default-map', mapName = '', mapType = 'gri
   if (mapDeleted || dataMapDeleted) {
     return (
       <div className="windrose-loading">
-        {fullPane ? 'Map deleted.' : 'Map deleted. You can remove this windrose-map code block.'}
+        {fullPane ? 'This map was deleted.' : 'This map was deleted. You can remove this map block from the note.'}
       </div>
     );
   }
@@ -743,7 +743,7 @@ const DungeonMapTracker = ({ mapId = 'default-map', mapName = '', mapType = 'gri
   }
 
   if (isLoading || !mapData) {
-    return <div className="windrose-loading">Loading map...</div>;
+    return <div className="windrose-loading">Loading map…</div>;
   }
 
   // One prop set per panel (STRUCT-A-02): every layout spreads the same bag.

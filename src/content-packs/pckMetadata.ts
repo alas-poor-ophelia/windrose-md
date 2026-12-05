@@ -72,7 +72,7 @@ function findTagsFile(archive: PckArchive): PckFileEntry | undefined {
 async function parsePackMetadata(source: PckSource, archive: PckArchive): Promise<MetadataResult> {
 	const entry = findPackJson(archive);
 	if (entry == null) {
-		return { ok: false, error: 'No pack.json found in archive' };
+		return { ok: false, error: 'This file has no pack.json, so Windrose cannot read it as a Dungeondraft pack.' };
 	}
 
 	const decoder = new TextDecoder('utf-8');
@@ -83,7 +83,7 @@ async function parsePackMetadata(source: PckSource, archive: PckArchive): Promis
 	try {
 		json = parseGodotJson(text) as Record<string, unknown>;
 	} catch {
-		return { ok: false, error: 'Invalid JSON in pack.json' };
+		return { ok: false, error: 'The pack.json inside this pack is not valid JSON, so the pack cannot be read.' };
 	}
 
 	// The flag is an opt-in checkbox in Dungeondraft's packer; packs built
@@ -95,7 +95,7 @@ async function parsePackMetadata(source: PckSource, archive: PckArchive): Promis
 	if (!allow3rdParty) {
 		return {
 			ok: false,
-			error: 'This pack does not allow third-party software access. The pack author has disabled allow_3rd_party_mapping_software_to_read.',
+			error: 'The author of this pack has not allowed other mapping software to read it, so Windrose cannot import it. (The pack sets allow_3rd_party_mapping_software_to_read to false.)',
 		};
 	}
 

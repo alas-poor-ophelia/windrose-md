@@ -90,7 +90,7 @@ describe('buildPartyNoteContent travel column (PP-35)', () => {
     });
     expect(content).toContain('| Note | Distance | Travel | Map |');
     expect(content).toContain('March 8 min');
-    expect(content).toContain('| Marker | Distance | Travel |');
+    expect(content).toContain('| Object | Distance | Travel |');
     expect(content).toContain('March 12 min');
   });
 
@@ -179,7 +179,7 @@ describe('buildPartyNoteContent', () => {
       }],
     });
     const content = buildPartyNoteContent(makePin(), results, context);
-    expect(content).toContain('## Unlinked');
+    expect(content).toContain('## Objects without a note');
     expect(content).toContain('| Old Well | 10 ft |');
   });
 
