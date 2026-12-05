@@ -12370,6 +12370,77 @@ button.windrose-dock-settings-btn:hover {
 .is-phone .windrose-canvas-wrapper > .windrose-tile-drawer.is-open .windrose-cd-head {
   background: var(--windrose-bg-primary);
 }
+.is-phone .windrose-canvas-wrapper > .windrose-tile-drawer {
+  /* Even floating, the full-height 240px panel hid ~85% of the map and left
+     a ~45px strip to tap. Open it as a shorter top sheet so the lower part
+     of the map stays visible and tappable across its whole width; the tile
+     grid inside still scrolls. */
+}
+.is-phone .windrose-canvas-wrapper > .windrose-tile-drawer.is-open .windrose-tile-panel-layer {
+  bottom: auto;
+  height: 60%;
+  border-bottom: 1.5px solid oklch(from var(--windrose-border-primary) l c h/0.5);
+  border-bottom-left-radius: var(--windrose-tile-panel-radius);
+  box-shadow: var(--windrose-tile-panel-shadow);
+  overflow: hidden;
+}
+.is-phone {
+  /* Full-pane drawer: the narrow-pane rule (_full-pane.scss) keeps 200px of map
+     beside it, which on a phone leaves the drawer ~75px wide and clipped. Use
+     the same shorter top sheet instead: the width up to the dock ribbon, and the
+     map keeps the lower 40% across its whole width. */
+}
+.is-phone .windrose-full-pane .windrose-right-group > .windrose-tile-drawer.is-open {
+  max-width: calc(100cqw - 44px);
+  bottom: auto;
+  height: 60%;
+  border-bottom: 1.5px solid oklch(from var(--windrose-border-primary) l c h/0.5);
+  border-bottom-left-radius: var(--windrose-tile-panel-radius);
+  box-shadow: var(--windrose-tile-panel-shadow);
+}
+.is-phone {
+  /* Settings > Tile sets folder rows: Obsidian keeps phone list rows on one
+     line, so the row's buttons, folder field and delete X starved the label to
+     0px and ran off-screen. Stack them: name and status on top, the folder
+     field with its delete X on the next line, the actions on their own line.
+     .windrose-tileset-folder-row is set by tilesetFolderRow
+     (settingDefinitionLists.ts); the extra class outranks Obsidian's list rule. */
+}
+.is-phone .modal .setting-group.mod-list .setting-item.windrose-tileset-folder-row {
+  flex-wrap: wrap;
+  row-gap: var(--size-4-2);
+}
+.is-phone .modal .setting-group.mod-list .setting-item.windrose-tileset-folder-row .setting-item-info {
+  flex: 1 1 100%;
+}
+.is-phone .modal .setting-group.mod-list .setting-item.windrose-tileset-folder-row .setting-item-control {
+  flex: 1 1 100%;
+  width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: var(--size-4-2);
+}
+.is-phone .modal .setting-group.mod-list .setting-item.windrose-tileset-folder-row {
+  /* Folder field and delete X first (DOM order keeps the X after the field). */
+}
+.is-phone .modal .setting-group.mod-list .setting-item.windrose-tileset-folder-row .search-input-container,
+.is-phone .modal .setting-group.mod-list .setting-item.windrose-tileset-folder-row .extra-setting-button {
+  order: -1;
+}
+.is-phone .modal .setting-group.mod-list .setting-item.windrose-tileset-folder-row {
+  /* Basis = the line minus the 28px X, so the actions wrap below. */
+}
+.is-phone .modal .setting-group.mod-list .setting-item.windrose-tileset-folder-row .search-input-container {
+  flex: 1 1 calc(100% - 28px - var(--size-4-2));
+  min-width: 0;
+}
+.is-phone .modal .setting-group.mod-list .setting-item.windrose-tileset-folder-row {
+  /* Obsidian makes phone modal buttons full width; let two share a line. */
+}
+.is-phone .modal .setting-group.mod-list .setting-item.windrose-tileset-folder-row button:not(.clickable-icon) {
+  flex: 1 1 auto;
+  width: auto;
+}
 .is-phone {
   /* Insert dungeon modal: the 400px floor is wider than a phone screen. */
 }

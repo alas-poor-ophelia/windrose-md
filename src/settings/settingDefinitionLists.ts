@@ -627,6 +627,7 @@ function tilesetFolderRow(tab: SettingsTabThis, folderPath: string, index: numbe
   return {
     name: `Tile folder ${index + 1}`,
     render: (setting) => {
+      setting.settingEl.addClass('windrose-tileset-folder-row');
       let detectTimer: number | undefined;
       // Desktop only: bundling holds a 4 MiB shard plus a full image in memory
       // and rewrites the folder; mobile never shows the action.
