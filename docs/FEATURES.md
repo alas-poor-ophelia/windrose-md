@@ -63,6 +63,7 @@ The following features can each be toggled at any time from the **Features** sec
 - **Note pins**
 - **Shape overlays**
 - **Distance measurement**
+- **Mood**
 
 Off means **hidden**, never **gone** — flip a toggle back on and the tool, along with any data you made with it, returns. A feature that was never explicitly set reads as enabled, so existing maps upgrade without migration.
 

@@ -7,7 +7,8 @@
  *
  * - `resolved` is the shown level's mood (own, inherited from a parent
  *   level, or None), kept by identity while its value is unchanged.
- * - `enabled` is session-only (never saved), default on.
+ * - `enabled` is session-only (never saved), default on. While the Mood
+ *   feature is turned off it reads as on, since the switch is hidden then.
  * - The live mood is held in a ref with a subscriber set: `setLive` never
  *   re-renders the provider's children, so sliders preview without a map
  *   re-render. It follows `resolved` whenever that changes.
@@ -28,6 +29,7 @@ import { createContext } from 'preact';
 import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { parseSubHexPath } from '../persistence/subHexPath';
 import { MOOD_NONE } from '../mood/moodPresets';
+import { useFeatureFlags } from '../hooks/state/useFeatureFlags';
 import { isMoodActive, normalizeMood } from '../mood/moodNormalize';
 import { resolveMoodAtPath, withOwnMood } from '../mood/moodInheritance';
 
@@ -70,7 +72,9 @@ interface MoodProviderProps {
 }
 
 const MoodProvider = ({ rootMapData, subHexPath, updateMapData, instanceId, children }: MoodProviderProps): VNode => {
-  const [enabled, setEnabled] = useState(true);
+  const [switchOn, setEnabled] = useState(true);
+  const moodFeature = useFeatureFlags().mood;
+  const enabled = switchOn || !moodFeature;
 
   const path = useMemo(() => parseSubHexPath(subHexPath), [subHexPath]);
   const isSubHex = path.length > 0;

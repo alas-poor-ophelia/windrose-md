@@ -39,6 +39,7 @@ const FEATURE_DEFINITIONS: FeatureDefinition[] = [
   { id: 'partyPin', label: 'Beacon', desc: 'Mark where the party is with a movable marker that can show its range and list what is nearby.' },
   { id: 'shapeOverlays', label: 'Shape overlays', desc: 'Place movable rectangles and circles over the map, for things such as spell areas.' },
   { id: 'measurement', label: 'Distance measurement', desc: 'Measure distance and travel time along a path, and save paths as routes.' },
+  { id: 'mood', label: 'Mood', desc: 'Grade a map\'s colors and add a vignette, from presets or your own settings. A mood already set on a map still shows when this is off.' },
 ];
 
 // ===========================================

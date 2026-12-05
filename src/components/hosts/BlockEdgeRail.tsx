@@ -14,6 +14,7 @@ import { useWeatherStore } from '../../context/WeatherContext';
 import { useWeatherFog } from '../../weather/weatherFog';
 import { MoodPanel, MOOD_ICON } from '../panels/MoodPanel';
 import { useMoodStore } from '../../context/MoodContext';
+import { useFeatureFlags } from '../../hooks/state/useFeatureFlags';
 import type { PanelBags } from './panelBags';
 
 interface BlockEdgeRailProps {
@@ -36,6 +37,7 @@ const BlockEdgeRail = ({ bags, openId, onOpenChange, regions, onSettingsClick }:
   const almanacOffered = hasWeather && revealedAreas.length > 0;
   // Bronze dot on the Mood icon while a mood is set and switched on
   const moodActive = useMoodStore().isActive;
+  const moodEnabled = useFeatureFlags().mood;
   const openInAlmanac = (regionId: string): void => {
     bags.almanac.onAreaChange(`region:${regionId}`);
     onOpenChange('almanac');
@@ -48,7 +50,7 @@ const BlockEdgeRail = ({ bags, openId, onOpenChange, regions, onSettingsClick }:
         { id: 'layers', icon: 'lucide-layers', title: 'Layers', content: <DockLayerList {...bags.layerList} /> },
         { id: 'colors', icon: 'lucide-palette', title: 'Colors', content: <ColorPicker {...bags.colorPicker} /> },
         { id: 'view', icon: 'lucide-eye', title: 'View', content: <DockViewPanel {...bags.viewPanel} /> },
-        { id: 'mood', icon: MOOD_ICON, title: 'Mood', indicator: moodActive, content: <MoodPanel {...bags.mood} variant="rail" /> },
+        ...(moodEnabled ? [{ id: 'mood', icon: MOOD_ICON, title: 'Mood', indicator: moodActive, content: <MoodPanel {...bags.mood} variant="rail" /> }] : []),
         ...(regions != null ? [{
           id: 'regions',
           icon: 'lucide-map',

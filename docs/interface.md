@@ -70,7 +70,7 @@ The Map Controls offer sub-menus for changing how you view a map:
 
 ### Mood
 
-Mood is a color grade and vignette over the map, for atmosphere. It is not a lighting or brightness system: it never changes how light or dark the map is, and it does not affect fog of war rules or what the party can see.
+Mood (requires the *Mood* feature) is a color grade and vignette over the map, for atmosphere. It is not a lighting or brightness system: it never changes how light or dark the map is, and it does not affect fog of war rules or what the party can see.
 
 - In a map block, **Mood** is its own entry in the edge rail, after View. In the full-pane view it is a dock section under View (it can be floated like View). A small bronze dot on the rail icon shows that a mood is active and switched on. The collapsed full-pane header shows a one-line summary such as "Frost · vignette 55" and keeps the on/off switch.
 - Pick a **preset** (None, Dusk, Grim, Faded, Frost, Ember) or edit any slider, which switches to **Custom**:

@@ -12,6 +12,7 @@ import { ToolPalette } from '../toolbars/ToolPalette';
 import { Icon } from '../shared/Icon';
 import { tooltipRef } from '../shared/obsidianTooltip';
 import type { PanelId, UseFloatingPanelsResult } from '../../hooks/state/useFloatingPanels';
+import { useFeatureFlags } from '../../hooks/state/useFeatureFlags';
 import { TileBrowserHost } from './TileBrowserHost';
 import type { PanelBags } from './panelBags';
 
@@ -36,6 +37,7 @@ interface WindowChrome {
 
 const FloatingPanelsHost = ({ bags, floating, onColorPickerClose, pendingCustomColorRef, showTiles }: FloatingPanelsHostProps): VNode => {
   const { isFloating, getZIndex, getInitialPosition, toggleFloat, bringToFront, updatePosition } = floating;
+  const moodEnabled = useFeatureFlags().mood;
   // Shared window chrome for one panel id.
   const chrome = (id: PanelId): WindowChrome => ({
     onFocus: () => bringToFront(id),
@@ -76,7 +78,7 @@ const FloatingPanelsHost = ({ bags, floating, onColorPickerClose, pendingCustomC
           <DockViewPanel {...bags.viewPanel} />
         </FloatingPanel>
       )}
-      {isFloating('mood') && (
+      {isFloating('mood') && moodEnabled && (
         <FloatingPanel title="Mood" className="windrose-floating-mood" isFloating onDock={() => toggleFloat('mood')} {...chrome('mood')} resizable minSize={MOOD_MIN_SIZE}>
           <MoodPanel {...bags.mood} variant="floating" />
         </FloatingPanel>

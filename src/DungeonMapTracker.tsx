@@ -242,6 +242,10 @@ const DungeonMapTracker = ({ mapId = 'default-map', mapName = '', mapType = 'gri
   // Block-mode left icon rail: which flyout (if any) is open. Canvas controls
   // (MapControls Layers/Regions buttons) drive this too, so it's lifted here.
   const [railOpenId, setRailOpenId] = useState<string | null>(null);
+  // Turning the Mood feature off closes its flyout, so turning it back on does not reopen it
+  useEffect(() => {
+    if (!featureFlags.mood) setRailOpenId(id => (id === 'mood' ? null : id));
+  }, [featureFlags.mood]);
   // Almanac's selected weather area, shared by its rail and dock copies
   const [almanacAreaId, setAlmanacAreaId] = useState<string | null>(null);
 

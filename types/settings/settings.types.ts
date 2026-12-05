@@ -88,7 +88,8 @@ export type WindroseFeature =
   | 'notePins'
   | 'partyPin'
   | 'shapeOverlays'
-  | 'measurement';
+  | 'measurement'
+  | 'mood';
 
 /**
  * First-run onboarding state.

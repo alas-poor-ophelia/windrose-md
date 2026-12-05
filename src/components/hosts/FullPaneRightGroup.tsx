@@ -12,6 +12,7 @@ import { DockViewPanel } from '../panels/DockViewPanel';
 import { AlmanacPanel } from '../panels/AlmanacPanel';
 import { MoodPanel, MoodDockHeader, MOOD_ICON } from '../panels/MoodPanel';
 import { useMoodStore } from '../../context/MoodContext';
+import { useFeatureFlags } from '../../hooks/state/useFeatureFlags';
 import { useWeatherStore } from '../../context/WeatherContext';
 import { useWeatherFog } from '../../weather/weatherFog';
 import { ObjectSidebar } from '../panels/ObjectSidebar';
@@ -54,6 +55,7 @@ const FullPaneRightGroup = ({ bags, floating, dock, showTilePanel, drawerWidth, 
   const almanacCollapsed = dock.sectionCollapsed['almanac'] ?? true;
   const moodCollapsed = dock.sectionCollapsed['mood'] ?? true;
   const moodActive = useMoodStore().isActive;
+  const moodEnabled = useFeatureFlags().mood;
   return (
     <div className="windrose-right-group">
       {showTilePanel && !isFloating('tiles') && (
@@ -77,7 +79,7 @@ const FullPaneRightGroup = ({ bags, floating, dock, showTilePanel, drawerWidth, 
       <div className={`windrose-dock-right${dock.collapsed ? ' is-collapsed' : ''}`}>
         {dock.collapsed ? (
           <DockRibbon
-            items={DOCK_RIBBON_ITEMS.filter(it => !isFloating(it.id))
+            items={DOCK_RIBBON_ITEMS.filter(it => !isFloating(it.id) && (it.id !== 'mood' || moodEnabled))
               // Settings is an action, not a panel — opens the modal directly
               .map((it): { id: string; icon: string; title: string; indicator?: boolean } => (it.id === 'mood' ? { ...it, indicator: moodActive } : it))
               .concat(almanacOffered ? [ALMANAC_RIBBON_ITEM] : [])
@@ -117,7 +119,7 @@ const FullPaneRightGroup = ({ bags, floating, dock, showTilePanel, drawerWidth, 
                 <DockViewPanel {...bags.viewPanel} />
               </DockPanel>
             )}
-            {!isFloating('mood') && (
+            {moodEnabled && !isFloating('mood') && (
               <DockPanel
                 title="Mood"
                 collapsed={moodCollapsed}
