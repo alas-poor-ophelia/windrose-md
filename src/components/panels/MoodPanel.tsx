@@ -630,8 +630,8 @@ const MoodPanel = ({ getMapCanvas, variant = 'rail' }: MoodPanelProps): VNode =>
           format={String}
           onChange={(v, commit) => apply({ vignette: { softness: v } }, commit)}
         />
-        <span className="windrose-mood-colors-label">Colour</span>
-        <div className="windrose-mood-colors" role="radiogroup" aria-label="Vignette colour">
+        <span className="windrose-mood-colors-label">Color</span>
+        <div className="windrose-mood-colors" role="radiogroup" aria-label="Vignette color">
           {VIGNETTE_SWATCHES.map((color, i) => {
             const selected = draft.vignette.color === color;
             const name = SWATCH_LABELS[i] ?? color;
@@ -651,12 +651,12 @@ const MoodPanel = ({ getMapCanvas, variant = 'rail' }: MoodPanelProps): VNode =>
           })}
           <label
             className={`windrose-mood-swatch windrose-mood-swatch-custom${colorIsSwatch ? '' : ' is-selected'}`}
-            ref={tooltipRef('Custom colour')}
+            ref={tooltipRef('Custom color')}
           >
             <input
               ref={colorInputRef}
               type="color"
-              aria-label="Custom colour"
+              aria-label="Custom color"
               value={draft.vignette.color}
               onInput={(e) => previewColor(e.currentTarget.value)}
             />

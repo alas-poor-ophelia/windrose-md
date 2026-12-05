@@ -152,7 +152,7 @@ class ExportImageModal extends Modal {
     if (this.mood !== null) {
       new Setting(contentEl)
         .setName('Apply mood')
-        .setDesc('Bake the map\'s colour grade and vignette into the image')
+        .setDesc('Bake the map\'s color grade and vignette into the image')
         .addToggle(toggle => {
           toggle.setValue(this.applyMood);
           toggle.onChange(value => { this.applyMood = value; });
