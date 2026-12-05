@@ -610,8 +610,28 @@ That is also now linked from the top of the README, just so itâ€™s findable. Iâ€
 
 ## Unreleased
 
+### New Features
+- **Mood.** A per-map color grade and vignette for atmosphere: pick a preset (Dusk, Grim, Faded, Frost, Ember) or set saturation, warmth, hue shift and the vignette yourself. It lives in the block's edge rail, the full-pane dock or a floating window, is saved with the map, and sub-hex maps use their parent's mood unless you override it. Image export can bake the mood into the image with **Apply mood**.
+- **Backups settings.** A new **Backups** section turns automatic backups on or off and can keep them in a vault folder of your choice.
+
 ### Changes
+- **Backups now live in the plugin's own folder** (`<config folder>/plugins/windrose-md/backups`), written at most once an hour instead of every 15 minutes. Existing backups beside the data file are moved there on the first backup of a session. Because they sit inside the plugin folder, uninstalling Windrose removes them, and they no longer travel with vault sync; choose a vault folder under **Backups** if you want them to. When the data file is missing or unreadable, Windrose offers to restore the latest backup.
+- **Dungeondraft objects draw at their real size.** Each tile is now sized from its own image rather than one box per tile set, so objects that were squeezed into a single cell show at their natural size. If you rescaled such tiles to compensate, check them again.
+- **Walls and paths fill their corners** with the strip's texture, and a drawn strip can be restyled by picking a different strip while it is selected.
+- **Image export** draws the icons and labels of every selected layer, loads images before drawing, can draw a chosen detail level, and only covers fogged areas when you turn on **Fog of war**.
+- **Measuring and travel:** hexes are counted on hex maps, travel times are rounded before being split into days and convert through a pack's units, sub-maps inherit the root map's travel selection, and the readout says what to do next. Travel packs can be uninstalled from the content-pack browser, and an added pack that reuses another pack's ids gets its own.
+- **Interface text** has been rewritten throughout for clarity and consistency.
 - **Hex coordinates on round maps start at A1.** On sub-maps and other hex maps with round (radial) bounds, the coordinate overlay and the right-click menu now label hexes from A1, like rectangular maps, instead of showing blank columns and negative rows. Sub-maps named after their old coordinates keep their names, so a name may no longer match the hex it shows.
+
+### Bug Fixes
+- **Two panes of one map** stay in step: each follows the other's saves, and a pane with no edits of its own continues from the other pane's unsaved edits instead of raising a conflict.
+- **Map settings** load the map's own measurement settings, so saving another map setting no longer resets a custom diagonal rule, unit or distance per cell.
+- **Picture frame width:** clearing the field spans the note instead of shrinking the map to a sliver, and new widths under 200 px are refused. A width saved earlier is kept.
+- **Pop-out windows:** large tiles, feathered pattern fills and large fog-of-war images no longer stop drawing after a map was first shown in a pop-out window that was then closed.
+- **Callouts and expanded maps:** an expanded map stays inside its note pane, and clicks and right-clicks on a map inside a callout no longer reach Obsidian.
+- **Measure tool:** clicking a segment right after placing a point opens the terrain picker instead of saving the route, keys are only taken when meant for the map, and the popup, tooltip and labels stay on screen.
+- **Beacons:** Delete and Backspace remove a beacon only after you pick it, not the lone beacon the tool shows on its own.
+- Many smaller fixes from pre-release testing across layers, detail levels, sub-maps, regions, outlines, the tile browser, tile bundles, phones and the light theme.
 
 ## Version 2.5.1
 
