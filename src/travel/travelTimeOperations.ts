@@ -167,8 +167,12 @@ function formatTravelTime(time: TravelTime, allowance: TravelAllowance | null): 
 
   const hoursPerDay = allowanceHoursPerDay(allowance);
   const totalDays = time.base === 'days' ? time.amount : time.amount / hoursPerDay;
-  const wholeDays = Math.floor(totalDays);
-  const remainderHours = round1((totalDays - wholeDays) * hoursPerDay);
+  // Round the whole time to the displayed tenth of an hour BEFORE splitting
+  // into days, so 15.999 h on an 8 h day reads "2 days", not "1 day + 8 h"
+  const totalTenths = Math.round(totalDays * hoursPerDay * 10);
+  const dayTenths = hoursPerDay * 10;
+  const wholeDays = Math.floor(totalTenths / dayTenths + 1e-9);
+  const remainderHours = round1((totalTenths - wholeDays * dayTenths) / 10);
 
   if (wholeDays === 0) {
     const hours = time.base === 'days' ? time.amount * hoursPerDay : time.amount;

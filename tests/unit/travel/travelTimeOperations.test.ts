@@ -162,6 +162,9 @@ describe("travelTimeOperations", () => {
 
     it("renders exact whole days without a remainder", () => {
       expect(formatTravelTime(time(16, "hours"), allowance)).toBe("2 days");
+      // A float sum just under a whole day must not read "1 day + 8 h"
+      expect(formatTravelTime(time(15.999999999999998, "hours"), allowance)).toBe("2 days");
+      expect(formatTravelTime(time(47.97, "hours"), allowance)).toBe("6 days");
     });
 
     it("keeps sub-day times as hours even with an allowance", () => {
