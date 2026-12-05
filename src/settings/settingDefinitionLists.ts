@@ -274,8 +274,18 @@ async function importTravelPackFile(tab: SettingsTabThis, file: File): Promise<v
 function travelPackRow(tab: SettingsTabThis, pack: TravelPack): SettingGroupItem {
   return {
     name: pack.name,
+    // Plain text keeps the row searchable; render() lays it out
     desc: packSummary(pack),
     render: (setting) => {
+      // The pack's description and the content summary on separate lines,
+      // so a long description reads as a paragraph instead of running into
+      // the counts. Rebuilt on every render, since re-renders reuse the row.
+      setting.settingEl.addClass('windrose-travel-pack-list-row');
+      if (pack.description != null && pack.description !== '') {
+        setting.descEl.empty();
+        setting.descEl.createDiv({ cls: 'windrose-travel-pack-row-description', text: pack.description });
+        setting.descEl.createDiv({ cls: 'windrose-travel-pack-row-summary', text: packSummary({ ...pack, description: '' }) });
+      }
       setting.addToggle(toggle => {
         toggle.setTooltip(pack.enabled ? 'Enabled: maps can use this pack' : 'Disabled: maps do not offer this pack');
         toggle.setValue(pack.enabled);
@@ -342,7 +352,7 @@ function buildTravelPackSections(tab: SettingsTabThis): SettingDefinitionItem[] 
             tab.settingsChanged = true;
             await tab.plugin.saveSettings();
             tab.update();
-            new TravelPackEditModal(tab.app, tab.plugin, pack.id, () => saveAndRebuild(tab)).open();
+            new TravelPackEditModal(tab.app, tab.plugin, pack.id, () => saveAndRebuild(tab), { isNew: true }).open();
           })();
         }
       },

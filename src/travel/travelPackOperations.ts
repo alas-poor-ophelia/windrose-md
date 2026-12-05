@@ -181,6 +181,56 @@ function removePackItem(pack: TravelPack, key: PackListKey, itemId: string): Tra
 }
 
 /**
+ * Move an entity one or more places up (negative offset) or down its list.
+ * Order is meaningful: terrain order breaks ties in automatic terrain.
+ * Returns the pack unchanged when the item is missing or already at the end.
+ */
+function movePackItem(pack: TravelPack, key: PackListKey, itemId: string, offset: number): TravelPack {
+  const list = [...(pack[key] as PackEntity[])];
+  const from = list.findIndex(e => e.id === itemId);
+  const to = from + offset;
+  if (from === -1 || to < 0 || to >= list.length || to === from) return pack;
+  const [item] = list.splice(from, 1);
+  list.splice(to, 0, item);
+  return { ...pack, [key]: list };
+}
+
+/**
+ * A mode distance unit expressed as a multiple of a base unit, using only
+ * the pack's own custom units. A standard unit string that names one of the
+ * pack's units (by name or abbreviation) counts as that unit, the same way
+ * travel times resolve it. Returns null for a dangling custom reference.
+ */
+function unitRefInBase(pack: TravelPack, ref: TravelMode['unit']): { base: string; factor: number } | null {
+  if (ref.type === 'custom') {
+    const unit = resolvePackUnit(pack, ref.unitId);
+    return unit != null ? { base: unit.baseUnit, factor: unit.factor } : null;
+  }
+  const key = ref.unit.trim().toLowerCase();
+  const named = pack.units.find(u =>
+    u.name.trim().toLowerCase() === key || (u.abbreviation !== '' && u.abbreviation.trim().toLowerCase() === key));
+  return named != null ? { base: named.baseUnit, factor: named.factor } : { base: ref.unit, factor: 1 };
+}
+
+/**
+ * Re-express a mode distance in another unit so the speed stays the same
+ * (24 mi becomes 8 League when 1 League = 3 mi). Returns null when the pack
+ * does not define how the two units relate; callers keep the number then.
+ */
+function convertModeDistance(
+  pack: TravelPack,
+  distance: number,
+  from: TravelMode['unit'],
+  to: TravelMode['unit']
+): number | null {
+  const a = unitRefInBase(pack, from);
+  const b = unitRefInBase(pack, to);
+  if (a == null || b == null) return null;
+  if (a.base.trim().toLowerCase() !== b.base.trim().toLowerCase()) return null;
+  return Math.round((distance * a.factor / b.factor) * 10000) / 10000;
+}
+
+/**
  * Modes whose distance unit references the given custom unit.
  * The settings UI warns before a unit removal leaves modes dangling.
  */
@@ -449,6 +499,8 @@ export {
   getEnabledTravelPacks,
   upsertPackItem,
   removePackItem,
+  movePackItem,
+  convertModeDistance,
   findModesReferencingUnit,
   resolvePackUnit,
   getPackUnitOptions,

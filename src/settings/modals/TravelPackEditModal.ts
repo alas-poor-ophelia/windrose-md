@@ -11,11 +11,16 @@
  *
  * Removing a custom unit that modes reference converts those modes to the
  * unit's base (distance × factor) so speeds stay semantically identical —
- * never dangling references, never silently wrong numbers.
+ * never dangling references, never silently wrong numbers. Switching a
+ * mode's unit converts its distance the same way when the pack relates the
+ * two units.
+ *
+ * Each list renders as a grid under a row of column labels; the grid
+ * templates live in scss/_settings.scss (.windrose-travel-pack-grid--*).
  */
 
-import type { App } from 'obsidian';
-import { Modal, Notice, Setting, setIcon, setTooltip } from 'obsidian';
+import type { App, ColorComponent } from 'obsidian';
+import { DropdownComponent, ExtraButtonComponent, Modal, Notice, Setting, TextComponent, setIcon, setTooltip } from 'obsidian';
 import type {
   TravelPack,
   TravelUnit,
@@ -31,8 +36,11 @@ import {
   createTravelMode,
   createTravelTerrain,
   createTravelUnit,
+  convertModeDistance,
   findModesReferencingUnit,
+  movePackItem,
   removePackItem,
+  removeTravelPack,
   resolvePackUnit,
   upsertPackItem,
   upsertTravelPack,
@@ -42,6 +50,18 @@ import { ColorEditModal } from './ColorEditModal';
 
 const DEFAULT_TERRAIN_COLOR = '#a8a29e';
 const MODE_TIME_UNITS: TravelTimeUnit[] = ['minutes', 'hours', 'days'];
+/** Common units offered in a mode's unit list; any other unit goes in "Other unit" */
+const STANDARD_UNITS = ['mi', 'km', 'ft', 'm'];
+const OTHER_UNIT = 'other';
+const MAX_DAY_HOURS = 24;
+
+type PackListKey = keyof PackItemTypes;
+
+/** A positive number that may also have an upper limit, with its own message */
+interface NumberLimit {
+  max: number;
+  message: string;
+}
 
 /** Maps each pack list key to its entity type so patchItem patches typecheck */
 interface PackItemTypes {
@@ -64,12 +84,28 @@ class TravelPackEditModal extends Modal {
   /** Fingerprint of the palette the strips were last drawn from */
   private paletteSignature = '';
   private settingsListener: (() => void) | null = null;
+  /** Row colour picker per terrain id, so a colour set outside the row shows in it */
+  private terrainColorPickers = new Map<string, ColorComponent>();
+  /** Inputs that a re-render may need to focus, keyed `name:<id>` or `unit:<id>` */
+  private focusTargets = new Map<string, HTMLInputElement>();
+  /** Focus target to focus and scroll to after the next render */
+  private pendingFocus: string | null = null;
+  /** Mode ids whose unit list sits on "Other unit", kept across re-renders */
+  private otherUnitModes = new Set<string>();
+  /** Mode ids whose distance was typed since the last render: a unit picked
+   *  right after typing the number belongs to it, so it is not converted */
+  private typedDistances = new Set<string>();
+  /** The pack was just created by the settings tab's + button */
+  private isNew: boolean;
+  /** Whether anything was committed since the modal opened */
+  private edited = false;
 
-  constructor(app: App, plugin: WindrosePlugin, packId: string, onChanged: () => void) {
+  constructor(app: App, plugin: WindrosePlugin, packId: string, onChanged: () => void, options: { isNew?: boolean } = {}) {
     super(app);
     this.plugin = plugin;
     this.packId = packId;
     this.onChanged = onChanged;
+    this.isNew = options.isNew ?? false;
   }
 
   private getPack(): TravelPack | null {
@@ -84,6 +120,7 @@ class TravelPackEditModal extends Modal {
    * view — per-character that cascade is a full-app refresh storm.
    */
   private commit(pack: TravelPack, rerender: boolean): void {
+    this.edited = true;
     this.plugin.settings.travelPacks = upsertTravelPack(this.plugin.settings.travelPacks ?? [], pack);
     if (rerender) {
       this.flushNotify();
@@ -131,47 +168,189 @@ class TravelPackEditModal extends Modal {
     return value;
   }
 
+  private setInvalid(input: HTMLInputElement, invalid: boolean): void {
+    input.toggleClass('is-invalid', invalid);
+    if (invalid) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+  }
+
   /**
    * Bind a numeric field so half-typed values ('', '0', '0.') never nag.
    *
    * Typing an invalid value only marks the input (silent, per keystroke);
-   * the Notice fires once on commit — blur or Enter — and the last valid
-   * value is restored. Valid keystrokes still apply live, as before.
+   * the Notice fires once on commit — blur or Enter — and the value the
+   * field had before this edit comes back (and is saved again: typing "25"
+   * passes through a valid "2" on the way). Valid keystrokes still apply
+   * live, as before. `limit` adds an upper bound, read at check time.
    */
   private bindPositiveNumber(
     input: HTMLInputElement,
     label: string,
     initial: number,
-    apply: (value: number) => void
+    apply: (value: number) => void,
+    limit?: () => NumberLimit
   ): void {
-    let lastValid = initial;
-    const clearInvalid = (): void => {
-      input.removeClass('is-invalid');
-      input.removeAttribute('aria-invalid');
+    let before = initial;
+    input.addEventListener('focus', () => {
+      const value = this.parsePositive(input.value);
+      if (value != null) before = value;
+    });
+    const problem = (): string | null => {
+      const value = this.parsePositive(input.value);
+      if (value == null) return `${label} must be a number greater than zero.`;
+      const bound = limit?.();
+      if (bound != null && value > bound.max) return bound.message;
+      return null;
     };
     input.addEventListener('input', () => {
-      const value = this.parsePositive(input.value);
-      if (value == null) {
-        input.addClass('is-invalid');
-        input.setAttribute('aria-invalid', 'true');
+      if (problem() != null) {
+        this.setInvalid(input, true);
         return;
       }
-      clearInvalid();
-      lastValid = value;
-      apply(value);
+      this.setInvalid(input, false);
+      apply(Number(input.value));
     });
     input.addEventListener('change', () => {
-      if (this.parsePositive(input.value) != null) return;
-      // Settings still hold lastValid (invalid keystrokes never applied), so
-      // restoring the text is enough to put the field back in sync.
-      new Notice(`${label} must be a number greater than zero.`);
-      input.value = String(lastValid);
-      clearInvalid();
+      const message = problem();
+      if (message == null) {
+        before = Number(input.value);
+        return;
+      }
+      new Notice(message);
+      input.value = String(before);
+      this.setInvalid(input, false);
+      apply(before);
     });
+  }
+
+  /**
+   * Bind a text field that must not be empty, the same way as numbers:
+   * a blank field is marked while typing and never saved, and on commit a
+   * Notice explains and the text from before this edit comes back.
+   */
+  private bindRequiredText(
+    input: HTMLInputElement,
+    label: string,
+    initial: string,
+    apply: (value: string) => void
+  ): void {
+    let before = initial;
+    input.addEventListener('focus', () => {
+      if (input.value.trim() !== '') before = input.value.trim();
+    });
+    input.addEventListener('input', () => {
+      const value = input.value.trim();
+      this.setInvalid(input, value === '');
+      if (value !== '') apply(value);
+    });
+    input.addEventListener('change', () => {
+      if (input.value.trim() !== '') {
+        before = input.value.trim();
+        return;
+      }
+      new Notice(`${label} cannot be empty.`);
+      input.value = before;
+      this.setInvalid(input, false);
+      apply(before);
+    });
+  }
+
+  /** A text input in a grid cell, bound so it can never save an empty value */
+  private addRequiredText(
+    parentEl: HTMLElement,
+    label: string,
+    value: string,
+    apply: (value: string) => void,
+    focusKey?: string
+  ): TextComponent {
+    const text = new TextComponent(parentEl);
+    text.setValue(value);
+    text.setPlaceholder(label);
+    text.inputEl.setAttribute('aria-label', label);
+    this.bindRequiredText(text.inputEl, label, value, apply);
+    if (focusKey != null) this.focusTargets.set(focusKey, text.inputEl);
+    return text;
+  }
+
+  /** A number input in a grid cell, bound to stay positive (and under `limit`) */
+  private addPositiveNumber(
+    parentEl: HTMLElement,
+    label: string,
+    value: number,
+    apply: (value: number) => void,
+    limit?: () => NumberLimit
+  ): TextComponent {
+    const text = new TextComponent(parentEl);
+    text.setValue(String(value));
+    text.inputEl.type = 'number';
+    text.inputEl.setAttribute('aria-label', label);
+    this.bindPositiveNumber(text.inputEl, label, value, apply, limit);
+    return text;
+  }
+
+  /** One list row: a Setting whose control area is the section's grid */
+  private createRow(containerEl: HTMLElement, grid: string): Setting {
+    const row = new Setting(containerEl);
+    row.settingEl.addClass('windrose-travel-pack-row');
+    row.controlEl.addClass('windrose-travel-pack-grid', `windrose-travel-pack-grid--${grid}`);
+    return row;
+  }
+
+  /** Column labels above a list, laid out on the same grid as its rows */
+  private renderColumnLabels(containerEl: HTMLElement, grid: string, labels: string[]): void {
+    const header = containerEl.createDiv({
+      cls: ['windrose-travel-pack-grid', `windrose-travel-pack-grid--${grid}`, 'windrose-travel-pack-columns'],
+      attr: { 'aria-hidden': 'true' },
+    });
+    for (const label of labels) header.createDiv({ cls: 'windrose-travel-pack-column-label', text: label });
+    // Empty cell over the row buttons
+    header.createDiv();
+  }
+
+  /** Move up, move down and remove buttons at the end of a row */
+  private addRowActions(
+    row: Setting,
+    key: PackListKey,
+    itemId: string,
+    index: number,
+    count: number,
+    removeLabel: string,
+    onRemove: () => void
+  ): void {
+    const actions = row.controlEl.createDiv({ cls: 'windrose-travel-pack-actions' });
+    new ExtraButtonComponent(actions)
+      .setIcon('chevron-up')
+      .setTooltip('Move up')
+      .setDisabled(index === 0)
+      .onClick(() => { this.moveItem(key, itemId, -1); });
+    new ExtraButtonComponent(actions)
+      .setIcon('chevron-down')
+      .setTooltip('Move down')
+      .setDisabled(index === count - 1)
+      .onClick(() => { this.moveItem(key, itemId, 1); });
+    new ExtraButtonComponent(actions)
+      .setIcon('trash-2')
+      .setTooltip(removeLabel)
+      .onClick(onRemove);
+  }
+
+  private moveItem(key: PackListKey, itemId: string, offset: number): void {
+    const current = this.getPack();
+    if (current) this.commit(movePackItem(current, key, itemId, offset), true);
+  }
+
+  /** Add a new entity and focus its name field after the re-render */
+  private addItem(key: PackListKey, item: PackItemTypes[PackListKey]): void {
+    const current = this.getPack();
+    if (!current) return;
+    this.pendingFocus = `name:${item.id}`;
+    this.commit(upsertPackItem(current, key, item), true);
   }
 
   override onOpen(): void {
     this.modalEl.addClass('windrose-travel-pack-modal');
+    // The title sits in the modal header, which stays put while the content scrolls
+    this.setTitle('Edit travel pack');
     this.settingsListener = () => { this.handleSettingsChanged(); };
     window.addEventListener('windrose-settings-changed', this.settingsListener);
     this.render();
@@ -202,8 +381,13 @@ class TravelPackEditModal extends Modal {
 
   private render(): void {
     const { contentEl } = this;
+    // The content area is the scroll container; keep its place across the rebuild
+    const scrollTop = contentEl.scrollTop;
     contentEl.empty();
     this.terrainPaletteEls.clear();
+    this.terrainColorPickers.clear();
+    this.focusTargets.clear();
+    this.typedDistances.clear();
     this.paletteSignature = this.computePaletteSignature();
     const pack = this.getPack();
     if (!pack) {
@@ -211,15 +395,13 @@ class TravelPackEditModal extends Modal {
       return;
     }
 
-    contentEl.createEl('h3', { text: 'Edit travel pack' });
-
     new Setting(contentEl)
       .setName('Name')
       .addText(text => {
         text.setValue(pack.name);
-        text.onChange(value => {
+        this.bindRequiredText(text.inputEl, 'Pack name', pack.name, value => {
           const current = this.getPack();
-          if (current && value.trim() !== '') this.commit({ ...current, name: value.trim() }, false);
+          if (current) this.commit({ ...current, name: value }, false);
         });
       });
 
@@ -245,6 +427,17 @@ class TravelPackEditModal extends Modal {
     this.renderTerrains(contentEl, pack);
     this.renderModes(contentEl, pack);
     this.renderAllowances(contentEl, pack);
+
+    contentEl.scrollTop = scrollTop;
+    if (this.pendingFocus != null) {
+      const target = this.focusTargets.get(this.pendingFocus);
+      this.pendingFocus = null;
+      if (target) {
+        target.focus();
+        target.select();
+        target.scrollIntoView({ block: 'nearest' });
+      }
+    }
   }
 
   // ===========================================
@@ -253,54 +446,38 @@ class TravelPackEditModal extends Modal {
 
   private renderUnits(containerEl: HTMLElement, pack: TravelPack): void {
     new Setting(containerEl).setName('Custom units').setHeading()
-      .setDesc('Distance units from your game, each defined as a number of a standard unit. For example, a hex worth 6 mi has the factor 6 and the base unit mi. Each row holds the name, abbreviation, factor, and base unit.')
+      .setDesc('Distance units from your game, each defined as a number of a standard unit. For example, a hex that is 6 mi across equals 6, with mi as its base unit.')
       .addExtraButton(btn => btn
         .setIcon('plus')
         .setTooltip('Add unit')
-        .onClick(() => {
-          const current = this.getPack();
-          if (current) this.commit(upsertPackItem(current, 'units', createTravelUnit()), true);
-        }));
+        .onClick(() => { this.addItem('units', createTravelUnit()); }));
 
-    for (const unit of pack.units) {
-      const row = new Setting(containerEl);
-      row.settingEl.addClass('windrose-travel-pack-row');
-      row.addText(text => {
-        text.setValue(unit.name);
-        text.setPlaceholder('Name');
-        text.onChange(value => {
-          if (value.trim() !== '') this.patchItem('units', unit.id, { name: value.trim() });
-        });
-      });
-      row.addText(text => {
-        text.setValue(unit.abbreviation);
-        text.setPlaceholder('Abbrev.');
-        text.inputEl.addClass('windrose-travel-pack-input-small');
-        text.onChange(value => {
-          this.patchItem('units', unit.id, { abbreviation: value.trim() });
-        });
-      });
-      row.addText(text => {
-        text.setValue(String(unit.factor));
-        text.inputEl.type = 'number';
-        text.inputEl.addClass('windrose-travel-pack-input-small');
-        this.bindPositiveNumber(text.inputEl, 'Conversion factor', unit.factor, factor => {
-          this.patchItem('units', unit.id, { factor });
-        });
-      });
-      row.addText(text => {
-        text.setValue(unit.baseUnit);
-        text.setPlaceholder('Base unit');
-        text.inputEl.addClass('windrose-travel-pack-input-small');
-        text.onChange(value => {
-          if (value.trim() !== '') this.patchItem('units', unit.id, { baseUnit: value.trim() });
-        });
-      });
-      row.addExtraButton(btn => btn
-        .setIcon('trash-2')
-        .setTooltip('Remove unit')
-        .onClick(() => { void this.removeUnit(unit.id); }));
+    if (pack.units.length > 0) {
+      this.renderColumnLabels(containerEl, 'units', ['Name', 'Abbreviation', 'Equals', 'Base unit']);
     }
+    pack.units.forEach((unit, index) => {
+      const row = this.createRow(containerEl, 'units');
+      this.addRequiredText(row.controlEl, 'Unit name', unit.name, name => {
+        this.patchItem('units', unit.id, { name });
+      }, `name:${unit.id}`);
+      // The abbreviation is optional: without one, the name stands in
+      const abbreviation = new TextComponent(row.controlEl);
+      abbreviation.setValue(unit.abbreviation);
+      abbreviation.setPlaceholder('Optional');
+      abbreviation.inputEl.setAttribute('aria-label', 'Abbreviation');
+      abbreviation.onChange(value => {
+        this.patchItem('units', unit.id, { abbreviation: value.trim() });
+      });
+      this.addPositiveNumber(row.controlEl, 'Conversion factor', unit.factor, factor => {
+        this.patchItem('units', unit.id, { factor });
+      });
+      this.addRequiredText(row.controlEl, 'Base unit', unit.baseUnit, baseUnit => {
+        this.patchItem('units', unit.id, { baseUnit });
+      });
+      this.addRowActions(row, 'units', unit.id, index, pack.units.length, 'Remove unit', () => {
+        void this.removeUnit(unit.id);
+      });
+    });
   }
 
   /** Unit removal converts referencing modes to the unit's base so speeds keep meaning */
@@ -338,45 +515,35 @@ class TravelPackEditModal extends Modal {
 
   private renderTerrains(containerEl: HTMLElement, pack: TravelPack): void {
     new Setting(containerEl).setName('Terrain types').setHeading()
-      .setDesc('Each terrain multiplies travel speed. Above 1 is faster (a road) and below 1 is slower (a swamp). The measure tool reads a route\'s terrain from the map. A cell or hex painted in a terrain\'s color, or holding a tile with its tag, counts as that terrain.')
+      .setDesc('Each terrain multiplies travel speed. Above 1 is faster (a road) and below 1 is slower (a swamp). The measure tool reads a route\'s terrain from the map. A cell or hex painted in a terrain\'s color, or holding a tile with its tag, counts as that terrain. When two terrains tie on a stretch of route and the stretch before it does not decide, the one higher in this list wins.')
       .addExtraButton(btn => btn
         .setIcon('plus')
         .setTooltip('Add terrain')
-        .onClick(() => {
-          const current = this.getPack();
-          if (current) this.commit(upsertPackItem(current, 'terrains', createTravelTerrain({ color: DEFAULT_TERRAIN_COLOR })), true);
-        }));
+        .onClick(() => { this.addItem('terrains', createTravelTerrain({ color: DEFAULT_TERRAIN_COLOR })); }));
 
-    for (const terrain of pack.terrains) {
-      const row = new Setting(containerEl);
-      row.settingEl.addClass('windrose-travel-pack-row');
-      row.addText(text => {
-        text.setValue(terrain.name);
-        text.setPlaceholder('Name');
-        text.onChange(value => {
-          if (value.trim() !== '') this.patchItem('terrains', terrain.id, { name: value.trim() });
-        });
-      });
-      row.addText(text => {
-        text.setValue(String(terrain.multiplier));
-        text.inputEl.type = 'number';
-        text.inputEl.addClass('windrose-travel-pack-input-small');
-        this.bindPositiveNumber(text.inputEl, 'Speed multiplier', terrain.multiplier, multiplier => {
-          this.patchItem('terrains', terrain.id, { multiplier });
-        });
+    if (pack.terrains.length > 0) {
+      this.renderColumnLabels(containerEl, 'terrains', ['Name', 'Multiplier', 'Color']);
+    }
+    pack.terrains.forEach((terrain, index) => {
+      const row = this.createRow(containerEl, 'terrains');
+      this.addRequiredText(row.controlEl, 'Terrain name', terrain.name, name => {
+        this.patchItem('terrains', terrain.id, { name });
+      }, `name:${terrain.id}`);
+      this.addPositiveNumber(row.controlEl, 'Speed multiplier', terrain.multiplier, multiplier => {
+        this.patchItem('terrains', terrain.id, { multiplier });
       });
       row.addColorPicker(picker => {
         picker.setValue(terrain.color ?? DEFAULT_TERRAIN_COLOR);
         picker.onChange(value => {
           this.patchItem('terrains', terrain.id, { color: value });
         });
+        this.terrainColorPickers.set(terrain.id, picker);
       });
-      row.addExtraButton(btn => btn
-        .setIcon('trash-2')
-        .setTooltip('Remove terrain')
-        .onClick(() => { void this.removeTerrain(terrain.id); }));
+      this.addRowActions(row, 'terrains', terrain.id, index, pack.terrains.length, 'Remove terrain', () => {
+        void this.removeTerrain(terrain.id);
+      });
       this.renderTerrainDetails(containerEl, terrain);
-    }
+    });
   }
 
   /** Routes store terrain ids, so removal makes them fall back to plain speed */
@@ -515,7 +682,10 @@ class TravelPackEditModal extends Modal {
     new ColorEditModal(this.app, this.plugin, null, () => {
       const added = (this.plugin.settings.customPaletteColors ?? []).find(c => !beforeIds.has(c.id));
       this.expandedTerrains.add(terrainId);
-      if (added) this.patchItem('terrains', terrainId, { color: added.color });
+      if (added) {
+        this.patchItem('terrains', terrainId, { color: added.color });
+        this.terrainColorPickers.get(terrainId)?.setValue(added.color);
+      }
       // ColorEditModal only mutates settings — persist here, which also fires
       // windrose-settings-changed for every other palette consumer.
       this.flushNotify();
@@ -532,91 +702,122 @@ class TravelPackEditModal extends Modal {
 
   private renderModes(containerEl: HTMLElement, pack: TravelPack): void {
     new Setting(containerEl).setName('Travel modes').setHeading()
-      .setDesc('Ways to travel, each with a speed given as a distance per time. For example, 24 mi per 8 hours, or 3 hexes per 1 day.')
+      .setDesc('Ways to travel, each with a speed given as a distance per time. For example, 24 mi per 8 hours, or 3 hexes per 1 day. For a unit that is not in the list, choose the other unit option and type its name.')
       .addExtraButton(btn => btn
         .setIcon('plus')
         .setTooltip('Add mode')
-        .onClick(() => {
-          const current = this.getPack();
-          if (current) this.commit(upsertPackItem(current, 'modes', createTravelMode()), true);
-        }));
+        .onClick(() => { this.addItem('modes', createTravelMode()); }));
 
-    for (const mode of pack.modes) {
-      const row = new Setting(containerEl);
-      row.settingEl.addClass('windrose-travel-pack-row');
-      row.addText(text => {
-        text.setValue(mode.name);
-        text.setPlaceholder('Name');
-        text.onChange(value => {
-          if (value.trim() !== '') this.patchItem('modes', mode.id, { name: value.trim() });
-        });
-      });
-      row.addText(text => {
-        text.setValue(String(mode.distance));
-        text.inputEl.type = 'number';
-        text.inputEl.addClass('windrose-travel-pack-input-small');
-        this.bindPositiveNumber(text.inputEl, 'Distance', mode.distance, distance => {
-          this.patchItem('modes', mode.id, { distance });
-        });
-      });
-
-      // Distance unit: a standard unit string, or one of the pack's custom
-      // units referenced by id (never by name — TM-11)
-      row.addDropdown(dropdown => {
-        dropdown.addOption('standard', 'Standard unit');
-        for (const unit of pack.units) {
-          dropdown.addOption(unit.id, unit.name);
-        }
-        dropdown.setValue(mode.unit.type === 'custom' ? mode.unit.unitId : 'standard');
-        dropdown.onChange(value => {
-          const live = this.getPack()?.modes.find(m => m.id === mode.id);
-          if (!live) return;
-          const unit: TravelMode['unit'] = value === 'standard'
-            ? { type: 'standard', unit: live.unit.type === 'standard' ? live.unit.unit : 'mi' }
-            : { type: 'custom', unitId: value };
-          this.patchItem('modes', mode.id, { unit }, true);
-        });
-      });
-      if (mode.unit.type === 'standard') {
-        const standardUnit = mode.unit.unit;
-        row.addText(text => {
-          text.setValue(standardUnit);
-          text.setPlaceholder('Unit');
-          text.inputEl.addClass('windrose-travel-pack-input-small');
-          text.onChange(value => {
-            if (value.trim() !== '') {
-              this.patchItem('modes', mode.id, { unit: { type: 'standard', unit: value.trim() } });
-            }
-          });
-        });
-      }
-
-      row.addText(text => {
-        text.setValue(String(mode.timeValue));
-        text.inputEl.type = 'number';
-        text.inputEl.addClass('windrose-travel-pack-input-small');
-        this.bindPositiveNumber(text.inputEl, 'Time span', mode.timeValue, timeValue => {
-          this.patchItem('modes', mode.id, { timeValue });
-        });
-      });
-      row.addDropdown(dropdown => {
-        for (const timeUnit of MODE_TIME_UNITS) {
-          dropdown.addOption(timeUnit, timeUnit);
-        }
-        dropdown.setValue(mode.timeUnit);
-        dropdown.onChange(value => {
-          // Options are populated from MODE_TIME_UNITS, so the cast is sound
-          this.patchItem('modes', mode.id, { timeUnit: value as TravelTimeUnit });
-        });
-      });
-      row.addExtraButton(btn => btn
-        .setIcon('trash-2')
-        .setTooltip('Remove mode')
-        .onClick(() => {
-          const current = this.getPack();
-          if (current) this.commit(removePackItem(current, 'modes', mode.id), true);
-        }));
+    if (pack.modes.length > 0) {
+      this.renderColumnLabels(containerEl, 'modes', ['Name', 'Distance', 'Unit', 'Time', '']);
     }
+    pack.modes.forEach((mode, index) => {
+      const row = this.createRow(containerEl, 'modes');
+      this.addRequiredText(row.controlEl, 'Mode name', mode.name, name => {
+        this.patchItem('modes', mode.id, { name });
+      }, `name:${mode.id}`);
+      this.addPositiveNumber(row.controlEl, 'Distance', mode.distance, distance => {
+        this.typedDistances.add(mode.id);
+        this.patchItem('modes', mode.id, { distance });
+      });
+      this.renderModeUnit(row.controlEl.createDiv({ cls: 'windrose-travel-pack-unit-cell' }), pack, mode);
+      this.addPositiveNumber(row.controlEl, 'Time span', mode.timeValue, timeValue => {
+        this.patchItem('modes', mode.id, { timeValue });
+      });
+      const timeUnit = new DropdownComponent(row.controlEl);
+      for (const unit of MODE_TIME_UNITS) timeUnit.addOption(unit, unit);
+      timeUnit.setValue(mode.timeUnit);
+      timeUnit.selectEl.setAttribute('aria-label', 'Time unit');
+      timeUnit.onChange(value => {
+        // Options are populated from MODE_TIME_UNITS, so the cast is sound
+        this.patchItem('modes', mode.id, { timeUnit: value as TravelTimeUnit });
+      });
+      this.addRowActions(row, 'modes', mode.id, index, pack.modes.length, 'Remove mode', () => {
+        const current = this.getPack();
+        if (current) this.commit(removePackItem(current, 'modes', mode.id), true);
+      });
+    });
+  }
+
+  /**
+   * A mode's distance unit as one list: the pack's own units (referenced by
+   * id, never by name: TM-11), the common standard units, and "Other unit",
+   * which shows a text box for any other unit name.
+   */
+  private renderModeUnit(cellEl: HTMLElement, pack: TravelPack, mode: TravelMode): void {
+    const dropdown = new DropdownComponent(cellEl);
+    dropdown.selectEl.setAttribute('aria-label', 'Unit');
+    for (const unit of pack.units) dropdown.addOption(`custom:${unit.id}`, unit.name);
+    for (const unit of STANDARD_UNITS) dropdown.addOption(`standard:${unit}`, unit);
+    dropdown.addOption(OTHER_UNIT, 'Other unit');
+
+    const ref = mode.unit;
+    if (ref.type === 'custom') {
+      dropdown.setValue(`custom:${ref.unitId}`);
+    } else {
+      const standard = STANDARD_UNITS.find(u => u === ref.unit.trim().toLowerCase());
+      dropdown.setValue(standard != null && !this.otherUnitModes.has(mode.id) ? `standard:${standard}` : OTHER_UNIT);
+    }
+    dropdown.onChange(value => { this.changeModeUnit(mode.id, value); });
+
+    if (dropdown.getValue() === OTHER_UNIT && ref.type === 'standard') {
+      this.addRequiredText(cellEl, 'Unit', ref.unit, unit => {
+        this.patchItem('modes', mode.id, { unit: { type: 'standard', unit } });
+      }, `unit:${mode.id}`);
+    }
+  }
+
+  /**
+   * Switch a mode's unit from the unit list. When the pack relates the old
+   * and new units, the distance is converted so the speed stays the same,
+   * unless the distance was just typed: then the user is entering a new
+   * number and unit together ("2", then "League").
+   */
+  private changeModeUnit(modeId: string, value: string): void {
+    const pack = this.getPack();
+    const live = pack?.modes.find(m => m.id === modeId);
+    if (!pack || !live) return;
+
+    if (value === OTHER_UNIT) {
+      this.otherUnitModes.add(modeId);
+      this.pendingFocus = `unit:${modeId}`;
+      // A pack unit typed by name means the same unit, so the speed is unchanged
+      const typed = live.unit.type === 'custom'
+        ? resolvePackUnit(pack, live.unit.unitId)
+        : null;
+      const unit: TravelMode['unit'] = typed != null
+        ? { type: 'standard', unit: typed.abbreviation !== '' ? typed.abbreviation : typed.name }
+        : live.unit;
+      this.patchItem('modes', modeId, { unit }, true);
+      return;
+    }
+
+    this.otherUnitModes.delete(modeId);
+    const unit: TravelMode['unit'] = value.startsWith('custom:')
+      ? { type: 'custom', unitId: value.slice('custom:'.length) }
+      : { type: 'standard', unit: value.slice('standard:'.length) };
+    if (this.typedDistances.has(modeId)) {
+      this.patchItem('modes', modeId, { unit }, true);
+      return;
+    }
+    const from = this.unitLabel(pack, live.unit);
+    const to = this.unitLabel(pack, unit);
+    const converted = convertModeDistance(pack, live.distance, live.unit, unit);
+    if (converted != null && converted !== live.distance) {
+      new Notice(`Changed ${live.name} from ${live.distance} ${from} to ${converted} ${to}, so its speed stays the same.`);
+      this.patchItem('modes', modeId, { unit, distance: converted }, true);
+      return;
+    }
+    if (converted == null && from.toLowerCase() !== to.toLowerCase()) {
+      new Notice(`${live.name} now covers ${live.distance} ${to}. This pack does not say how ${from} and ${to} relate, so check that the distance is right.`);
+    }
+    this.patchItem('modes', modeId, { unit }, true);
+  }
+
+  /** The name a mode unit shows as */
+  private unitLabel(pack: TravelPack, ref: TravelMode['unit']): string {
+    if (ref.type === 'standard') return ref.unit;
+    return resolvePackUnit(pack, ref.unitId)?.name ?? 'a removed unit';
   }
 
   // ===========================================
@@ -629,57 +830,63 @@ class TravelPackEditModal extends Modal {
       .addExtraButton(btn => btn
         .setIcon('plus')
         .setTooltip('Add day length')
-        .onClick(() => {
-          const current = this.getPack();
-          if (current) this.commit(upsertPackItem(current, 'allowances', createTravelAllowance()), true);
-        }));
+        .onClick(() => { this.addItem('allowances', createTravelAllowance()); }));
 
-    for (const allowance of pack.allowances) {
-      const row = new Setting(containerEl);
-      row.settingEl.addClass('windrose-travel-pack-row');
-      row.addText(text => {
-        text.setValue(allowance.name);
-        text.setPlaceholder('Name');
-        text.onChange(value => {
-          if (value.trim() !== '') this.patchItem('allowances', allowance.id, { name: value.trim() });
-        });
-      });
-      row.addText(text => {
-        text.setValue(String(allowance.timeValue));
-        text.inputEl.type = 'number';
-        text.inputEl.addClass('windrose-travel-pack-input-small');
-        this.bindPositiveNumber(text.inputEl, 'Time per day', allowance.timeValue, timeValue => {
-          this.patchItem('allowances', allowance.id, { timeValue });
-        });
-      });
-      row.addDropdown(dropdown => {
-        dropdown.addOption('hours', 'Hours/day');
-        dropdown.addOption('minutes', 'Minutes/day');
-        dropdown.setValue(allowance.timeUnit);
-        dropdown.onChange(value => {
-          // Options are 'hours'/'minutes' only, matching the allowance union
-          this.patchItem('allowances', allowance.id, { timeUnit: value as TravelAllowance['timeUnit'] });
-        });
-      });
-      row.addExtraButton(btn => btn
-        .setIcon('trash-2')
-        .setTooltip('Remove day length')
-        .onClick(() => {
-          const current = this.getPack();
-          if (current) this.commit(removePackItem(current, 'allowances', allowance.id), true);
-        }));
+    if (pack.allowances.length > 0) {
+      this.renderColumnLabels(containerEl, 'allowances', ['Name', 'Travel time', 'Unit']);
     }
+    pack.allowances.forEach((allowance, index) => {
+      const row = this.createRow(containerEl, 'allowances');
+      this.addRequiredText(row.controlEl, 'Day length name', allowance.name, name => {
+        this.patchItem('allowances', allowance.id, { name });
+      }, `name:${allowance.id}`);
+      this.addPositiveNumber(row.controlEl, 'Time per day', allowance.timeValue, timeValue => {
+        this.patchItem('allowances', allowance.id, { timeValue });
+      }, () => (allowance.timeUnit === 'minutes'
+        ? { max: MAX_DAY_HOURS * 60, message: `A day length can be at most ${MAX_DAY_HOURS * 60} minutes (${MAX_DAY_HOURS} hours).` }
+        : { max: MAX_DAY_HOURS, message: `A day length can be at most ${MAX_DAY_HOURS} hours.` }));
+      const timeUnit = new DropdownComponent(row.controlEl);
+      timeUnit.addOption('hours', 'Hours/day');
+      timeUnit.addOption('minutes', 'Minutes/day');
+      timeUnit.setValue(allowance.timeUnit);
+      timeUnit.selectEl.setAttribute('aria-label', 'Time unit');
+      timeUnit.onChange(value => {
+        // Options are 'hours'/'minutes' only, matching the allowance union
+        this.changeAllowanceUnit(allowance.id, value as TravelAllowance['timeUnit']);
+      });
+      this.addRowActions(row, 'allowances', allowance.id, index, pack.allowances.length, 'Remove day length', () => {
+        const current = this.getPack();
+        if (current) this.commit(removePackItem(current, 'allowances', allowance.id), true);
+      });
+    });
+  }
+
+  /** Switching hours and minutes converts the number, so the day keeps its length */
+  private changeAllowanceUnit(allowanceId: string, timeUnit: TravelAllowance['timeUnit']): void {
+    const live = this.getPack()?.allowances.find(a => a.id === allowanceId);
+    if (!live || live.timeUnit === timeUnit) return;
+    const timeValue = Math.round((timeUnit === 'minutes' ? live.timeValue * 60 : live.timeValue / 60) * 10000) / 10000;
+    new Notice(`Changed ${live.name} from ${live.timeValue} ${live.timeUnit} to ${timeValue} ${timeUnit}, so the day stays the same length.`);
+    this.patchItem('allowances', allowanceId, { timeUnit, timeValue }, true);
   }
 
   override onClose(): void {
     // Flush any debounced text-edit save so closing the modal never drops
     // the last keystrokes.
     if (this.notifyTimer != null) this.flushNotify();
+    // A pack made by the settings tab's + button and closed untouched was
+    // never wanted: remove it instead of leaving an empty "New travel pack".
+    if (this.isNew && !this.edited) {
+      this.plugin.settings.travelPacks = removeTravelPack(this.plugin.settings.travelPacks ?? [], this.packId);
+      this.flushNotify();
+    }
     if (this.settingsListener) {
       window.removeEventListener('windrose-settings-changed', this.settingsListener);
       this.settingsListener = null;
     }
     this.terrainPaletteEls.clear();
+    this.terrainColorPickers.clear();
+    this.focusTargets.clear();
     this.contentEl.empty();
   }
 }

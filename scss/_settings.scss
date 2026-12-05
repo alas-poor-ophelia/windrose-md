@@ -866,7 +866,90 @@
    Travel Pack Edit Modal
    ========================================================================== */
 .windrose-travel-pack-modal {
+  --windrose-travel-pack-action-size: 26px;
   width: min(720px, 90vw);
+  /* The content scrolls, not the modal, so the header and its close button
+     stay in view on a long pack */
+  overflow: hidden;
+
+  .modal-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    /* Room for focus rings at the scroll edges */
+    padding: var(--size-2-2);
+  }
+
+  /* Every list lays its rows and its column labels out on one grid per
+     section, so columns line up from row to row and under their label */
+  .windrose-travel-pack-grid {
+    display: grid;
+    align-items: center;
+    gap: var(--size-4-2);
+    width: 100%;
+
+    > input:not([type='color']),
+    > select,
+    > .windrose-travel-pack-unit-cell,
+    > .windrose-travel-pack-unit-cell > * {
+      width: 100%;
+      min-width: 0;
+    }
+  }
+
+  .windrose-travel-pack-grid--units {
+    grid-template-columns: minmax(0, 1fr) 96px 72px 80px auto;
+  }
+
+  .windrose-travel-pack-grid--terrains {
+    grid-template-columns: minmax(0, 1fr) 80px 44px auto;
+  }
+
+  .windrose-travel-pack-grid--modes {
+    grid-template-columns: minmax(0, 1fr) 72px 112px 64px 100px auto;
+  }
+
+  .windrose-travel-pack-grid--allowances {
+    grid-template-columns: minmax(0, 1fr) 96px 124px auto;
+  }
+
+  .windrose-travel-pack-columns {
+    padding-top: var(--size-4-2);
+    /* Same width as the row buttons, so the label columns line up */
+    > :last-child {
+      width: calc(3 * var(--windrose-travel-pack-action-size));
+    }
+  }
+
+  .windrose-travel-pack-column-label {
+    font-size: var(--font-ui-smaller);
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .windrose-travel-pack-actions {
+    display: flex;
+    align-items: center;
+
+    .clickable-icon {
+      width: var(--windrose-travel-pack-action-size);
+      padding: var(--size-2-2) 0;
+      justify-content: center;
+    }
+
+    .clickable-icon.is-disabled {
+      opacity: 0.3;
+      pointer-events: none;
+    }
+  }
+
+  .windrose-travel-pack-unit-cell {
+    display: flex;
+    flex-direction: column;
+    gap: var(--size-2-2);
+  }
 
   .windrose-travel-pack-row {
     .setting-item-info {
@@ -874,21 +957,8 @@
     }
 
     .setting-item-control {
-      flex-wrap: wrap;
-      justify-content: flex-start;
-
-      input[type='text'] {
-        flex: 1 1 120px;
-        min-width: 90px;
-      }
-
-      input.windrose-travel-pack-input-small {
-        flex: 0 1 80px;
-        min-width: 60px;
-      }
-
-      /* Invalid numeric entry is flagged while typing; the notice waits for
-         the commit (blur/Enter) */
+      /* Invalid entry is flagged while typing; the notice waits for the
+         commit (blur/Enter) */
       input.is-invalid {
         border-color: var(--text-error);
         box-shadow: 0 0 0 1px var(--text-error);
@@ -1063,6 +1133,21 @@
     font-size: var(--font-ui-smaller);
     color: var(--text-muted);
     line-height: 1.3;
+  }
+}
+
+/* Settings tab: a travel pack's own description, then its content summary
+   on a line of its own (settingDefinitionLists.ts travelPackRow) */
+.windrose-travel-pack-list-row {
+  .windrose-travel-pack-row-description {
+    line-height: var(--line-height-normal);
+    text-wrap: pretty;
+  }
+
+  .windrose-travel-pack-row-summary {
+    margin-top: var(--size-4-1);
+    font-size: var(--font-ui-smaller);
+    color: var(--text-faint);
   }
 }
 

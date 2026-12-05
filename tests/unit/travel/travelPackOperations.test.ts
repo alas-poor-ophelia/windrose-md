@@ -22,6 +22,8 @@ import {
   getEnabledTravelPacks,
   upsertPackItem,
   removePackItem,
+  movePackItem,
+  convertModeDistance,
   findModesReferencingUnit,
   resolvePackUnit,
   getPackUnitOptions,
@@ -112,6 +114,39 @@ describe("travelPackOperations", () => {
       const b = { ...createTravelPack("B"), enabled: false };
       expect(getEnabledTravelPacks([a, b])).toEqual([a]);
       expect(getEnabledTravelPacks(undefined)).toEqual([]);
+    });
+  });
+
+  describe("movePackItem", () => {
+    it("moves a terrain up and down, and leaves the ends alone", () => {
+      const pack = buildSamplePack();
+      const [forest, road] = pack.terrains;
+      expect(movePackItem(pack, "terrains", road.id, -1).terrains).toEqual([road, forest]);
+      expect(movePackItem(pack, "terrains", forest.id, 1).terrains).toEqual([road, forest]);
+      expect(movePackItem(pack, "terrains", forest.id, -1)).toBe(pack);
+      expect(movePackItem(pack, "terrains", road.id, 1)).toBe(pack);
+      expect(movePackItem(pack, "terrains", "missing", 1)).toBe(pack);
+    });
+  });
+
+  describe("convertModeDistance", () => {
+    const pack = (() => {
+      let p = createTravelPack("Hexcrawl");
+      p = upsertPackItem(p, "units", { id: "lg", name: "League", abbreviation: "lg", factor: 3, baseUnit: "mi" });
+      p = upsertPackItem(p, "units", { id: "hex", name: "hex", abbreviation: "", factor: 6, baseUnit: "mi" });
+      return p;
+    })();
+
+    it("keeps the speed when a mode switches between units the pack relates", () => {
+      expect(convertModeDistance(pack, 24, { type: "standard", unit: "mi" }, { type: "custom", unitId: "lg" })).toBe(8);
+      expect(convertModeDistance(pack, 3, { type: "custom", unitId: "hex" }, { type: "custom", unitId: "lg" })).toBe(6);
+      expect(convertModeDistance(pack, 2, { type: "custom", unitId: "lg" }, { type: "standard", unit: "MI" })).toBe(6);
+      expect(convertModeDistance(pack, 2, { type: "standard", unit: "lg" }, { type: "custom", unitId: "lg" })).toBe(2);
+    });
+
+    it("returns null when the pack does not relate the units", () => {
+      expect(convertModeDistance(pack, 300, { type: "standard", unit: "ft" }, { type: "custom", unitId: "lg" })).toBeNull();
+      expect(convertModeDistance(pack, 1, { type: "custom", unitId: "gone" }, { type: "standard", unit: "mi" })).toBeNull();
     });
   });
 
