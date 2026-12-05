@@ -169,7 +169,11 @@ function WallToolBar({ surface }: { surface: WallToolSurface }): VNode {
     const edit = surface.edit;
     return (
       <>
-        <span className="windrose-tb-cap" style={{ minWidth: 34 }}>{edit.vertexCount} pts</span>
+        <span
+          className="windrose-tb-cap"
+          style={{ minWidth: 34 }}
+          ref={tooltipRef('Pick another strip to restyle this one · Alt-click a wall to cut an opening')}
+        >{edit.vertexCount} pts</span>
         <span className="label">Width</span>
         <input
           className="windrose-tb-range"
