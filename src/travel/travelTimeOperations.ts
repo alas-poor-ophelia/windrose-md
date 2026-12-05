@@ -45,44 +45,58 @@ function unitsMatch(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
+/** A unit string expressed through the pack: a custom unit by name or abbreviation, else itself */
+function unitInBase(pack: TravelPack, unit: string): { base: string; factor: number } {
+  const custom = pack.units.find(u =>
+    unitsMatch(u.name, unit) || (u.abbreviation !== '' && unitsMatch(u.abbreviation, unit)));
+  return custom != null ? { base: custom.baseUnit, factor: custom.factor } : { base: unit, factor: 1 };
+}
+
 /**
  * Resolve a mode's speed as distance-in-mapUnit per timeValue timeUnit.
- * Custom units convert through their base (factor × baseUnit); standard
- * units must match the map's unit string exactly (normalized).
+ * Only conversions the pack itself defines are used: the mode's unit and
+ * the map's unit are each expressed through the pack's custom units (a
+ * custom unit is factor × its base unit), and convert when they land on
+ * the same base. A PF2e map measuring in "hex" (12 mi) therefore times
+ * the pack's mile-based modes too.
  */
 function resolveModeDistanceInMapUnits(
   mode: TravelMode,
   pack: TravelPack,
   mapUnit: string
 ): { ok: true; distance: number } | TravelTimeError {
+  let modeUnitName: string;
+  let modeInBase: { base: string; factor: number };
   if (mode.unit.type === 'standard') {
-    if (unitsMatch(mode.unit.unit, mapUnit)) {
+    modeUnitName = mode.unit.unit;
+    modeInBase = unitInBase(pack, mode.unit.unit);
+  } else {
+    const unit = resolvePackUnit(pack, mode.unit.unitId);
+    if (unit == null) {
+      return {
+        ok: false,
+        reason: `"${mode.name}" uses a unit that is no longer in the pack. Edit the mode in the travel pack settings.`,
+      };
+    }
+    modeUnitName = unit.name;
+    modeInBase = { base: unit.baseUnit, factor: unit.factor };
+    // The custom unit itself may be the map's unit (a hex-crawl map measuring in "hex")
+    if (unitsMatch(unit.name, mapUnit) || (unit.abbreviation !== '' && unitsMatch(unit.abbreviation, mapUnit))) {
       return { ok: true, distance: mode.distance };
     }
-    return {
-      ok: false,
-      reason: `"${mode.name}" is in ${mode.unit.unit} but this map measures in ${mapUnit}. Change the map's distance unit, or add a custom unit to the travel pack that defines ${mode.unit.unit} in ${mapUnit} and set the mode to use it.`,
-    };
   }
+  if (unitsMatch(modeUnitName, mapUnit)) return { ok: true, distance: mode.distance };
 
-  const unit = resolvePackUnit(pack, mode.unit.unitId);
-  if (unit == null) {
-    return {
-      ok: false,
-      reason: `"${mode.name}" uses a unit that is no longer in the pack. Edit the mode in the travel pack settings.`,
-    };
+  const mapInBase = unitInBase(pack, mapUnit);
+  if (unitsMatch(modeInBase.base, mapUnit)) {
+    return { ok: true, distance: mode.distance * modeInBase.factor };
   }
-  // The custom unit itself may be the map's unit (a hex-crawl map measuring
-  // in "hex"), or it converts through its base unit.
-  if (unitsMatch(unit.name, mapUnit) || (unit.abbreviation !== '' && unitsMatch(unit.abbreviation, mapUnit))) {
-    return { ok: true, distance: mode.distance };
-  }
-  if (unitsMatch(unit.baseUnit, mapUnit)) {
-    return { ok: true, distance: mode.distance * unit.factor };
+  if (unitsMatch(modeInBase.base, mapInBase.base)) {
+    return { ok: true, distance: mode.distance * modeInBase.factor / mapInBase.factor };
   }
   return {
     ok: false,
-    reason: `"${mode.name}" is in ${unit.name} (defined in ${unit.baseUnit}) but this map measures in ${mapUnit}. Change the map's distance unit, or the base unit of ${unit.name}.`,
+    reason: `"${mode.name}" is in ${modeUnitName} but this map measures in ${mapUnit}. Change the map's distance unit, or add a custom unit to the travel pack that defines ${mapUnit} in ${modeInBase.base}.`,
   };
 }
 

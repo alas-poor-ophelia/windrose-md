@@ -89,6 +89,15 @@ describe("travelTimeOperations", () => {
       expect(computeTravelTime(6, "Hex", hexCrawl, pack)).toEqual(time(2, "days"));
     });
 
+    it("converts a standard-unit mode when the map measures in a pack unit", () => {
+      // Map unit 'hex' (6 mi): 2 hexes = 12 mi at 3 mi/h → 4 h
+      expect(computeTravelTime(2, "hex", onFoot, pack)).toEqual(time(4, "hours"));
+      // Two custom units on the same base: 'league' (3 mi); 6 leagues = 18 mi = 3 hexes → 1 day
+      const withLeague = upsertPackItem(pack, "units",
+        createTravelUnit({ name: "League", abbreviation: "lg", factor: 3, baseUnit: "mi" }));
+      expect(computeTravelTime(6, "lg", hexCrawl, withLeague)).toEqual(time(1, "days"));
+    });
+
     it("refuses when a custom unit's base cannot reach the map unit", () => {
       const result = computeTravelTime(6, "km", hexCrawl, pack);
       expect(result.ok).toBe(false);
