@@ -102,11 +102,13 @@ function frameWidthSettingError(value: unknown): string | undefined {
 /**
  * A stored picture frame width read for layout, or null to span the note: 0,
  * negative and non-numeric values (saved before validation existed) count as
- * unset instead of shrinking the map to a sliver.
+ * unset instead of shrinking the map to a sliver. A positive width the user
+ * saved before the minimum existed is kept as saved; only new entries must
+ * meet the minimum.
  */
 function resolveFrameWidth(value: unknown): number | null {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return null;
-  return Math.max(MIN_PICTURE_FRAME_WIDTH, value);
+  return value;
 }
 
 /** Fallback settings based on theme constants */

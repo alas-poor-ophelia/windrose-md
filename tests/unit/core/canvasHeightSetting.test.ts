@@ -45,7 +45,8 @@ describe('picture frame width', () => {
     for (const unset of [undefined, null, 0, -3, Number.NaN, 'abc']) {
       expect(resolveFrameWidth(unset), String(unset)).toBeNull();
     }
-    expect(resolveFrameWidth(4)).toBe(200);
+    // Saved before the 200 px minimum: kept as saved, not silently widened
+    expect(resolveFrameWidth(150)).toBe(150);
     expect(resolveFrameWidth(300)).toBe(300);
   });
 });
