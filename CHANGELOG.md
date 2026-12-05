@@ -608,6 +608,16 @@ That is also now linked from the top of the README, just so it’s findable. I�
 - Fixed some UI bugs with the Map Settings modal
 - Reverted out the non-functional fix for the Color Palette automatically closing itself right after it opened on Linux, as that didn’t fix the bug, and introduced a new issue where the Color Palette couldn’t be closed by clicking outside of it. You can now once again close the palette by clicking outside of it.
 
+## Version 2.6.1
+
+Store-review fixes for 2.6.0, and a feature toggle for Mood.
+
+### New Features
+- **Mood feature toggle.** **Settings → Windrose → Features** now has a **Mood** toggle, on by default. Turning it off hides the Mood panel in the edge rail, the full-pane dock, and floating windows. A mood already set on a map keeps showing, and **Apply mood** stays available in image export.
+
+### Changes
+- **Store scan findings cleared.** Expanded maps no longer rely on `:has()` selectors to stay inside their note pane or callout. Small style changes also replace CSS the store's compatibility scan flagged: the tile caption's hover underline is now solid instead of dotted, and the Almanac readings list keeps the same layout with simpler markup. Development and test dependencies were updated to clear the store's dependency advisories; none of them ship in the plugin.
+
 ## Version 2.6.0
 
 Feature release: per-map moods, redesigned image export and backup settings, Dungeondraft tile and wall upgrades, a measurement and travel-pack overhaul, rewritten interface text, and shakedown fixes across the plugin.
