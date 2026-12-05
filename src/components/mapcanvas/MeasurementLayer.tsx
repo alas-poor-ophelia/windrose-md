@@ -161,8 +161,11 @@ const MeasurementLayer = ({
   // cell inside the window opens save-as-route instead of no-opping
   const DOUBLE_CLICK_MS = 500;
   const lastClickRef = useRef<{ x: number; y: number; time: number } | null>(null);
+  // The press that dismisses the terrain picker only closes it
+  const pickerClosedAtRef = useRef(-Infinity);
   const handleMeasureClickOrFinish = useCallback((cellX: number, cellY: number, isTouch: boolean = false): void => {
     const now = performance.now();
+    if (now - pickerClosedAtRef.current < 300) return;
     const prev = lastClickRef.current;
     lastClickRef.current = { x: cellX, y: cellY, time: now };
     if (prev != null && prev.x === cellX && prev.y === cellY &&
@@ -445,7 +448,10 @@ const MeasurementLayer = ({
           options={terrainOptions}
           currentTerrainId={segmentTerrains[terrainPicker.segmentIndex] ?? null}
           onPick={handleTerrainPick}
-          onClose={() => setTerrainPicker(null)}
+          onClose={() => {
+            pickerClosedAtRef.current = performance.now();
+            setTerrainPicker(null);
+          }}
         />
       )}
     </>
