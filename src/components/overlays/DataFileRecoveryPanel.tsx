@@ -27,7 +27,8 @@ interface DataFileRecoveryPanelProps {
    * 'schema': the map needs a newer or fixed plugin version. The file itself
    * is fine, so no backup restore is offered (it would discard recent edits
    * and not help). 'missing': the configured file does not exist (DATA-08);
-   * offers a user-confirmed empty store or a re-check, never auto-creates.
+   * offers a re-check, a user-confirmed backup restore or empty store, and
+   * never auto-creates.
    * Default 'unreadable'.
    */
   kind?: 'unreadable' | 'schema' | 'missing';
@@ -50,7 +51,7 @@ const DataFileRecoveryPanel = ({ dataPath, kind = 'unreadable', foundAt = null, 
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (kind !== 'unreadable') return undefined;
+    if (kind === 'schema') return undefined;
     let cancelled = false;
     void findBestBackup(app).then((found) => {
       if (cancelled) return;
@@ -67,11 +68,17 @@ const DataFileRecoveryPanel = ({ dataPath, kind = 'unreadable', foundAt = null, 
       const when = backup.mtime > 0 ? new Date(backup.mtime).toLocaleString() : 'an unknown time';
       const maps = backup.mapCount === 1 ? '1 map' : `${String(backup.mapCount)} maps`;
       const confirmed = await new ConfirmModal(app, {
-        message: [
-          `Restore the backup from ${when}? It contains ${maps}.`,
-          'This replaces the data file for every map, so changes made after the backup are not restored.',
-          `Windrose first saves the unreadable file as ${dataPath}.corrupt-<timestamp>.`,
-        ].join('\n'),
+        message: kind === 'missing'
+          ? [
+            `Restore the backup from ${when}? It contains ${maps}.`,
+            `Windrose writes it to ${dataPath}. Changes made after the backup are not restored.`,
+            'If this vault syncs, first make sure your existing data file is not still downloading.',
+          ].join('\n')
+          : [
+            `Restore the backup from ${when}? It contains ${maps}.`,
+            'This replaces the data file for every map, so changes made after the backup are not restored.',
+            `Windrose first saves the unreadable file as ${dataPath}.corrupt-<timestamp>.`,
+          ].join('\n'),
         confirmText: 'Restore backup',
         cancelText: 'Cancel',
       }).openAndGetValue();
@@ -91,7 +98,7 @@ const DataFileRecoveryPanel = ({ dataPath, kind = 'unreadable', foundAt = null, 
     } finally {
       setBusy(false);
     }
-  }, [app, backup, busy, dataPath, onRestored]);
+  }, [app, backup, busy, dataPath, kind, onRestored]);
 
   const handleCreate = useCallback(async (): Promise<void> => {
     if (busy) return;
@@ -127,12 +134,24 @@ const DataFileRecoveryPanel = ({ dataPath, kind = 'unreadable', foundAt = null, 
               A data file with this name was found at <code>{foundAt}</code>. Move it back to <code>{dataPath}</code>, or create a new data file here.
             </p>
           )
-          : <p>If the file was moved or is still syncing, put it back and check again. If it was deleted, look beside it for a backup (a file ending in .bak1.json, .bak2.json, or .bak-daily.json), copy the backup to this path, and check again. Otherwise create a new empty data file here.</p>}
+          : <p>If the file was moved or is still syncing, put it back and check again. If it was deleted, restore the latest backup below. Otherwise create a new empty data file here.</p>}
+        {backup != null && (
+          <p>Latest backup: {backup.mtime > 0 ? new Date(backup.mtime).toLocaleString() : 'unknown date'}, {backup.mapCount === 1 ? '1 map' : `${String(backup.mapCount)} maps`}.</p>
+        )}
+        {probe === 'none' && <p>No backup was found.</p>}
         <p>
           <button className="mod-cta" disabled={busy} onClick={() => { onRestored?.(); }}>
             Check again
           </button>
           {' '}
+          {backup != null && (
+            <>
+              <button disabled={busy} onClick={() => { void handleRestore(); }}>
+                Restore from backup
+              </button>
+              {' '}
+            </>
+          )}
           <button disabled={busy} onClick={() => { void handleCreate(); }}>
             Create a new data file here
           </button>

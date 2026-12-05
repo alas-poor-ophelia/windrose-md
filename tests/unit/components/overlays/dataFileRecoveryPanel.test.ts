@@ -17,6 +17,7 @@ vi.mock('../../../../src/settings/modals/ConfirmModal', () => ({ ConfirmModal: f
 
 import { DataFileRecoveryPanel } from '../../../../src/components/overlays/DataFileRecoveryPanel';
 import { AppContext } from '../../../../src/context/AppContext';
+import { findBestBackup } from '../../../../src/persistence/fileOperations';
 
 let root: HTMLElement | null = null;
 afterEach(() => {
@@ -46,5 +47,23 @@ describe('DataFileRecoveryPanel missing store', () => {
     const text = mount(null).textContent ?? '';
     expect(text).not.toContain('was found at');
     expect(text).toContain('If the file was moved or is still syncing');
+  });
+
+  it('offers to restore a backup from the backup folder', async () => {
+    vi.mocked(findBestBackup).mockResolvedValueOnce({
+      path: '.obsidian/plugins/windrose-md/backups/windrose-md-data.bak1.json', content: '{"maps":{}}', mtime: 0, mapCount: 3,
+    });
+    const el = mount(null);
+    await vi.waitFor(() => {
+      const buttons = [...el.querySelectorAll('button')].map(b => b.textContent);
+      expect(buttons).toContain('Restore from backup');
+    });
+    expect(el.textContent).toContain('3 maps');
+  });
+
+  it('says so when there is no backup to restore', async () => {
+    const el = mount(null);
+    await vi.waitFor(() => { expect(el.textContent).toContain('No backup was found.'); });
+    expect([...el.querySelectorAll('button')].map(b => b.textContent)).not.toContain('Restore from backup');
   });
 });
