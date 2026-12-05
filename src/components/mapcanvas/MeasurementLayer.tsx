@@ -39,6 +39,7 @@ import { SaveRouteModal } from '../modals/SaveRouteModal';
 import { useApp } from '../../context/AppContext';
 import { useMapState } from '../../context/MapContext';
 import { useLayerHandlers } from '../../hooks/canvas/useLayerHandlers';
+import { shouldHandleMapKey } from '../../utils/keyboardTargets';
 
 
 /** Props for MeasurementLayer component */
@@ -168,8 +169,11 @@ const MeasurementLayer = ({
   useEffect(() => {
     if (!isMeasuring) return undefined;
     const handler = (e: KeyboardEvent): void => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      // Keys typed in the note, in Settings, or meant for another map are not ours
+      if (!shouldHandleMapKey(e, canvasRef.current)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // Enter on a focused control (readout buttons, selects) activates it
+      if (e.key === 'Enter' && e.target instanceof Element && e.target.closest('button, select, a[href], [role="button"]') != null) return;
       if (e.key === 'Backspace') {
         removeLastWaypoint();
         e.preventDefault();
