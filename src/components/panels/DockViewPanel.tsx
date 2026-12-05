@@ -26,6 +26,7 @@ const LAYERS: LayerDef[] = [
   { id: 'grid', icon: 'lucide-grid-2x-2x', label: 'Grid' },
   { id: 'objects', icon: 'lucide-boxes', label: 'Objects' },
   { id: 'textLabels', icon: 'lucide-type', label: 'Labels' },
+  { id: 'savedRoutes', icon: 'lucide-route', label: 'Routes' },
   { id: 'hexCoordinates', icon: 'lucide-key-round', label: 'Coords', hexOnly: true },
   { id: 'regions', icon: 'lucide-hexagon', label: 'Regions', hexOnly: true },
   { id: 'outlines', icon: 'lucide-spline', label: 'Outlines', hexOnly: true },
