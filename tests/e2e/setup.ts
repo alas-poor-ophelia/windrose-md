@@ -26,6 +26,12 @@ const GENERATION_TEST_TARGET = path.join(TEST_VAULT, "_testing/dungeon-generatio
 const WORKSPACE_CLEAN = path.join(FIXTURES_DIR, "workspace.clean.json");
 const WORKSPACE_TARGET = path.join(TEST_VAULT, ".obsidian", "workspace.json");
 
+// Tracked vault config files Obsidian rewrites on every boot (layout, ribbon).
+// Their committed content is read at setup and written back at teardown, so a
+// run leaves the working tree as it found it.
+const OBSIDIAN_REWRITES = [WORKSPACE_TARGET, path.join(TEST_VAULT, ".obsidian", "appearance.json")];
+const committedConfig = new Map<string, string>();
+
 /**
  * Remove run artifacts the plugin writes into the test vault: rotated data-file
  * backups (`dungeon-maps-data.bak<N>.json`, `.bak-daily.json`) in the plugin's
@@ -56,6 +62,10 @@ function cleanRunArtifacts(): void {
 
 export async function setup() {
   console.log("Setting up test vault...");
+
+  for (const file of OBSIDIAN_REWRITES) {
+    if (existsSync(file) && !committedConfig.has(file)) committedConfig.set(file, readFileSync(file, "utf8"));
+  }
 
   // Clean up debug screenshots from previous test runs
   // Done at setup (not teardown) so screenshots remain observable after failures
@@ -198,6 +208,7 @@ export async function teardown() {
     console.log("  Reset: _test-data/dungeon-maps-data.json to clean state");
   }
   cleanRunArtifacts();
+  for (const [file, content] of committedConfig) writeFileSync(file, content);
 
   // Clean up obsidian-test-* temp directories created by obsidian-testing-framework
   const os = await import("os");

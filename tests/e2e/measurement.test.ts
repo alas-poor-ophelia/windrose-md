@@ -130,10 +130,12 @@ test("Multi-waypoint route shows a running total with remove-last and clear", as
   await page.waitForTimeout(200);
   expect(await card.isVisible()).toBe(true);
 
-  // Clear ends the measurement entirely
+  // Clear empties the route; the card stays as the tool's empty readout
   await card.locator('button[aria-label="Clear measurement"]').click();
   await page.waitForTimeout(200);
-  expect(await page.locator(".windrose-measure-controls").count()).toBe(0);
+  expect(await card.locator(".windrose-measure-controls-total.is-empty").count()).toBe(1);
+  expect(await card.locator('button[aria-label="Remove last waypoint"]').isDisabled()).toBe(true);
+  expect(await page.locator(".windrose-measurement-overlay").count()).toBe(0);
 
   expect(errors).toHaveLength(0);
 });
