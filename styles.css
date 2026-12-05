@@ -9627,6 +9627,10 @@ input.windrose-ladder-number {
 .windrose-content-pack-modal .windrose-content-pack-action {
   flex-shrink: 0;
   align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
 }
 .windrose-content-pack-modal .windrose-content-pack-btn {
   padding: 6px 16px;
@@ -9647,6 +9651,15 @@ input.windrose-ladder-number {
 .windrose-content-pack-modal .windrose-content-pack-btn-update:hover {
   background: var(--interactive-accent);
   color: var(--text-on-accent);
+}
+.windrose-content-pack-modal .windrose-content-pack-btn-uninstall {
+  background: transparent;
+  border-color: var(--background-modifier-border);
+  color: var(--text-muted);
+}
+.windrose-content-pack-modal .windrose-content-pack-btn-uninstall:hover {
+  border-color: var(--text-error);
+  color: var(--text-error);
 }
 .windrose-content-pack-modal .windrose-content-pack-btn-disabled {
   opacity: 0.5;

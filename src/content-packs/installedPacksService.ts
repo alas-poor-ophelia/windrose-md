@@ -31,7 +31,7 @@ function ownsFolder(pack: InstalledPack): boolean {
   return last === pack.id;
 }
 
-/** Currently has no UI caller; kept correct for when an uninstall control is wired. */
+/** Called by the content-pack browser's Uninstall action (travel packs). */
 async function uninstallPack(plugin: PluginLike, packId: string): Promise<void> {
   const packs = getInstalledPacks(plugin);
   const pack = packs.find(p => p.id === packId);

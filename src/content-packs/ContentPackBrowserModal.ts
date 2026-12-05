@@ -4,7 +4,8 @@ import type { PluginSettings } from '#types/settings/settings.types';
 import type { PackType, RegistryPack } from '#types/content-packs/contentPack.types';
 import { fetchRegistry } from './registryService';
 import { downloadAndInstallPack } from './downloadService';
-import { isPackInstalled, getInstalledVersion, hasUpdate } from './installedPacksService';
+import { isPackInstalled, getInstalledVersion, hasUpdate, uninstallPack } from './installedPacksService';
+import { ConfirmModal } from '../settings/modals/ConfirmModal';
 
 interface PluginLike {
   app: App;
@@ -164,7 +165,11 @@ class ContentPackBrowserModal extends Modal {
     info.createDiv({ cls: 'windrose-content-pack-meta', text: sizeKB + ' KB · v' + pack.version });
 
     const action = item.createDiv({ cls: 'windrose-content-pack-action' });
+    this.renderPackAction(action, pack);
+  }
 
+  private renderPackAction(action: HTMLElement, pack: RegistryPack): void {
+    action.empty();
     const installed = isPackInstalled(this.plugin, pack.id);
     const installedVersion = getInstalledVersion(this.plugin, pack.id);
 
@@ -177,12 +182,22 @@ class ContentPackBrowserModal extends Modal {
           cls: 'windrose-content-pack-btn windrose-content-pack-btn-update',
           attr: { type: 'button' },
         });
-        updateBtn.onclick = () => void this.installPack(pack, updateBtn);
+        updateBtn.onclick = () => void this.installPack(pack, updateBtn, true);
       } else {
         action.createSpan({
           text: 'Installed ✓',
           cls: 'windrose-content-pack-installed',
         });
+      }
+      // Travel packs live in settings, so removing one is clean; other pack
+      // types trash vault folders and keep their existing removal paths.
+      if (pack.type === 'travel-pack') {
+        const uninstallBtn = action.createEl('button', {
+          text: 'Uninstall',
+          cls: 'windrose-content-pack-btn windrose-content-pack-btn-uninstall',
+          attr: { type: 'button' },
+        });
+        uninstallBtn.onclick = () => void this.uninstallTravelPack(pack, action);
       }
     } else {
       const installBtn = action.createEl('button', {
@@ -194,7 +209,36 @@ class ContentPackBrowserModal extends Modal {
     }
   }
 
-  private async installPack(pack: RegistryPack, btn: HTMLElement): Promise<void> {
+  private async uninstallTravelPack(pack: RegistryPack, action: HTMLElement): Promise<void> {
+    const confirmed = await new ConfirmModal(this.app, {
+      message: `Uninstall the travel pack "${pack.name}"? Maps that use it show plain distances without travel times.`,
+      confirmText: 'Uninstall',
+      isDestructive: true,
+    }).openAndGetValue();
+    if (!confirmed) return;
+    await uninstallPack(this.plugin, pack.id);
+    this.didInstall = true;
+    this.renderPackAction(action, pack);
+  }
+
+  /** Installing a travel pack replaces any pack with its id, local edits included, so ask first */
+  private async confirmTravelPackReplace(pack: RegistryPack, isUpdate: boolean): Promise<boolean> {
+    if (pack.type !== 'travel-pack') return true;
+    const existing = (this.plugin.settings.travelPacks ?? []).find(p => p.id === pack.id);
+    if (existing == null) return true;
+    return new ConfirmModal(this.app, isUpdate
+      ? {
+        message: `Update "${existing.name}" to version ${pack.version}? The update replaces the saved pack, including any edits you made to it.`,
+        confirmText: 'Update pack',
+      }
+      : {
+        message: `You already have this travel pack, saved as "${existing.name}". Replace it with "${pack.name}"? The saved version is overwritten.`,
+        confirmText: 'Replace pack',
+      }).openAndGetValue();
+  }
+
+  private async installPack(pack: RegistryPack, btn: HTMLElement, isUpdate = false): Promise<void> {
+    if (!(await this.confirmTravelPackReplace(pack, isUpdate))) return;
     btn.textContent = 'Installing…';
     btn.addClass('windrose-content-pack-btn-disabled');
     (btn as HTMLButtonElement).disabled = true;
@@ -204,15 +248,9 @@ class ContentPackBrowserModal extends Modal {
       this.didInstall = true;
 
       const parent = btn.parentElement;
-      if (parent != null) {
-        parent.empty();
-        parent.createSpan({
-          text: 'Installed ✓',
-          cls: 'windrose-content-pack-installed',
-        });
-      }
+      if (parent != null) this.renderPackAction(parent, pack);
     } catch (err) {
-      btn.textContent = 'Install';
+      btn.textContent = isUpdate ? 'Update' : 'Install';
       btn.removeClass('windrose-content-pack-btn-disabled');
       (btn as HTMLButtonElement).disabled = false;
       new Notice('Could not install "' + pack.name + '". See the developer console for details.');

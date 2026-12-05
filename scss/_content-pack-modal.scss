@@ -89,6 +89,10 @@
   .windrose-content-pack-action {
     flex-shrink: 0;
     align-self: center;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
   }
 
   .windrose-content-pack-btn {
@@ -111,6 +115,17 @@
       &:hover {
         background: var(--interactive-accent);
         color: var(--text-on-accent);
+      }
+    }
+
+    &-uninstall {
+      background: transparent;
+      border-color: var(--background-modifier-border);
+      color: var(--text-muted);
+
+      &:hover {
+        border-color: var(--text-error);
+        color: var(--text-error);
       }
     }
 
