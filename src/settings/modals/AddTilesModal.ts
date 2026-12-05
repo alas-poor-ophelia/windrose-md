@@ -308,8 +308,8 @@ class AddTilesModal extends Modal {
         return;
       }
       this.tierRows = aggregateFolderTiers(this.tiles);
-      this.tierChoice = new Map(this.tierRows.map(r => [r.category, r.tier]));
-      this.suggestions = mineFilenameTags(this.tiles);
+      this.tierChoice = new Map(this.tierRows.map(r => [r.key, r.tier]));
+      this.suggestions = mineFilenameTags(this.tagTargets());
       this.goTo(this.source === 'pack' ? 'storage' : 'tiers');
     };
 
@@ -363,6 +363,18 @@ class AddTilesModal extends Modal {
       text: `${analysis.cellTiles.length} tile(s) · ${analysis.stripCount} wall/path strip(s) · ` +
         `${analysis.packTags.length} tag(s)`,
     });
+    if (analysis.colorMaskCount > 0) {
+      preview.createEl('p', {
+        cls: 'windrose-wz-cap',
+        text: `${analysis.colorMaskCount} colour mask(s) left out: each pairs with a base image already listed.`,
+      });
+    }
+    if (analysis.tagsError != null) {
+      preview.createEl('p', {
+        cls: 'windrose-wz-warning',
+        text: `Tags not imported: ${analysis.tagsError}.`,
+      });
+    }
     const existing = (this.plugin.settings.installedContentPacks ?? [])
       .find((p: InstalledPack) => p.id === meta.id);
     if (existing != null) {
@@ -521,8 +533,12 @@ class AddTilesModal extends Modal {
     if (this.tierRows.length === 0 && this.source === 'pack') {
       lead.appendText('This pack contains no cell tiles to tier — nothing to review here.');
     } else {
-      lead.createEl('b', { text: `${this.tierRows.length} folder(s) · ${this.tiles.length} tiles` });
+      const folderCount = new Set(this.tierRows.map(r => r.category)).size;
+      lead.createEl('b', { text: `${folderCount} folder(s) · ${this.tiles.length} tiles` });
       lead.appendText(' found. We guessed a tier for each — fix any that look wrong, then continue.');
+      if (this.tierRows.some(r => r.mixed != null)) {
+        lead.appendText(' A folder that mixes tiers is split by tile name and tags, one row per guessed tier.');
+      }
     }
     if (this.source === 'pack' && (this.packAnalysis?.stripCount ?? 0) > 0) {
       lead.appendText(` ${this.packAnalysis?.stripCount} wall/path strip(s) import automatically as line assets.`);
@@ -533,7 +549,12 @@ class AddTilesModal extends Modal {
       const rowEl = table.createDiv({ cls: 'windrose-wz-row' });
       const info = rowEl.createDiv({ cls: 'windrose-wz-row-info' });
       info.createDiv({ cls: 'windrose-wz-row-path', text: row.displayPath });
-      info.createDiv({ cls: 'windrose-wz-row-count', text: `${row.tileCount} tiles` });
+      info.createDiv({
+        cls: 'windrose-wz-row-count',
+        text: row.mixed != null
+          ? `${row.tileCount} of ${row.mixed.folderTileCount} tiles, guessed by name · e.g. ${row.mixed.sample}`
+          : `${row.tileCount} tiles`,
+      });
 
       rowEl.createSpan({
         cls: row.auto ? 'windrose-wz-auto' : 'windrose-wz-fix',
@@ -545,9 +566,9 @@ class AddTilesModal extends Modal {
         const opt = select.createEl('option', { text: TIER_LABELS[tier] });
         opt.value = tier;
       }
-      select.value = this.tierChoice.get(row.category) ?? row.tier;
+      select.value = this.tierChoice.get(row.key) ?? row.tier;
       select.onchange = (): void => {
-        this.tierChoice.set(row.category, select.value as TileLayerRole);
+        this.tierChoice.set(row.key, select.value as TileLayerRole);
       };
     }
 
@@ -737,9 +758,13 @@ class AddTilesModal extends Modal {
         for (const p of suggestion.paths) tilesTouched.add(p);
       }
     }
-    // Auto folder/pack tags and manual tags apply across every imported tile.
-    if (autoTags.length > 0 || this.manualTags.length > 0) {
+    // Auto folder/pack tags apply across every imported tile; manual tags
+    // also reach a pack's wall and path strips.
+    if (autoTags.length > 0) {
       for (const t of this.tiles) tilesTouched.add(t.vaultPath);
+    }
+    if (this.manualTags.length > 0) {
+      for (const t of this.tagTargets()) tilesTouched.add(t.vaultPath);
     }
     const autoCats = this.tierRows.filter(r => r.auto).length;
     const catPart = autoCats > 0 ? ` · ${autoCats} categor${autoCats === 1 ? 'y' : 'ies'} auto-sorted` : '';
@@ -748,11 +773,21 @@ class AddTilesModal extends Modal {
 
   // ========================= Finish =========================
 
+  /**
+   * What the Tags step mines and tags: the tiles, plus a pack's wall and
+   * path strips (stored and filtered by tag like any tile, but not tiered).
+   */
+  private tagTargets(): TileEntry[] {
+    if (this.source !== 'pack') return this.tiles;
+    return [...this.tiles, ...(this.packAnalysis?.stripTiles ?? [])];
+  }
+
   /** Step ②③ outcomes in the shape the DD pipeline consumes. */
   private buildWizardDecisions(): DdWizardDecisions {
-    const tierByFolder = new Map<string, TileLayerRole>();
+    const tierByRel = new Map<string, TileLayerRole>();
     for (const row of this.tierRows) {
-      tierByFolder.set(row.category, this.tierChoice.get(row.category) ?? row.tier);
+      const tier = this.tierChoice.get(row.key) ?? row.tier;
+      for (const rel of row.paths) tierByRel.set(rel, tier);
     }
     const extraTags: Array<{ tag: string; rels: string[] }> = [];
     for (const suggestion of this.suggestions) {
@@ -761,9 +796,9 @@ class AddTilesModal extends Modal {
       extraTags.push({ tag: applied, rels: suggestion.paths });
     }
     for (const manual of this.manualTags) {
-      extraTags.push({ tag: manual, rels: this.tiles.map(t => t.vaultPath) });
+      extraTags.push({ tag: manual, rels: this.tagTargets().map(t => t.vaultPath) });
     }
-    return { tierByFolder, extraTags };
+    return { tierByRel, extraTags };
   }
 
   private async finishPackImport(
@@ -915,7 +950,7 @@ class AddTilesModal extends Modal {
       status.setText('Applying tiers and tags…');
       const tierEntries: Array<{ vaultPath: string; depth: TileLayerRole }> = [];
       for (const row of this.tierRows) {
-        const tier = this.tierChoice.get(row.category) ?? row.tier;
+        const tier = this.tierChoice.get(row.key) ?? row.tier;
         for (const vaultPath of row.paths) tierEntries.push({ vaultPath, depth: tier });
       }
       metadata = bulkSetDepthAffinity(metadata, tierEntries);

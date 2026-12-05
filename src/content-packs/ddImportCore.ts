@@ -157,8 +157,29 @@ function unhideFolder(folder: string): string {
 		.join('/');
 }
 
-/** Texture entries eligible for import (webp/png under the known source dirs). */
-function listTextureEntries(archive: PckArchive): PckArchive['files'] {
+/** A Dungeondraft colour mask's stem suffix: "Town (red) - Colorable". */
+const COLOR_MASK_SUFFIX = /\s*-\s*colorable$/i;
+
+/**
+ * Paths of colour masks that pair with a base image in the same folder
+ * ("X - Colorable.png" beside "X.webp", any extension). Dungeondraft
+ * draws such a mask over its base, recoloured with the user's colour;
+ * on its own it is a flat red silhouette, so it is not a tile. A mask
+ * with no base stays a tile: it is the only image of that object.
+ */
+function pairedColorMaskPaths(paths: readonly string[]): Set<string> {
+	const stems = new Set(paths.map(p => p.replace(/\.(webp|png)$/i, '')));
+	const masks = new Set<string>();
+	for (const p of paths) {
+		const stem = p.replace(/\.(webp|png)$/i, '');
+		if (!COLOR_MASK_SUFFIX.test(stem)) continue;
+		if (stems.has(stem.replace(COLOR_MASK_SUFFIX, ''))) masks.add(p);
+	}
+	return masks;
+}
+
+/** Image entries under the known source dirs, colour masks included. */
+function listImageEntries(archive: PckArchive): PckArchive['files'] {
 	return archive.files.filter(f => {
 		if (!f.path.endsWith('.webp') && !f.path.endsWith('.png')) return false;
 		if (f.path.includes('/thumbnails/')) return false;
@@ -166,11 +187,21 @@ function listTextureEntries(archive: PckArchive): PckArchive['files'] {
 	});
 }
 
+/**
+ * Texture entries eligible for import (webp/png under the known source
+ * dirs), minus colour masks that pair with a base image.
+ */
+function listTextureEntries(archive: PckArchive): PckArchive['files'] {
+	const images = listImageEntries(archive);
+	const masks = pairedColorMaskPaths(images.map(f => f.path));
+	return masks.size === 0 ? images : images.filter(f => !masks.has(f.path));
+}
+
 /** Pack tag lookup tables keyed by relative texture path. */
 async function buildPackTagIndex(
 	source: PckSource,
 	archive: PckArchive,
-): Promise<{ pathToFirstTag: Map<string, string>; pathToAllTags: Map<string, string[]> }> {
+): Promise<{ pathToFirstTag: Map<string, string>; pathToAllTags: Map<string, string[]>; tagsError?: string }> {
 	const pathToFirstTag = new Map<string, string>();
 	const pathToAllTags = new Map<string, string[]>();
 	const tags = await parseDungeondraftTags(source, archive);
@@ -197,7 +228,7 @@ async function buildPackTagIndex(
 			}
 		}
 	}
-	return { pathToFirstTag, pathToAllTags };
+	return { pathToFirstTag, pathToAllTags, tagsError: tags?.error };
 }
 
 interface PckWizardAnalysis {
@@ -207,10 +238,19 @@ interface PckWizardAnalysis {
 	 * tags = pack tags. Feed these to aggregateFolderTiers/mineFilenameTags.
 	 */
 	cellTiles: TileEntry[];
-	/** Wall/path strip textures — line assets, not shown in tier/tag steps. */
+	/** Wall/path strip textures — line assets, not shown in the tier step. */
 	stripCount: number;
+	/**
+	 * Pseudo tile entries for the wall/path strips (`_end` caps excluded):
+	 * the tag step mines and applies tags to these too.
+	 */
+	stripTiles: TileEntry[];
 	/** Pack-shipped tags with cell-texture counts, descending. */
 	packTags: Array<{ tag: string; count: number }>;
+	/** Colour masks left out because they pair with a base image. */
+	colorMaskCount: number;
+	/** Set when the pack's tags file exists but could not be read. */
+	tagsError?: string;
 }
 
 /**
@@ -218,19 +258,30 @@ interface PckWizardAnalysis {
  * no extraction, no vault writes.
  */
 async function analyzePckForWizard(source: PckSource, archive: PckArchive): Promise<PckWizardAnalysis> {
-	const { pathToFirstTag, pathToAllTags } = await buildPackTagIndex(source, archive);
+	const { pathToFirstTag, pathToAllTags, tagsError } = await buildPackTagIndex(source, archive);
 	const cellTiles: TileEntry[] = [];
+	const stripTiles: TileEntry[] = [];
 	let stripCount = 0;
 	const tagCounts = new Map<string, number>();
+	const textures = listTextureEntries(archive);
 
-	for (const entry of listTextureEntries(archive)) {
+	for (const entry of textures) {
 		const rel = toRelativeTexturePath(entry.path);
 		const sourceType = sourceTypeOf(rel);
+		const filename = rel.split('/').pop() ?? 'unknown';
 		if (sourceType != null && STRIP_SOURCE_TYPES.has(sourceType)) {
 			stripCount++;
+			if (!isEndCapFilename(filename)) {
+				stripTiles.push({
+					id: stemOf(filename),
+					filename,
+					vaultPath: rel,
+					category: sourceType,
+					tags: pathToAllTags.get(rel),
+				});
+			}
 			continue;
 		}
-		const filename = rel.split('/').pop() ?? 'unknown';
 		const tags = pathToAllTags.get(rel);
 		cellTiles.push({
 			id: stemOf(filename),
@@ -247,13 +298,18 @@ async function analyzePckForWizard(source: PckSource, archive: PckArchive): Prom
 	const packTags = Array.from(tagCounts.entries())
 		.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
 		.map(([tag, count]) => ({ tag, count }));
-	return { cellTiles, stripCount, packTags };
+	const colorMaskCount = listImageEntries(archive).length - textures.length;
+	return { cellTiles, stripCount, stripTiles, packTags, colorMaskCount, tagsError };
 }
 
 /** Wizard-confirmed decisions applied on top of the automatic import pipeline. */
 interface DdWizardDecisions {
-	/** Confirmed tier per destination folder (keys = destFolderOf values). */
-	tierByFolder?: ReadonlyMap<string, TileLayerRole>;
+	/**
+	 * Confirmed tier per cell texture (keys = relative texture paths, the
+	 * paths of each tier row). A row is a folder, or a share of a mixed
+	 * folder, so tiers are decided per texture.
+	 */
+	tierByRel?: ReadonlyMap<string, TileLayerRole>;
 	/** Extra (mined/manual) tags -> relative texture paths. */
 	extraTags?: ReadonlyArray<{ tag: string; rels: readonly string[] }>;
 }
@@ -635,7 +691,10 @@ async function runDdImportUnlocked(
 
 	const textures = listTextureEntries(archive);
 
-	const { pathToFirstTag, pathToAllTags } = await buildPackTagIndex(source, archive);
+	const { pathToFirstTag, pathToAllTags, tagsError } = await buildPackTagIndex(source, archive);
+	if (tagsError != null) {
+		console.warn(`[Windrose] Importing ${meta.name} without its pack tags: ${tagsError}`);
+	}
 	// Wizard-applied (mined/manual) tags ride along with the pack tags so the
 	// extraction loop below writes them into importTags in one pass.
 	for (const { tag, rels } of wizard?.extraTags ?? []) {
@@ -660,8 +719,6 @@ async function runDdImportUnlocked(
 	const ddSourceEntries: Array<{ vaultPath: string; sourceType: string }> = [];
 	// relativePath -> vault destPath, for resolving end-cap pairs after extraction
 	const relToDest = new Map<string, string>();
-	// destination folder -> extracted cell-tile vault paths (wizard tier application)
-	const cellDestsByFolder = new Map<string, string[]>();
 	let failedCount = 0;
 	let cancelled = false;
 
@@ -678,11 +735,6 @@ async function runDdImportUnlocked(
 	/** Record metadata for a texture that actually landed (loose file or bundle entry). */
 	const recordLanded = (p: TexturePlan): void => {
 		relToDest.set(p.relativePath, p.destPath);
-		if (!p.isStrip) {
-			const folderDests = cellDestsByFolder.get(p.folder);
-			if (folderDests != null) folderDests.push(p.destPath);
-			else cellDestsByFolder.set(p.folder, [p.destPath]);
-		}
 		const allTags = pathToAllTags.get(p.relativePath);
 		if (allTags != null && allTags.length > 0) {
 			importTagEntries.push({ vaultPath: p.destPath, tags: allTags });
@@ -868,13 +920,12 @@ async function runDdImportUnlocked(
 		}
 
 		// Wizard step-② confirmations outrank the automatic predictions above —
-		// the user explicitly reviewed each folder's tier.
-		if (wizard?.tierByFolder != null && wizard.tierByFolder.size > 0) {
+		// the user explicitly reviewed each row's tier.
+		if (wizard?.tierByRel != null && wizard.tierByRel.size > 0) {
 			const tierEntries: Array<{ vaultPath: string; depth: TileLayerRole }> = [];
-			for (const [folder, dests] of cellDestsByFolder) {
-				const tier = wizard.tierByFolder.get(folder);
-				if (tier == null) continue;
-				for (const vaultPath of dests) tierEntries.push({ vaultPath, depth: tier });
+			for (const [rel, tier] of wizard.tierByRel) {
+				const vaultPath = relToDest.get(rel);
+				if (vaultPath != null) tierEntries.push({ vaultPath, depth: tier });
 			}
 			if (tierEntries.length > 0) {
 				metadata = bulkSetDepthAffinity(metadata, tierEntries);

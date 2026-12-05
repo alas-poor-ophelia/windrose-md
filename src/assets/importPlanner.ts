@@ -25,6 +25,8 @@ export const TAG_MAX_SUGGESTIONS = 30;
 const TAG_MIN_LENGTH = 3;
 
 export interface FolderTierRow {
+  /** Unique row key: the category, or category + tier for a share of a mixed folder. */
+  key: string;
   /** Raw category path as scanned ('' for files at the folder root). */
   category: string;
   /** Human display path: 'Floors / Stone' ('(root)' for loose files). */
@@ -34,13 +36,85 @@ export interface FolderTierRow {
   tier: TileLayerRole;
   /** True when the vote is confident; false renders the 'check' badge. */
   auto: boolean;
-  /** Vault paths in this folder — Finish applies the chosen tier to these. */
+  /** Vault paths in this row — Finish applies the chosen tier to these. */
   paths: string[];
+  /**
+   * Set when the folder is mixed and this row is the share of it whose
+   * tiles were each guessed `tier` from their own name (splitMixedFolders).
+   */
+  mixed?: { folderTileCount: number; sample: string };
+}
+
+/** A mixed folder is split only when it has at least this many tiles. */
+const MIXED_MIN_TILES = 8;
+/** A folder whose largest per-tile tier share is below this is mixed. */
+const MIXED_MAX_MAJORITY = 0.6;
+
+/** Overlays drawn over a whole cell: river, road, coastline, edge pieces. */
+const OVERLAY_WORDS = new Set([
+  'river', 'rivers', 'stream', 'road', 'roads', 'path', 'paths', 'trail', 'trails',
+  'coast', 'coastline', 'shore', 'beach', 'ford',
+]);
+/** Edge direction suffixes ("River 11 SE"): the piece runs to that edge. */
+const DIRECTION_WORDS = new Set(['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw']);
+/** Markers drawn on top of everything: banners, pins, labels, map icons. */
+const MARKER_WORDS = new Set([
+  'banner', 'banners', 'pin', 'pins', 'flag', 'flags', 'title', 'label', 'labels',
+  'marker', 'markers', 'icon', 'icons', 'cloud', 'clouds',
+]);
+/** Words naming whole-cell art ("Hex - Base (lush)"). */
+const WHOLE_CELL_WORDS = new Set(['hex', 'hexes', 'base']);
+
+/** Lower-case letter-only words of a name: "Hex - River 11 SE" -> hex, river, se. */
+function nameWords(name: string): string[] {
+  return name.replace(/\.[^.]*$/, '').toLowerCase().split(/[^a-z]+/).filter(w => w !== '');
+}
+
+/**
+ * One tile's tier guessed from its filename and pack tags, for a folder that
+ * mixes tiers (a pack that keeps everything in one folder). Overlays outrank
+ * the whole-cell word ("Hex - River 11 SE" is a river over a base hex, so it
+ * must not share the base's tier), markers sit on top, whole-cell art is
+ * terrain; anything else falls back to predictDepthTier on the filename.
+ * With `wholeCellNamed` (the folder names its whole-cell art, "Hex - ..."),
+ * Terrain is kept for that art: another tile the filename calls ground
+ * ("Lake", a stamp) becomes Props so it stacks instead of replacing.
+ */
+export function suggestTileTier(
+  tile: TileEntry,
+  wholeCellNamed = false,
+): { tier: TileLayerRole; confidence: number } {
+  const words = nameWords(tile.filename);
+  const tagWords = (tile.tags ?? []).flatMap(nameWords);
+  const last = words[words.length - 1];
+  if (words.some(w => OVERLAY_WORDS.has(w)) || (words.length > 1 && last != null && DIRECTION_WORDS.has(last))) {
+    return { tier: 'structure', confidence: 0.6 };
+  }
+  if (words.some(w => MARKER_WORDS.has(w)) || tagWords.some(w => MARKER_WORDS.has(w))) {
+    return { tier: 'decoration', confidence: 0.6 };
+  }
+  if (words.some(w => WHOLE_CELL_WORDS.has(w))) {
+    return { tier: 'ground', confidence: 0.6 };
+  }
+  // Filename only: pack-wide tags ("World Map Hex Tiles") say nothing about one tile.
+  const byName = predictDepthTier({ ...tile, tags: undefined, category: undefined }, undefined);
+  if (byName.confidence === 0 || (wholeCellNamed && byName.tier === 'ground')) {
+    return { tier: 'props', confidence: byName.confidence };
+  }
+  return byName;
+}
+
+function namesWholeCell(tile: TileEntry): boolean {
+  return nameWords(tile.filename).some(w => WHOLE_CELL_WORDS.has(w));
 }
 
 /**
  * Group tiles by subfolder category and vote a depth tier per folder.
- * Rows come back in scan order (stable for the wizard's table).
+ * Rows come back in scan order (stable for the wizard's table). A mixed
+ * folder (the only folder, or one with no clear majority tier) is split
+ * into one row per tier guessed tile by tile (suggestTileTier), so a pack
+ * that keeps base tiles, overlays and markers in one folder still lands
+ * them on different tiers; each row stays overridable.
  */
 export function aggregateFolderTiers(tiles: TileEntry[]): FolderTierRow[] {
   const groups = new Map<string, TileEntry[]>();
@@ -53,6 +127,11 @@ export function aggregateFolderTiers(tiles: TileEntry[]): FolderTierRow[] {
 
   const rows: FolderTierRow[] = [];
   for (const [category, group] of groups) {
+    const split = splitMixedFolder(category, group, groups.size === 1);
+    if (split != null) {
+      rows.push(...split);
+      continue;
+    }
     const scores: Record<TileLayerRole, number> = {
       ground: 0, structure: 0, props: 0, decoration: 0,
     };
@@ -69,8 +148,9 @@ export function aggregateFolderTiers(tiles: TileEntry[]): FolderTierRow[] {
       }
     }
     rows.push({
+      key: category,
       category,
-      displayPath: category === '' ? '(root)' : category.split('/').join(' / '),
+      displayPath: displayPathOf(category),
       tileCount: group.length,
       tier: winner,
       auto: best / group.length >= TIER_AUTO_THRESHOLD,
@@ -78,6 +158,41 @@ export function aggregateFolderTiers(tiles: TileEntry[]): FolderTierRow[] {
     });
   }
   return rows;
+}
+
+function displayPathOf(category: string): string {
+  return category === '' ? '(root)' : category.split('/').join(' / ');
+}
+
+/** Rows for a mixed folder, one per guessed tier (tier order), or null when it is not mixed. */
+function splitMixedFolder(category: string, group: TileEntry[], onlyFolder: boolean): FolderTierRow[] | null {
+  if (group.length < MIXED_MIN_TILES) return null;
+  const byTier = new Map<TileLayerRole, { tiles: TileEntry[]; confidence: number }>();
+  const wholeCellNamed = group.some(namesWholeCell);
+  for (const tile of group) {
+    const { tier, confidence } = suggestTileTier(tile, wholeCellNamed);
+    const share = byTier.get(tier);
+    if (share != null) { share.tiles.push(tile); share.confidence += confidence; }
+    else byTier.set(tier, { tiles: [tile], confidence });
+  }
+  if (byTier.size < 2) return null;
+  const majority = Math.max(...Array.from(byTier.values(), s => s.tiles.length)) / group.length;
+  if (!onlyFolder && majority >= MIXED_MAX_MAJORITY) return null;
+  const order: TileLayerRole[] = ['ground', 'structure', 'props', 'decoration'];
+  return order.flatMap(tier => {
+    const share = byTier.get(tier);
+    if (share == null) return [];
+    return [{
+      key: category + '\u0000' + tier,
+      category,
+      displayPath: displayPathOf(category),
+      tileCount: share.tiles.length,
+      tier,
+      auto: share.confidence / share.tiles.length >= TIER_AUTO_THRESHOLD,
+      paths: share.tiles.map(t => t.vaultPath),
+      mixed: { folderTileCount: group.length, sample: share.tiles[0].filename },
+    }];
+  });
 }
 
 export interface TagSuggestion {

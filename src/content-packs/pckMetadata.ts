@@ -18,6 +18,43 @@ interface DungeondraftPackMeta {
 interface DungeondraftTags {
 	tags: Record<string, string[]>;
 	sets?: Record<string, string[]>;
+	/** Set when the tags file exists but could not be read; tags is then empty. */
+	error?: string;
+}
+
+/**
+ * Parse JSON as Godot (and so Dungeondraft) reads it: Godot's parser accepts
+ * a trailing comma before `]` or `}` and pack tools ship files with one
+ * (2MT World Map Hex Tiles' tags file ends `],\r\n\r\n},`), which
+ * JSON.parse rejects. Commas inside strings are left alone. Throws on
+ * anything else JSON.parse rejects.
+ */
+function parseGodotJson(text: string): unknown {
+	const src = text.replace(/^\uFEFF/, '');
+	let out = '';
+	let inString = false;
+	for (let i = 0; i < src.length; i++) {
+		const ch = src[i];
+		if (inString) {
+			out += ch;
+			if (ch === '\\') {
+				out += src[i + 1] ?? '';
+				i++;
+			} else if (ch === '"') {
+				inString = false;
+			}
+			continue;
+		}
+		if (ch === '"') {
+			inString = true;
+		} else if (ch === ',') {
+			let j = i + 1;
+			while (j < src.length && /\s/.test(src[j])) j++;
+			if (src[j] === ']' || src[j] === '}') continue;
+		}
+		out += ch;
+	}
+	return JSON.parse(out);
 }
 
 type MetadataResult =
@@ -44,7 +81,7 @@ async function parsePackMetadata(source: PckSource, archive: PckArchive): Promis
 
 	let json: Record<string, unknown>;
 	try {
-		json = JSON.parse(text) as Record<string, unknown>;
+		json = parseGodotJson(text) as Record<string, unknown>;
 	} catch {
 		return { ok: false, error: 'Invalid JSON in pack.json' };
 	}
@@ -92,13 +129,16 @@ async function parseDungeondraftTags(source: PckSource, archive: PckArchive): Pr
 	const text = decoder.decode(data);
 
 	try {
-		const json = JSON.parse(text) as Record<string, unknown>;
+		const json = parseGodotJson(text) as Record<string, unknown>;
 		return {
 			tags: (json.tags as Record<string, string[]>) ?? {},
 			sets: json.sets as Record<string, string[]> | undefined,
 		};
-	} catch {
-		return null;
+	} catch (e) {
+		// Reported, not swallowed: the pack's categories and tags are lost.
+		const reason = e instanceof Error ? e.message : String(e);
+		console.warn('[Windrose] Unreadable tags file', entry.path, reason);
+		return { tags: {}, error: `the pack's tags file could not be read (${reason})` };
 	}
 }
 
@@ -116,6 +156,7 @@ interface WallSidecarInfo {
 async function parseWallSidecars(source: PckSource, archive: PckArchive): Promise<Map<string, WallSidecarInfo>> {
 	const result = new Map<string, WallSidecarInfo>();
 	const decoder = new TextDecoder('utf-8');
+	const unreadable: string[] = [];
 
 	for (const entry of archive.files) {
 		if (!entry.path.endsWith('.dungeondraft_wall')) continue;
@@ -125,7 +166,7 @@ async function parseWallSidecars(source: PckSource, archive: PckArchive): Promis
 
 		try {
 			const text = decoder.decode(await extractFileData(source, entry));
-			const json = JSON.parse(text) as Record<string, unknown>;
+			const json = parseGodotJson(text) as Record<string, unknown>;
 			const info: WallSidecarInfo = {};
 			if (typeof json.color === 'string') {
 				info.color = json.color.replace(/^#/, '');
@@ -133,11 +174,15 @@ async function parseWallSidecars(source: PckSource, archive: PckArchive): Promis
 			result.set(stem, info);
 		} catch {
 			// Malformed sidecar — wall still imports with defaults.
+			unreadable.push(stem);
 		}
+	}
+	if (unreadable.length > 0) {
+		console.warn(`[Windrose] ${unreadable.length} wall sidecar(s) unreadable, imported with default colors: ${unreadable.join(', ')}`);
 	}
 
 	return result;
 }
 
-export { parsePackMetadata, parseDungeondraftTags, findPackJson, findTagsFile, parseWallSidecars };
+export { parsePackMetadata, parseDungeondraftTags, parseGodotJson, findPackJson, findTagsFile, parseWallSidecars };
 export type { DungeondraftPackMeta };
