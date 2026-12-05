@@ -76,11 +76,13 @@ const MeasurementOverlay = ({
   // Mid-gesture pan/zoom ticks rewrite the group transform imperatively
   useLiveOverlayTransform({ groupRef: worldGroupRef, canvasRef, geometry, northDirection, viewController });
 
-  // The hex/cell-count total, with the true "as the crow flies" total
-  // appended when available — a straight route makes the two agree; a
-  // bent one reads visibly longer.
-  const totalDisplay = formattedTotal != null && formattedEuclideanTotal != null && formattedEuclideanTotal !== ''
-    ? `${formattedTotal} · ${formattedEuclideanTotal} direct`
+  // The hex/cell-count total, with the straight-line length of the drawn
+  // path appended when it differs (not start-to-end: a bent route measures
+  // along its bends). A straight route makes the two agree, so it is left off.
+  const euclidean = formattedEuclideanTotal ?? '';
+  const repeatsTotal = formattedTotal === euclidean || (formattedTotal?.endsWith(`(${euclidean})`) ?? false);
+  const totalDisplay = formattedTotal != null && euclidean !== '' && !repeatsTotal
+    ? `${formattedTotal} · ${euclidean} as drawn`
     : formattedTotal;
 
   // Measure text width for auto-sizing tooltip
