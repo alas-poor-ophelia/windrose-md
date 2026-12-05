@@ -229,11 +229,17 @@ describe("segmentTerrainSampler", () => {
       expect(sampleSegmentTerrain({ x: 0, y: 0 }, { x: 4, y: 0 }, ctx)).toBe("forest");
     });
 
-    it("does not let unmatched cells vote", () => {
-      const ctx = makeCtx([
+    it("counts unmatched cells as votes for plain ground", () => {
+      // One forest cell of five: plain ground wins
+      const oneOfFive = makeCtx([
         makeLayer({ cells: [paint(0, 0, "#00ff00"), ...run(1, 4, "#123456")] }),
       ]);
-      expect(sampleSegmentTerrain({ x: 0, y: 0 }, { x: 4, y: 0 }, ctx)).toBe("forest");
+      expect(sampleSegmentTerrain({ x: 0, y: 0 }, { x: 4, y: 0 }, oneOfFive)).toBeNull();
+      // Three forest cells of five: forest wins
+      const threeOfFive = makeCtx([
+        makeLayer({ cells: [...run(0, 2, "#00ff00"), ...run(3, 4, "#123456")] }),
+      ]);
+      expect(sampleSegmentTerrain({ x: 0, y: 0 }, { x: 4, y: 0 }, threeOfFive)).toBe("forest");
     });
 
     it("returns null when no cell on the line matches", () => {

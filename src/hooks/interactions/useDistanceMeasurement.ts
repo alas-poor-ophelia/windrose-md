@@ -113,10 +113,9 @@ const useDistanceMeasurement = (
 
   /**
    * Categorize the segment a fresh waypoint just created. A null sample
-   * ("the map says nothing here") leaves the inherited terrain in place but
-   * explicitly marks the segment manual: appendRouteWaypoint copies the
-   * previous segment's auto flag, and a segment the sampler abstained on
-   * must not claim to be sampler-owned.
+   * (plain ground) carries a hand-picked terrain forward, marked manual so
+   * the sampler never claims it; a terrain the sampler itself assigned to
+   * the previous segment is not carried onto ground that does not show it.
    */
   const sampleNewSegment = useCallback((next: MeasurementRoute): MeasurementRoute => {
     if (terrainSampling == null || !terrainSampling.available) return next;
@@ -124,8 +123,10 @@ const useDistanceMeasurement = (
     if (index < 0) return next;
     const previous = index > 0 ? next.segmentTerrains[index - 1] : null;
     const sampled = terrainSampling.sampleSegment(next.points[index], next.points[index + 1], previous);
-    if (sampled == null) return setSegmentTerrain(next, index, next.segmentTerrains[index] ?? null);
-    return setSegmentTerrainAuto(next, index, sampled);
+    if (sampled != null) return setSegmentTerrainAuto(next, index, sampled);
+    const previousIsHandPicked = index > 0 && previous != null && !getSegmentTerrainAuto(next)[index - 1];
+    if (previousIsHandPicked) return setSegmentTerrain(next, index, previous);
+    return setSegmentTerrainAuto(next, index, null);
   }, [terrainSampling]);
 
   /**

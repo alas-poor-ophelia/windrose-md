@@ -259,8 +259,9 @@ function resolveWinner(
 
 /**
  * Sample the terrain of one segment: majority vote over the cells between
- * two waypoints. Returns the winning terrain id, or null when no cell on
- * the line matched any terrain.
+ * two waypoints, where cells that match no terrain vote for plain ground.
+ * Returns the winning terrain id, or null when plain ground wins or no
+ * cell on the line matched any terrain.
  */
 function sampleSegmentTerrain(
   a: Point,
@@ -273,12 +274,20 @@ function sampleSegmentTerrain(
   const maps = cellMaps ?? buildLayerCellMaps(ctx);
   const cells = ctx.geometry.getCellsInLine(a.x, a.y, b.x, b.y);
   const votes = new Map<string, number>();
+  let unmatched = 0;
   for (const cell of cells) {
     const terrainId = classifyCell(cell, ctx, maps);
-    if (terrainId == null) continue;
+    if (terrainId == null) {
+      unmatched++;
+      continue;
+    }
     votes.set(terrainId, (votes.get(terrainId) ?? 0) + 1);
   }
-  return resolveWinner(votes, ctx.terrains, previousTerrainId);
+  const winner = resolveWinner(votes, ctx.terrains, previousTerrainId);
+  // Unrecognized cells vote for plain ground: one painted hex out of nine
+  // does not make the whole leg that terrain
+  if (winner != null && unmatched > (votes.get(winner) ?? 0)) return null;
+  return winner;
 }
 
 /**
