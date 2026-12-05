@@ -109,8 +109,10 @@ function upsertTravelPack(packs: TravelPack[], pack: TravelPack): TravelPack[] {
  * whose id another installed pack already uses. Map selections and route
  * terrains store bare entity ids resolved across every enabled pack, so a
  * shared id would cross-link the two packs. A mode pointing at a renamed
- * unit follows it. Packs with the incoming pack's own id are ignored: a
- * replace keeps its ids so maps already using the pack keep resolving.
+ * unit follows it. Packs with the incoming pack's own id are ignored, and a
+ * replace (update, re-import) keeps the ids the installed copy already uses,
+ * matched by id or else by name, so maps already using the pack keep
+ * resolving instead of the pack getting new random ids on every update.
  */
 function reassignClashingTravelIds(pack: TravelPack, installed: TravelPack[]): TravelPack {
   const taken = new Set<string>();
@@ -120,17 +122,21 @@ function reassignClashingTravelIds(pack: TravelPack, installed: TravelPack[]): T
       for (const entity of list) taken.add(entity.id);
     }
   }
-  const fresh = <T extends PackEntity>(item: T, prefix: string): T =>
-    taken.has(item.id) ? { ...item, id: generateTravelId(prefix) } : item;
+  const previous = installed.find(p => p.id === pack.id);
+  const fresh = <T extends PackEntity & { name: string }>(item: T, prefix: string, previousList: readonly (PackEntity & { name: string })[] = []): T => {
+    if (!taken.has(item.id) || previousList.some(e => e.id === item.id)) return item;
+    const sameName = previousList.find(e => e.name === item.name && !taken.has(e.id));
+    return { ...item, id: sameName?.id ?? generateTravelId(prefix) };
+  };
 
   const unitIdMap = new Map<string, string>();
   const units = pack.units.map(unit => {
-    const next = fresh(unit, 'unit');
+    const next = fresh(unit, 'unit', previous?.units);
     unitIdMap.set(unit.id, next.id);
     return next;
   });
   const modes = pack.modes.map(mode => {
-    const next = fresh(mode, 'mode');
+    const next = fresh(mode, 'mode', previous?.modes);
     if (mode.unit.type !== 'custom') return next;
     const unitId = unitIdMap.get(mode.unit.unitId) ?? mode.unit.unitId;
     return unitId === mode.unit.unitId ? next : { ...next, unit: { type: 'custom' as const, unitId } };
@@ -138,9 +144,9 @@ function reassignClashingTravelIds(pack: TravelPack, installed: TravelPack[]): T
   return {
     ...pack,
     units,
-    terrains: pack.terrains.map(t => fresh(t, 'terrain')),
+    terrains: pack.terrains.map(t => fresh(t, 'terrain', previous?.terrains)),
     modes,
-    allowances: pack.allowances.map(a => fresh(a, 'allowance')),
+    allowances: pack.allowances.map(a => fresh(a, 'allowance', previous?.allowances)),
   };
 }
 

@@ -176,6 +176,26 @@ describe("travelPackOperations", () => {
       const other = buildSamplePack();
       expect(reassignClashingTravelIds(other, [original])).toEqual(other);
     });
+
+    it("keeps the ids a re-id'd pack was installed with when it is updated", () => {
+      const original = buildSamplePack();
+      const copy = { ...original, id: "copy", name: "Copy" };
+      const installed = reassignClashingTravelIds(copy, [original]);
+      // The update arrives with the clashing source ids again
+      const update = reassignClashingTravelIds({ ...copy, name: "Copy v2" }, [original, installed]);
+      expect(update.terrains.map(t => t.id)).toEqual(installed.terrains.map(t => t.id));
+      expect(update.modes.map(m => m.id)).toEqual(installed.modes.map(m => m.id));
+      expect(update.units.map(u => u.id)).toEqual(installed.units.map(u => u.id));
+      expect(update.allowances.map(a => a.id)).toEqual(installed.allowances.map(a => a.id));
+      expect(update.modes.find(m => m.name === "Hex crawl")?.unit).toEqual({ type: "custom", unitId: installed.units[0].id });
+    });
+
+    it("keeps ids two installed packs already share when one is updated", () => {
+      const original = buildSamplePack();
+      const clashing = { ...original, id: "copy", name: "Copy" };
+      const update = reassignClashingTravelIds({ ...clashing, name: "Copy v2" }, [original, clashing]);
+      expect(update.terrains.map(t => t.id)).toEqual(clashing.terrains.map(t => t.id));
+    });
   });
 
   // ===========================================================================
