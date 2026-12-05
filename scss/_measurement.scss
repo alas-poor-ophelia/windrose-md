@@ -66,6 +66,21 @@
     max-width: 180px;
     font-weight: 600;
     overflow-wrap: anywhere;
+
+    &.is-empty {
+      font-weight: 500;
+      opacity: 0.6;
+    }
+  }
+
+  /* What to do next, for a new user: takes the card's width, never sets it */
+  &-hint {
+    width: 0;
+    min-width: 100%;
+    padding: 2px 2px 0;
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--text-muted, var(--windrose-text-secondary));
   }
 
   @include host-proof-button('#{$ctl}-btn') {
@@ -83,6 +98,12 @@
     &:disabled {
       opacity: 0.35;
       cursor: default;
+    }
+
+    &:focus-visible {
+      opacity: 1;
+      outline: 2px solid var(--interactive-accent, var(--windrose-border-primary));
+      outline-offset: 1px;
     }
   }
 }
@@ -149,11 +170,12 @@
     color: var(--text-muted, var(--windrose-text-secondary));
   }
 
+  /* Unit guidance: readable on the opaque card in both themes */
   &-hint {
     padding: 0 2px;
-    font-size: 10px;
+    font-size: 11px;
     line-height: 1.35;
-    color: oklch(70% 0.14 75deg / 0.9);
+    color: var(--text-warning, oklch(52% 0.14 60deg));
   }
 
   /* Weather slowing the route (from the weather plugin, when present) */
@@ -186,8 +208,14 @@
     opacity: 0.7;
     cursor: pointer;
 
-    &:hover {
+    &:hover,
+    &:focus-visible {
       opacity: 1;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--interactive-accent, var(--windrose-border-primary));
+      outline-offset: 1px;
     }
 
     /* The label (Icon renders spans too, so not every span) */

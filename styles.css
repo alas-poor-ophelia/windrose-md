@@ -5352,6 +5352,21 @@ button.windrose-sel-icon-btn,
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+.windrose-measure-controls-total.is-empty {
+  font-weight: 500;
+  opacity: 0.6;
+}
+.windrose-measure-controls {
+  /* What to do next, for a new user: takes the card's width, never sets it */
+}
+.windrose-measure-controls-hint {
+  width: 0;
+  min-width: 100%;
+  padding: 2px 2px 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-muted, var(--windrose-text-secondary));
+}
 .is-tablet button.windrose-measure-controls-btn, button.windrose-measure-controls-btn, .windrose-measure-controls-btn {
   display: flex;
   align-items: center;
@@ -5377,6 +5392,11 @@ button.windrose-sel-icon-btn,
 .is-tablet button.windrose-measure-controls-btn:disabled, button.windrose-measure-controls-btn:disabled, .windrose-measure-controls-btn:disabled {
   opacity: 0.35;
   cursor: default;
+}
+.is-tablet button.windrose-measure-controls-btn:focus-visible, button.windrose-measure-controls-btn:focus-visible, .windrose-measure-controls-btn:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--interactive-accent, var(--windrose-border-primary));
+  outline-offset: 1px;
 }
 
 /* Travel times block inside the measure controls card */
@@ -5439,11 +5459,14 @@ button.windrose-sel-icon-btn,
   line-height: 1.35;
   color: var(--text-muted, var(--windrose-text-secondary));
 }
+.windrose-measure-controls-travel {
+  /* Unit guidance: readable on the opaque card in both themes */
+}
 .windrose-measure-controls-travel-hint {
   padding: 0 2px;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.35;
-  color: oklch(70% 0.14 75deg / 0.9);
+  color: var(--text-warning, oklch(52% 0.14 60deg));
 }
 .windrose-measure-controls-travel {
   /* Weather slowing the route (from the weather plugin, when present) */
@@ -5475,8 +5498,12 @@ button.windrose-sel-icon-btn,
   opacity: 0.7;
   cursor: pointer;
 }
-.is-tablet button.windrose-measure-controls-travel-toggle:hover, button.windrose-measure-controls-travel-toggle:hover, .windrose-measure-controls-travel-toggle:hover {
+.is-tablet button.windrose-measure-controls-travel-toggle:hover, .is-tablet button.windrose-measure-controls-travel-toggle:focus-visible, button.windrose-measure-controls-travel-toggle:hover, button.windrose-measure-controls-travel-toggle:focus-visible, .windrose-measure-controls-travel-toggle:hover, .windrose-measure-controls-travel-toggle:focus-visible {
   opacity: 1;
+}
+.is-tablet button.windrose-measure-controls-travel-toggle:focus-visible, button.windrose-measure-controls-travel-toggle:focus-visible, .windrose-measure-controls-travel-toggle:focus-visible {
+  outline: 2px solid var(--interactive-accent, var(--windrose-border-primary));
+  outline-offset: 1px;
 }
 .is-tablet button.windrose-measure-controls-travel-toggle, button.windrose-measure-controls-travel-toggle, .windrose-measure-controls-travel-toggle {
   /* The label (Icon renders spans too, so not every span) */

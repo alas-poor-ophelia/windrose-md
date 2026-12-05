@@ -41,6 +41,7 @@ import { useApp } from '../../context/AppContext';
 import { useMapState } from '../../context/MapContext';
 import { useLayerHandlers } from '../../hooks/canvas/useLayerHandlers';
 import { shouldHandleMapKey } from '../../utils/keyboardTargets';
+import { Notice } from 'obsidian';
 
 
 /** Props for MeasurementLayer component */
@@ -63,6 +64,15 @@ interface TerrainPickerState {
   segmentIndex: number;
   x: number;
   y: number;
+}
+
+/** Add the pack name to items whose name another pack also uses, so they can be told apart */
+function withPackWhereDuplicate<T extends { name: string; packName: string }>(items: T[]): T[] {
+  const counts = new Map<string, number>();
+  for (const item of items) counts.set(item.name, (counts.get(item.name) ?? 0) + 1);
+  return items.map(item => ((counts.get(item.name) ?? 0) > 1 && item.packName !== ''
+    ? { ...item, name: `${item.name} (${item.packName})` }
+    : item));
 }
 
 const MeasurementLayer = ({
@@ -265,7 +275,8 @@ const MeasurementLayer = ({
   }, [enabledPacks, travelSettings]);
 
   const allowanceOptions = useMemo((): TravelAllowanceOption[] => {
-    return enabledPacks.flatMap(pack => pack.allowances.map(a => ({ id: a.id, name: a.name })));
+    const all = enabledPacks.flatMap(pack => pack.allowances.map(a => ({ id: a.id, name: a.name, packName: pack.name })));
+    return withPackWhereDuplicate(all);
   }, [enabledPacks]);
 
   // Toggle/allowance edits write the per-map override, seeded from the
@@ -296,6 +307,7 @@ const MeasurementLayer = ({
           allowanceId: travelSettings.allowanceId ?? null,
         };
         void plugin.saveSettings();
+        new Notice('These travel modes and this day length are now the default for new maps.');
       }
     } catch { /* settings plugin unavailable */ }
   }, [app, travelSettings]);
@@ -334,11 +346,47 @@ const MeasurementLayer = ({
     setTerrainPicker(null);
   }, [terrainPicker, assignSegmentTerrain]);
 
-  if (currentTool !== 'measure' || waypoints.length === 0) {
+  if (currentTool !== 'measure') {
     return null;
   }
 
   const terrainAssignmentAvailable = enabledTerrains.length > 0;
+  const hasHandPickedTerrain = segmentTerrainAuto.some((auto, i) => !auto && segmentTerrains[i] != null);
+  const hint = waypoints.length === 0
+    ? (modeOptions.length > 0
+      ? 'Click the map to start measuring.'
+      : 'Click the map to start measuring. For travel times, add a travel pack in Settings, Measurement and travel.')
+    : waypoints.length === 1
+      ? 'Click to add points. Press Enter or double-click the last point to save the route.'
+      : terrainAssignmentAvailable && !hasHandPickedTerrain
+        ? 'Click a segment to set its terrain.'
+        : null;
+
+  // Modes and terrains from different packs can share a name
+  const packOfMode = new Map(enabledPacks.flatMap(pack => pack.modes.map(mode => [mode.id, pack.name] as const)));
+  const shownTravelLines = formattedTotal == null ? [] : withPackWhereDuplicate(
+    travelLines.map(line => ({ ...line, packName: packOfMode.get(line.modeId) ?? '' }))
+  );
+  const terrainOptions = withPackWhereDuplicate(enabledTerrains.map(({ terrain, pack }) => ({
+    id: terrain.id,
+    name: terrain.name,
+    packName: pack.name,
+    ...(terrain.color !== undefined ? { color: terrain.color } : {}),
+    multiplier: terrain.multiplier,
+  })));
+
+  if (waypoints.length === 0) {
+    return (
+      <MeasurementControls
+        waypointCount={0}
+        formattedTotal={null}
+        hint={hint}
+        onRemoveLast={removeLastWaypoint}
+        onClear={clearMeasurement}
+        onSaveRoute={handleSaveRoute}
+      />
+    );
+  }
 
   return (
     <>
@@ -360,7 +408,8 @@ const MeasurementLayer = ({
       <MeasurementControls
         waypointCount={waypoints.length}
         formattedTotal={formattedTotal}
-        travelLines={travelLines}
+        hint={hint}
+        travelLines={shownTravelLines}
         weatherNote={weatherNote}
         itinerary={itinerary}
         itineraryModeName={itineraryModeName}
@@ -387,12 +436,7 @@ const MeasurementLayer = ({
         <TerrainPickerPopup
           x={terrainPicker.x}
           y={terrainPicker.y}
-          options={enabledTerrains.map(({ terrain }) => ({
-            id: terrain.id,
-            name: terrain.name,
-            ...(terrain.color !== undefined ? { color: terrain.color } : {}),
-            multiplier: terrain.multiplier,
-          }))}
+          options={terrainOptions}
           currentTerrainId={segmentTerrains[terrainPicker.segmentIndex] ?? null}
           onPick={handleTerrainPick}
           onClose={() => setTerrainPicker(null)}

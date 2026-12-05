@@ -90,6 +90,8 @@ interface MeasurementControlsProps {
   waypointCount: number;
   /** Formatted running total shown in the card header */
   formattedTotal: string | null;
+  /** One muted line telling a new user what to do next; null = none */
+  hint?: string | null;
   /** Computed travel-time lines for the map's selected modes */
   travelLines?: TravelTimeLine[];
   /** Weather already folded into the travel lines, e.g. "Heavy snow, Gale (+28%)"; null = none */
@@ -136,6 +138,7 @@ const WeatherGlyph = ({ svg }: { svg: string | null }): VNode => {
 const MeasurementControls = ({
   waypointCount,
   formattedTotal,
+  hint = null,
   travelLines = [],
   weatherNote = null,
   itinerary = [],
@@ -159,9 +162,7 @@ const MeasurementControls = ({
   // Sit inside the part of the canvas the user can see: clear of the edge
   // rail and the tile drawer, capped to it (the content scrolls past that)
   const cardRef = useRef<HTMLDivElement | null>(null);
-  const area = useVisibleCanvasArea(cardRef, waypointCount > 0);
-
-  if (waypointCount === 0) return null;
+  const area = useVisibleCanvasArea(cardRef, true);
 
   const canSave = waypointCount >= 2;
   const hasTravel = modeOptions.length > 0;
@@ -186,14 +187,17 @@ const MeasurementControls = ({
       <div className="windrose-selection-card-content">
         <div className="windrose-measure-controls-row">
           <Icon icon="lucide-ruler" size={14} />
-          {formattedTotal != null && formattedTotal !== '' && (
+          {formattedTotal != null && formattedTotal !== '' ? (
             <span className="windrose-measure-controls-total">{formattedTotal}</span>
+          ) : (
+            <span className="windrose-measure-controls-total is-empty">Measure</span>
           )}
           <button
             type="button"
             className="windrose-measure-controls-btn"
             ref={tooltipRef('Remove last waypoint (Backspace)')}
             aria-label="Remove last waypoint"
+            disabled={waypointCount === 0}
             onClick={onRemoveLast}
           >
             <Icon icon="lucide-undo-2" size={14} />
@@ -203,6 +207,7 @@ const MeasurementControls = ({
             className="windrose-measure-controls-btn"
             ref={tooltipRef('Clear measurement (Esc)')}
             aria-label="Clear measurement"
+            disabled={waypointCount === 0}
             onClick={onClear}
           >
             <Icon icon="lucide-x" size={14} />
@@ -221,7 +226,7 @@ const MeasurementControls = ({
           <button
             type="button"
             className="windrose-measure-controls-btn windrose-measure-controls-save"
-            ref={tooltipRef(canSave ? 'Save as route' : 'Add at least two waypoints to save a route')}
+            ref={tooltipRef(canSave ? 'Save as route (Enter, or double-click the last point)' : 'Add at least two waypoints to save a route')}
             aria-label="Save as route"
             disabled={!canSave}
             onClick={onSaveRoute}
@@ -230,11 +235,16 @@ const MeasurementControls = ({
           </button>
         </div>
 
-        {hasTravel && (
+        {hint != null && hint !== '' && (
+          <div className="windrose-measure-controls-hint">{hint}</div>
+        )}
+
+        {hasTravel && waypointCount > 0 && (
           <div className="windrose-measure-controls-travel">
             <button
               type="button"
               className={`windrose-measure-controls-travel-toggle ${travelExpanded ? 'expanded' : ''}`}
+              aria-expanded={travelExpanded}
               onClick={() => setTravelExpanded(!travelExpanded)}
             >
               <Icon icon="lucide-footprints" size={12} />
