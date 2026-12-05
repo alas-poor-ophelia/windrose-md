@@ -17,6 +17,7 @@ import { useCallback, useState } from 'preact/hooks';
 import { memo } from 'preact/compat';
 import { Icon } from '../shared/Icon';
 import { tooltipRef } from '../shared/obsidianTooltip';
+import { TileSubtoolRibbon } from './TileSubtoolRibbon';
 
 // ===========================================
 // Per-tile scale control (slider + editable readout)
@@ -266,7 +267,10 @@ interface LoadedBrushFooterProps {
   flipH: boolean;
   onFlipChange: (flipH: boolean) => void;
   activeSubtool: TileSubtoolId | null;
-  onToggleStamp: () => void;
+  onSubtoolChange: (id: TileSubtoolId) => void;
+  /** Show the placement sub-tool row: hosts without the full-pane drawer
+   *  ribbon (embedded block drawer, floating panel) have no other picker. */
+  showSubtools: boolean;
   tileFitMode: 'fill' | 'contain' | 'auto';
   onTileFitModeChange: (mode: 'fill' | 'contain' | 'auto') => void;
   tileScale: number;
@@ -293,7 +297,8 @@ function LoadedBrushFooter({
   flipH,
   onFlipChange,
   activeSubtool,
-  onToggleStamp,
+  onSubtoolChange,
+  showSubtools,
   tileFitMode,
   onTileFitModeChange,
   tileScale,
@@ -310,19 +315,18 @@ function LoadedBrushFooter({
   if (compact) {
     return (
       <div className="windrose-tb-footer">
+        {showSubtools && (
+          <div className="windrose-tb-brushbar windrose-tb-brushbar-compact windrose-tb-subtools">
+            <span className="label">Mode</span>
+            <TileSubtoolRibbon form={selectedForm} activeSubtool={activeSubtool} onSubtoolChange={onSubtoolChange} />
+          </div>
+        )}
         <div className="windrose-tb-brushbar windrose-tb-brushbar-compact">
           <div className="chip-tile compact">
             <LoadedChipThumb url={thumbUrl} />
           </div>
           <button className="windrose-tb-iconbtn" ref={tooltipRef('Rotate')} onClick={onRotateCW}>
             <Icon icon="lucide-rotate-cw" size={12} />
-          </button>
-          <button
-            className={`windrose-tb-iconbtn ${activeSubtool === 'stamp' ? 'active' : ''}`}
-            onClick={onToggleStamp}
-            ref={tooltipRef(activeSubtool === 'stamp' ? 'Stamp: ON' : 'Stamp: OFF')}
-          >
-            <Icon icon="lucide-stamp" size={12} />
           </button>
           <span className="sep" />
           {activeSubtool === 'brush' && onBrushSizeChange != null ? (
@@ -385,9 +389,14 @@ function LoadedBrushFooter({
           <Icon icon="lucide-x" size={14} />
         </button>
       </div>
+      {showSubtools && (
+        <div className="windrose-tb-brushbar windrose-tb-subtools">
+          <span className="label">Mode</span>
+          <TileSubtoolRibbon form={selectedForm} activeSubtool={activeSubtool} onSubtoolChange={onSubtoolChange} />
+        </div>
+      )}
       {/* Brushbar: context-sensitive per armed subtool. Brush swaps the
-          transform controls for size/softness; the ribbon owns subtool
-          selection in full mode, so no stamp mirror here. */}
+          transform controls for size/softness. */}
       <div className="windrose-tb-brushbar">
         {activeSubtool === 'brush' && onBrushSizeChange != null ? (
           <>

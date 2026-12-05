@@ -34,7 +34,7 @@ import {
   isStarred,
 } from '../../persistence/tileMetadata';
 import { predictDepthTier } from '../../assets/depthPredictor';
-import { deriveTileForm, formDef } from '../../assets/tileForm';
+import { deriveTileForm } from '../../assets/tileForm';
 import type { TileSubtoolId } from '#types/tiles/tile.types';
 import { useFeatureFlags } from '../../hooks/state/useFeatureFlags';
 import { runDetectionScan, claimDetectionScanPaths, releaseDetectionScanPaths } from '../../assets/tileImageScan';
@@ -55,8 +55,11 @@ import { getTilesetFolders } from '../../core/settingsAccessor';
 import { collectBundleNotices, shouldShowBundleNotice } from '../../settings/helpers/bundleStatus';
 import type { BundleNotice } from '../../settings/helpers/bundleStatus';
 
-/** Compact (non-virtualized) leaf/list views request thumbnails this many at a time. */
-const COMPACT_THUMB_STEP = 60;
+/** Compact (non-virtualized) leaf/list views request thumbnails for the tiles
+ *  in view plus this many on each side, in steps of COMPACT_THUMB_QUANTUM so a
+ *  scroll re-renders only when the window moves by that many tiles. */
+const COMPACT_THUMB_MARGIN = 30;
+const COMPACT_THUMB_QUANTUM = 15;
 
 // ===========================================
 // Horizontal scroller (wheel→sideways + drag)
@@ -160,7 +163,7 @@ interface TileAssetBrowserProps {
   mapType?: string;
   tileFitMode: 'fill' | 'contain' | 'auto';
   onTileFitModeChange: (mode: 'fill' | 'contain' | 'auto') => void;
-  /** Armed placement subtool (ribbon state; the footer stamp button mirrors it). */
+  /** Armed placement subtool (ribbon state; the footer shows its own sub-tool row when no ribbon is given). */
   activeSubtool: TileSubtoolId | null;
   onSubtoolChange: (id: TileSubtoolId) => void;
   tileScale: number;
@@ -651,7 +654,7 @@ const TileAssetBrowser = memo(({
   }, [selectedTileId, selectedTilesetId, tilesets]);
 
   // The selected tile's derived render-form: reported upward for the drawer
-  // subtool ribbon, and used locally by the footer stamp-mirror button.
+  // subtool ribbon, and used locally by the footer's sub-tool row.
   const selectedForm = useMemo((): TileForm | null => {
     if (selectedTile == null || selectedTilesetId == null) return null;
     const ts = tilesets.find(t => t.id === selectedTilesetId);
@@ -662,16 +665,6 @@ const TileAssetBrowser = memo(({
     onSelectedFormChange?.(selectedForm);
   }, [selectedForm, onSelectedFormChange]);
 
-  // Footer stamp button: mirrors the subtool state for modes with no ribbon
-  // (floating/compact) — toggles between 'stamp' and the form's default.
-  // Full mode has the ribbon, so its footer no longer shows this mirror.
-  const toggleStampSubtool = useCallback(() => {
-    onSubtoolChange(
-      activeSubtool === 'stamp'
-        ? (selectedForm != null ? formDef(selectedForm).defaultSubtool : 'paint')
-        : 'stamp'
-    );
-  }, [activeSubtool, selectedForm, onSubtoolChange]);
 
 
   // Resolve recent tiles across all tilesets
@@ -769,28 +762,30 @@ const TileAssetBrowser = memo(({
     fullVirtualizer.measure();
   }, [fullVirtualizer, fullCellWidth, listMode, gridGap]);
 
-  // Compact mode is not virtualized: its leaf/list views request thumbnails for
-  // a growing prefix (COMPACT_THUMB_STEP more each time the grid nears its
-  // bottom) instead of every filtered tile at once, which decoded a whole
-  // bundled set on open and ran an iPad out of memory.
-  const [compactLimit, setCompactLimit] = useState(COMPACT_THUMB_STEP);
-  // Reset on a stable signature, not array identity: filteredTiles is rebuilt on
-  // unrelated renders, which snapped the limit back to one step after each growth.
+  // Compact mode is not virtualized: its leaf/list views request thumbnails
+  // only for a window around the tiles in view (not every filtered tile, which
+  // decoded a whole bundled set on open and ran an iPad out of memory). The
+  // window follows the scroll position: tile i of n sits about i/n down the
+  // scroll height (uniform rows), and the margin absorbs headers and rounding.
+  const [compactRange, setCompactRange] = useState<{ start: number; end: number }>({ start: 0, end: COMPACT_THUMB_MARGIN * 2 });
   const compactShownCount = useRef(0);
-  const filteredCount = filteredTiles.length;
-  useEffect(() => { setCompactLimit(COMPACT_THUMB_STEP); }, [openCat, viewMode, filteredCount]);
-  const growCompactIfNearEnd = useCallback((): void => {
+  const updateCompactRange = useCallback((): void => {
     const el = gridWrapRef.current;
-    if (el && el.scrollTop + el.clientHeight >= el.scrollHeight - 200) {
-      setCompactLimit(n => (n < compactShownCount.current ? n + COMPACT_THUMB_STEP : n));
-    }
+    const n = compactShownCount.current;
+    if (el == null || n === 0) return;
+    const h = Math.max(1, el.scrollHeight);
+    const first = Math.floor((el.scrollTop / h) * n) - COMPACT_THUMB_MARGIN;
+    const last = Math.ceil(((el.scrollTop + el.clientHeight) / h) * n) + COMPACT_THUMB_MARGIN;
+    const start = Math.max(0, Math.floor(first / COMPACT_THUMB_QUANTUM) * COMPACT_THUMB_QUANTUM);
+    const end = Math.min(n, Math.ceil(last / COMPACT_THUMB_QUANTUM) * COMPACT_THUMB_QUANTUM);
+    setCompactRange(prev => (prev.start === start && prev.end === end ? prev : { start, end }));
   }, []);
   useEffect(() => {
     const el = gridWrapRef.current;
     if (!compact || !active || el == null) return;
-    el.addEventListener('scroll', growCompactIfNearEnd, { passive: true });
-    return () => { el.removeEventListener('scroll', growCompactIfNearEnd); };
-  }, [compact, active, tilesets.length, openCat, viewMode, growCompactIfNearEnd]);
+    el.addEventListener('scroll', updateCompactRange, { passive: true });
+    return () => { el.removeEventListener('scroll', updateCompactRange); };
+  }, [compact, active, tilesets.length, openCat, viewMode, updateCompactRange]);
 
   // Request thumbnails only for visible tiles (virtualizer-driven).
   // Organize mode requests its own visible rows (TileOrganizePane).
@@ -825,16 +820,17 @@ const TileAssetBrowser = memo(({
         for (const t of group.slice(0, 4)) paths.push(t.vaultPath);
       }
     } else {
-      // Compact leaf / flattened list: the shown prefix; scrolling grows it.
+      // Compact leaf / flattened list: the window around the tiles in view.
+      // Re-measured here too (this runs after the DOM commit), so opening a
+      // category, a new search or a resize retargets it without a scroll.
       const shown = openCat != null ? (groupedTiles.get(openCat) ?? []) : [...groupedTiles.values()].flat();
       compactShownCount.current = shown.length;
-      for (const t of shown.slice(0, compactLimit)) paths.push(t.vaultPath);
-      // A prefix too short to fill the grid never scrolls: grow it now.
-      if (shown.length > compactLimit) growCompactIfNearEnd();
+      updateCompactRange();
+      for (const t of shown.slice(compactRange.start, compactRange.end)) paths.push(t.vaultPath);
     }
 
     if (paths.length > 0) requestThumbs(paths);
-  }, [active, tilesets, organize, compact, fullRows, fullRange, requestThumbs, fullVirtualizer, showRail, groupedTiles, openCat, viewMode, compactLimit, growCompactIfNearEnd]);
+  }, [active, tilesets, organize, compact, fullRows, fullRange, requestThumbs, fullVirtualizer, showRail, groupedTiles, openCat, viewMode, compactRange, updateCompactRange, containerWidth]);
 
   // Bundle problems for the empty states. The registry subscription only
   // forces a re-render; the derivation is a few map lookups per configured
@@ -995,8 +991,9 @@ const TileAssetBrowser = memo(({
         />
       )}
 
-      {/* Filter / breadcrumb */}
-      {compact && openCat != null ? (
+      {/* Breadcrumb (compact, drilled into a category), then the filter row:
+          the search stays visible and editable inside a category. */}
+      {compact && openCat != null && (
         <div className="windrose-tb-breadcrumb">
           <button className="windrose-tb-iconbtn" style={{ width: 22, height: 22 }} onClick={() => setOpenCat(null)}>
             <Icon icon="lucide-arrow-left" size={12} />
@@ -1007,24 +1004,23 @@ const TileAssetBrowser = memo(({
             <b>{openCat}</b>
           </div>
         </div>
-      ) : (
-        <div className="windrose-tb-filter">
-          <DrawerSearch
-            value={searchFilter}
-            placeholder={compact ? 'Search tiles…' : 'Filter tiles…'}
-            onInput={setSearchFilter}
-          />
-          <button
-            className={`windrose-tb-filtbtn ${compact ? 'icon' : ''} ${activeFilterCount > 0 ? 'on' : ''}`}
-            ref={tooltipRef('All filters')}
-            onClick={() => { setFilterView('types'); }}
-          >
-            <Icon icon="lucide-filter" size={13} />
-            {!compact && 'Filter'}
-            {activeFilterCount > 0 && <span className="fc">{activeFilterCount}</span>}
-          </button>
-        </div>
       )}
+      <div className="windrose-tb-filter">
+        <DrawerSearch
+          value={searchFilter}
+          placeholder={compact ? 'Search tiles…' : 'Filter tiles…'}
+          onInput={setSearchFilter}
+        />
+        <button
+          className={`windrose-tb-filtbtn ${compact ? 'icon' : ''} ${activeFilterCount > 0 ? 'on' : ''}`}
+          ref={tooltipRef('All filters')}
+          onClick={() => { setFilterView('types'); }}
+        >
+          <Icon icon="lucide-filter" size={13} />
+          {!compact && 'Filter'}
+          {activeFilterCount > 0 && <span className="fc">{activeFilterCount}</span>}
+        </button>
+      </div>
 
       {/* Tag chips — full mode only; curated to the first 8 (full set via Filter) */}
       {!compact && availableTags.length > 0 && (
@@ -1190,7 +1186,7 @@ const TileAssetBrowser = memo(({
                   </div>
                 )}
                 {(groupedTiles.get(openCat) ?? []).length === 0 && (
-                  <div className="windrose-tb-empty">No tiles in this category</div>
+                  <div className="windrose-tb-empty">{searchFilter !== '' ? 'No matching tiles' : 'No tiles in this category'}</div>
                 )}
               </>
             ) : viewMode === 'list' ? (
@@ -1236,7 +1232,7 @@ const TileAssetBrowser = memo(({
                       tiles={tiles}
                       count={tiles.length}
                       getThumbUrl={getThumbUrl}
-                      onClick={() => { setOpenCat(cat); setSearchFilter(''); }}
+                      onClick={() => setOpenCat(cat)}
                     />
                   ))}
                 </div>
@@ -1347,7 +1343,8 @@ const TileAssetBrowser = memo(({
           flipH={flipH}
           onFlipChange={onFlipChange}
           activeSubtool={activeSubtool}
-          onToggleStamp={toggleStampSubtool}
+          onSubtoolChange={onSubtoolChange}
+          showSubtools={ribbon == null}
           tileFitMode={tileFitMode}
           onTileFitModeChange={onTileFitModeChange}
           tileScale={tileScale}

@@ -122,7 +122,9 @@ const FORM_DEFS: Record<TileForm, FormDef> = {
   region: {
     form: 'region',
     label: 'Region',
-    defaultSubtool: 'fill',
+    // Paint, not Fill: a click is one cell, and Fill on an open map is
+    // unbounded (nothing placed) or floods a whole island.
+    defaultSubtool: 'paint',
     gates: {
       paint: 'recommended',
       stamp: 'available',

@@ -1013,6 +1013,21 @@ button.windrose-tb-cap-edit {
   }
 }
 
+/* ---- Footer sub-tool row (hosts without the full-pane ribbon) ----
+   Reuses the drawer ribbon's subtool buttons, laid out as a row. */
+.windrose-tb-subtools {
+  .windrose-fd-subrib-tools {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  button.windrose-fd-subtool {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+  }
+}
+
 /* ---- Range slider ---- */
 .windrose-tb-range {
   -webkit-appearance: none;

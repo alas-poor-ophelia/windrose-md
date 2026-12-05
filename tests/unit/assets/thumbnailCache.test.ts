@@ -3,6 +3,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Platform, TFile } from 'obsidian';
+import { setTileMetadataForRender } from '../../../src/persistence/tileMetadata';
 
 // Bundle thumbs: paths listed here get a pre-rendered thumb blob.
 const thumbPaths = new Set<string>();
@@ -135,5 +136,20 @@ describe('thumbnailCache queue', () => {
     thumbs.request(app, 'c.png');
     await drain();
     expect(thumbs.getUrl('c.png')).toBe('data:thumb');
+  });
+});
+
+describe('stripThumbCrop', () => {
+  it('crops a wall or path strip to a centered piece twice its height, and leaves other art whole', () => {
+    setTileMetadataForRender({
+      'p/walls/Wall.png': { ddSourceType: 'walls' },
+      'p/paths/Road.png': { ddSourceType: 'paths' },
+      'p/objects/Bowsprit.png': { ddSourceType: 'objects' },
+    });
+    expect(thumbs.stripThumbCrop({ x: 0, y: 0, w: 3000, h: 112 }, 'p/walls/Wall.png')).toEqual({ x: 1388, y: 0, w: 224, h: 112 });
+    expect(thumbs.stripThumbCrop({ x: 5, y: 0, w: 112, h: 3000 }, 'p/paths/Road.png')).toEqual({ x: 5, y: 1388, w: 112, h: 224 });
+    expect(thumbs.stripThumbCrop({ x: 0, y: 0, w: 256, h: 128 }, 'p/walls/Wall.png')).toEqual({ x: 0, y: 0, w: 256, h: 128 });
+    // A long object is not a strip: its thumbnail shows the whole image.
+    expect(thumbs.stripThumbCrop({ x: 0, y: 0, w: 214, h: 2539 }, 'p/objects/Bowsprit.png')).toEqual({ x: 0, y: 0, w: 214, h: 2539 });
   });
 });
