@@ -359,7 +359,7 @@ export const TOOL_ROUTES: Record<ToolId, ToolRoute> = {
     },
     // Click-based: the second press finishes the measurement.
     up: noop,
-    leave: noop,
+    leave: ({ getHandlers }) => { getHandlers('measure')?.handleMeasureLeave?.(); },
     doubleClick: notConsumed
   }
 };

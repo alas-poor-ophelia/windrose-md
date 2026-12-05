@@ -155,6 +155,8 @@ const useDistanceMeasurement = (
   /**
    * Remove the last committed waypoint (and its segment's terrain)
    */
+  const clearPreview = useCallback((): void => setPreviewTarget(null), []);
+
   const removeLastWaypoint = useCallback((): void => {
     if (waypoints.length === 0) return;
     commitRoute(removeLastRouteWaypoint(route));
@@ -260,6 +262,7 @@ const useDistanceMeasurement = (
     distanceSettings,
     handleMeasureClick,
     handleMeasureMove,
+    clearPreview,
     removeLastWaypoint,
     clearMeasurement,
     assignSegmentTerrain,

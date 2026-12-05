@@ -176,6 +176,8 @@ export interface PanZoomHandlers {
 export interface MeasureHandlers {
   handleMeasureClick?(this: void, gridX: number, gridY: number, isTouch: boolean): void;
   handleMeasureMove?(this: void, gridX: number, gridY: number): void;
+  /** Pointer left the canvas: drop the preview segment so the total is the committed route */
+  handleMeasureLeave?(this: void): void;
 }
 
 /** Fog of war handlers (registered only while a fog tool is active; fog runs before every tool) */

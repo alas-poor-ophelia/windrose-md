@@ -116,6 +116,7 @@ const MeasurementLayer = ({
     distanceSettings,
     handleMeasureClick,
     handleMeasureMove,
+    clearPreview,
     removeLastWaypoint,
     clearMeasurement,
     assignSegmentTerrain,
@@ -159,7 +160,7 @@ const MeasurementLayer = ({
     handleMeasureClick(cellX, cellY, isTouch);
   }, [handleMeasureClick, handleSaveRoute, waypoints.length]);
 
-  useLayerHandlers('measure', { handleMeasureClick: handleMeasureClickOrFinish, handleMeasureMove });
+  useLayerHandlers('measure', { handleMeasureClick: handleMeasureClickOrFinish, handleMeasureMove, handleMeasureLeave: clearPreview });
 
   const [terrainPicker, setTerrainPicker] = useState<TerrainPickerState | null>(null);
 

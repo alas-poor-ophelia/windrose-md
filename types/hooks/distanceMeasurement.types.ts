@@ -96,6 +96,7 @@ export interface UseDistanceMeasurementResult {
 
   // Handlers
   handleMeasureClick: (cellX: number, cellY: number, isTouch?: boolean) => void;
+  clearPreview: () => void;
   handleMeasureMove: (cellX: number, cellY: number) => void;
   removeLastWaypoint: () => void;
   clearMeasurement: () => void;
