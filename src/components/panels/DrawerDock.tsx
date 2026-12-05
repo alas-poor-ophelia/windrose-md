@@ -37,7 +37,8 @@ interface DrawerDockProps {
   flyoutStarred?: FlyoutTile[];
   onFlyoutSelect?: (tilesetId: string, tileId: string) => void;
   /** Active drawer pane + switcher — surfaces the Tiles/Objects toggle on the
-      collapsed spine (clicking switches pane AND expands the drawer). */
+      collapsed spine (clicking switches pane AND expands the drawer; the
+      pane already shown only expands, so the current tool is kept). */
   pane?: 'tiles' | 'objects';
   onPane?: (pane: 'tiles' | 'objects') => void;
   /** Feature gate: when false the spine hides all tile chrome (tiles pane
@@ -193,7 +194,7 @@ function SpineRibbon({ depth, onDepthChange, hidden, onToggleHide, tileCounts, o
               <button
                 className={`windrose-tile-spine-panebtn ${pane === 'tiles' ? 'active' : ''}`}
                 ref={tooltipRef('Open tiles', { placement: 'left' })}
-                onClick={() => { onPane('tiles'); onExpand(); }}
+                onClick={() => { if (pane !== 'tiles') onPane('tiles'); onExpand(); }}
               >
                 <Icon icon="lucide-layout-dashboard" size={15} />
               </button>
@@ -201,7 +202,7 @@ function SpineRibbon({ depth, onDepthChange, hidden, onToggleHide, tileCounts, o
             <button
               className={`windrose-tile-spine-panebtn ${pane === 'objects' ? 'active' : ''}`}
               ref={tooltipRef('Open objects', { placement: 'left' })}
-              onClick={() => { onPane('objects'); onExpand(); }}
+              onClick={() => { if (pane !== 'objects') onPane('objects'); onExpand(); }}
             >
               <Icon icon="lucide-sofa" size={15} />
             </button>
