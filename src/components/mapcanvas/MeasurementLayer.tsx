@@ -332,13 +332,13 @@ const MeasurementLayer = ({
   // The second click of a double-click on the route's end lands on the last
   // segment's hit target, not the canvas: finish the route there too
   const lastSegmentClickRef = useRef<{ index: number; time: number } | null>(null);
-  const handleSegmentClick = useCallback((segmentIndex: number, x: number, y: number): void => {
+  const handleSegmentClick = useCallback((segmentIndex: number, x: number, y: number, atEnd: boolean): void => {
     const now = performance.now();
     const lastWaypoint = lastClickRef.current;
     const lastSegment = lastSegmentClickRef.current;
     lastSegmentClickRef.current = { index: segmentIndex, time: now };
     const isLastSegment = segmentIndex === waypoints.length - 2;
-    const repeatClick = (lastWaypoint != null && now - lastWaypoint.time < DOUBLE_CLICK_MS) ||
+    const repeatClick = (atEnd && lastWaypoint != null && now - lastWaypoint.time < DOUBLE_CLICK_MS) ||
       (lastSegment != null && lastSegment.index === segmentIndex && now - lastSegment.time < DOUBLE_CLICK_MS);
     if (isLastSegment && repeatClick) {
       lastClickRef.current = null;

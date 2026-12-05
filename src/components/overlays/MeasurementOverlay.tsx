@@ -49,7 +49,8 @@ interface MeasurementOverlayProps {
   /** Resolved terrain color per segment (null = default measure color) */
   segmentColors?: (string | null)[];
   /** When set, segments are clickable (terrain assignment); coords are container-relative */
-  onSegmentClick?: (segmentIndex: number, x: number, y: number) => void;
+  /** `atEnd`: the click landed in the segment's end cell (a double-click on that waypoint) */
+  onSegmentClick?: (segmentIndex: number, x: number, y: number, atEnd: boolean) => void;
   geometry: IGeometry | null;
   mapData: MapData | null;
   canvasRef: RefObject<HTMLCanvasElement> | null;
@@ -201,6 +202,14 @@ const MeasurementOverlay = ({
   // Popup anchor for terrain assignment: container-relative click position
   const containerPoint = (e: MouseEvent): { x: number; y: number } =>
     ({ x: e.clientX - containerRect.left, y: e.clientY - containerRect.top });
+  // A click within about one cell of waypoint `index` (the snapped centre):
+  // where the second click of a double-click on that waypoint lands
+  const isInEndCell = (p: WorldPoint, index: number): boolean => {
+    const end = toScreen(worldPoints[index]);
+    const neighbour = toScreen(toWorld({ ...waypoints[index], x: waypoints[index].x + 1 }));
+    const cellPx = Math.hypot(neighbour.x - end.x, neighbour.y - end.y);
+    return Math.hypot(p.x - end.x, p.y - end.y) <= Math.max(cellPx * 0.75, 12);
+  };
 
   // Clip to the visible map: a waypoint scrolled off the map must not draw
   // its line across the edge rail or the drawer
@@ -274,7 +283,7 @@ const MeasurementOverlay = ({
               onClick={(e) => {
                 e.stopPropagation();
                 const p = containerPoint(e);
-                onSegmentClick(i, p.x, p.y);
+                onSegmentClick(i, p.x, p.y, isInEndCell(p, i + 1));
               }}
             />
           );
