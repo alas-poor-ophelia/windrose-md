@@ -7,6 +7,7 @@
 
 import type { BoundingBox } from './geometry.types';
 import type { LayerId, MapData } from './map.types';
+import type { MapMood } from './mood.types';
 import type { ExtendedGeometry, LayerVisibility } from '../contexts/context.types';
 
 // ===========================================
@@ -59,4 +60,6 @@ export interface ExportImageOptions {
    * classic maps.
    */
   level?: number;
+  /** Mood to bake into the image (colour matrix, then vignette). Absent or None: the image is unchanged. */
+  mood?: MapMood;
 }

@@ -35,6 +35,10 @@ import { homeLevelOf } from '../core/homeLevel';
 import { elementVisibleAt, overrideRungFor } from '../geometry/renderers/elementBands';
 import type { GeometryLadder } from '../geometry/core/createGeometryLadder';
 import { getFontCss } from '../text/fontOptions';
+import type { MapMood } from '#types/core/mood.types';
+import { applyMoodMatrix, composeMoodMatrix } from '../mood/moodMatrix';
+import { isMoodNone } from '../mood/moodNormalize';
+import { drawVignette } from '../mood/moodVignette';
 import { cellsCoveredByAssignment } from '../assets/tileFootprint';
 import { renderCanvas } from '../hooks/canvas/useCanvasRenderer';
 import { collectPlacedImagePaths } from '../hooks/state/useImagePreloading';
@@ -465,6 +469,27 @@ function exportRungFor(requested: number | undefined, deepestAuthored: number): 
   return Math.max(0, Math.min(Math.floor(requested), deepestAuthored));
 }
 
+/** Rows of pixels read back and recoloured at a time, to bound peak memory on a large export. */
+const MOOD_BAND_ROWS = 256;
+
+/**
+ * Bake a mood into a rendered export: the colour matrix over every pixel (per
+ * pixel maths, never ctx.filter), then the vignette framed to the image. The
+ * vignette goes last because the live vignette sits outside the colour filter.
+ * Does nothing for a None mood.
+ */
+function applyMoodToCanvas(ctx: CanvasRenderingContext2D, width: number, height: number, mood: MapMood): void {
+  if (isMoodNone(mood) || width <= 0 || height <= 0) return;
+  const matrix = composeMoodMatrix(mood);
+  for (let y = 0; y < height; y += MOOD_BAND_ROWS) {
+    const rows = Math.min(MOOD_BAND_ROWS, height - y);
+    const band = ctx.getImageData(0, y, width, rows);
+    applyMoodMatrix(band.data, matrix);
+    ctx.putImageData(band, 0, y);
+  }
+  drawVignette(ctx, width, height, mood.vignette);
+}
+
 /**
  * Export map as PNG image
  */
@@ -562,7 +587,9 @@ async function exportMapAsImage(
     level: renderLevel,
     zoom
   }, options);
-  
+
+  if (options.mood !== undefined) applyMoodToCanvas(ctx, width, height, options.mood);
+
   // Convert to blob
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
@@ -664,4 +691,4 @@ async function saveMapImageToVault(
 // Exports
 // ===========================================
 
-export { calculateContentBounds, calculateExportBounds, exportLadderFor, exportRungFor, exportZoomForLevel, exportViewStateForBounds, getExportTheme, saveMapImageToVault };
+export { applyMoodToCanvas, calculateContentBounds, calculateExportBounds, exportLadderFor, exportRungFor, exportZoomForLevel, exportViewStateForBounds, getExportTheme, saveMapImageToVault };

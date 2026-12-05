@@ -16,6 +16,8 @@ import { Modal, Setting } from 'obsidian';
 import type { MapData, MapLayer, LayerId } from '#types/core/map.types';
 import type { LayerVisibility } from '#types/contexts/context.types';
 import type { ExportImageOptions } from '#types/core/export.types';
+import type { MapMood } from '#types/core/mood.types';
+import { isMoodNone } from '../../mood/moodNormalize';
 import { getLayersOrdered, getDefaultExportLayers, getBoardsOrdered, getBoardLayers } from '../../persistence/layerAccessor';
 
 interface ExportImageModalConfig {
@@ -28,6 +30,8 @@ interface ExportImageModalConfig {
    * when nothing sits below level 0: no level choice is shown.
    */
   levels?: { current: number; deepest: number };
+  /** The map's resolved mood. Not None: an "Apply mood" toggle is offered, on by default. */
+  mood?: MapMood;
 }
 
 /** Content categories the export renderer honours, in display order */
@@ -81,6 +85,9 @@ class ExportImageModal extends Modal {
   private levels: { current: number; deepest: number } | null;
   private level: number | undefined;
   private fog: boolean;
+  /** The mood to offer, or null when there is none (absent or None). */
+  private mood: MapMood | null;
+  private applyMood: boolean;
   private resolved: boolean;
   private resolvePromise!: (value: ExportImageOptions | null) => void;
   private exportButton: HTMLButtonElement | null = null;
@@ -97,6 +104,8 @@ class ExportImageModal extends Modal {
     this.levels = config.levels !== undefined && config.levels.deepest > 0 ? config.levels : null;
     this.level = this.levels !== null ? Math.min(this.levels.current, this.levels.deepest) : undefined;
     this.fog = false;
+    this.mood = config.mood !== undefined && !isMoodNone(config.mood) ? config.mood : null;
+    this.applyMood = true;
     this.resolved = false;
   }
 
@@ -137,6 +146,16 @@ class ExportImageModal extends Modal {
         .addToggle(toggle => {
           toggle.setValue(this.fog);
           toggle.onChange(value => { this.fog = value; });
+        });
+    }
+
+    if (this.mood !== null) {
+      new Setting(contentEl)
+        .setName('Apply mood')
+        .setDesc('Bake the map\'s colour grade and vignette into the image')
+        .addToggle(toggle => {
+          toggle.setValue(this.applyMood);
+          toggle.onChange(value => { this.applyMood = value; });
         });
     }
 
@@ -222,6 +241,7 @@ class ExportImageModal extends Modal {
       layers: [...this.included].map(id => ({ id, opacity: this.opacities.get(id) ?? 1 })),
       visibility: { ...this.visibility },
       ...(this.fog ? { fog: true } : {}),
+      ...(this.mood !== null && this.applyMood ? { mood: this.mood } : {}),
       ...(this.level !== undefined ? { level: this.level } : {})
     };
   }

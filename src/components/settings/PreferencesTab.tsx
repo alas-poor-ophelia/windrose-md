@@ -19,6 +19,7 @@ import { useState } from 'preact/hooks';
 import type { VNode } from 'preact';
 import { useModalShell, useAppearance } from '../../context/MapSettingsContext';
 import { useApp } from '../../context/AppContext';
+import { useMoodStore } from '../../context/MoodContext';
 import { exportLadderFor, saveMapImageToVault } from '../../persistence/exportOperations';
 import { deepestAuthoredRungOfLayers } from '../../core/lodFlags';
 import { ExportImageModal } from '../modals/ExportImageModal';
@@ -37,6 +38,7 @@ function PreferencesTab(): VNode {
   const { preferences, handlePreferenceToggle, mapData, geometry, layerVisibility } = useModalShell();
   const { overrides, globalSettings, handleColorChange } = useAppearance();
   const app = useApp();
+  const moodStore = useMoodStore();
 
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -53,7 +55,7 @@ function PreferencesTab(): VNode {
     const levels = ladder !== null
       ? { current: ladder.activeLevel(mapData.viewState?.zoom ?? 1), deepest: deepestAuthoredRungOfLayers(mapData.layers) }
       : undefined;
-    const options = await new ExportImageModal(app, { mapData, visibility: layerVisibility, ...(levels !== undefined ? { levels } : {}) }).openAndGetValue();
+    const options = await new ExportImageModal(app, { mapData, visibility: layerVisibility, mood: moodStore.resolved.mood, ...(levels !== undefined ? { levels } : {}) }).openAndGetValue();
     if (options == null) return;
 
     setIsExporting(true);
