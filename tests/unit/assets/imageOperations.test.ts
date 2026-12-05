@@ -470,13 +470,11 @@ describe('imageOperations', () => {
   describe('getRenderSource', () => {
     it('uses the 1280px capped copy for small draws and the original above it', async () => {
       const made: Array<{ width: number; height: number }> = [];
-      vi.stubGlobal('activeWindow', {
-        createEl: vi.fn(() => {
-          const c = { width: 0, height: 0, getContext: () => ({ imageSmoothingQuality: 'low', drawImage: vi.fn() }) };
-          made.push(c);
-          return c;
-        }),
-      });
+      vi.stubGlobal('createEl', vi.fn(() => {
+        const c = { width: 0, height: 0, getContext: () => ({ imageSmoothingQuality: 'low', drawImage: vi.fn() }) };
+        made.push(c);
+        return c;
+      }));
       try {
         await seedCache('Tiles/huge-2000.png', 2000, 1000);
         const img = getCachedImage('Tiles/huge-2000.png')!;

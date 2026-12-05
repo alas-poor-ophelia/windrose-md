@@ -66,7 +66,8 @@ function patternSourceForScale(
       const w = Math.floor(sw / 2);
       const h = Math.floor(sh / 2);
       if (w < 1 || h < 1) break;
-      const candidate = activeWindow.createEl('canvas');
+      // Main window: mips outlive the window that first drew them (popouts).
+      const candidate = createEl('canvas');
       const mctx = candidate.getContext('2d');
       if (mctx == null) break;
       candidate.width = w;
