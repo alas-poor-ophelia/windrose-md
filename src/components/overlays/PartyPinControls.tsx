@@ -68,6 +68,8 @@ interface PartyPinControlsProps {
   onRecalculate?: () => void;
   /** Remove the pin (offers party-note deletion when one exists) */
   onRemovePin?: () => void;
+  /** Delete/Backspace removes the pin. False for a beacon the card shows without the user picking it */
+  keyDeletes?: boolean;
   /** Close the card (Escape) */
   onDismiss?: () => void;
 }
@@ -89,6 +91,7 @@ const PartyPinControls = ({
   onOpenPartyNote,
   onRecalculate,
   onRemovePin,
+  keyDeletes = true,
   onDismiss
 }: PartyPinControlsProps): VNode | null => {
   const [labelDraft, setLabelDraft] = useState(pin.label);
@@ -113,7 +116,7 @@ const PartyPinControls = ({
   const [measuredHeight, setMeasuredHeight] = useState<number | null>(null);
 
   // Map keys while the card is up: Escape closes it, Delete/Backspace removes
-  // the beacon. Typing in the card's own fields is left alone.
+  // the beacon the user picked. Typing in the card's own fields is left alone.
   useEffect(() => {
     const canvas = canvasRef?.current ?? null;
     const handler = (e: KeyboardEvent): void => {
@@ -121,7 +124,7 @@ const PartyPinControls = ({
       if (e.key === 'Escape' && onDismiss) {
         e.preventDefault();
         onDismiss();
-      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      } else if (keyDeletes && (e.key === 'Delete' || e.key === 'Backspace')) {
         e.preventDefault();
         if (onRemovePin) onRemovePin();
         else onPartyPinsChange(removePartyPin(partyPins, pin.id));
@@ -130,7 +133,7 @@ const PartyPinControls = ({
     const doc = canvas?.ownerDocument ?? activeDocument;
     doc.addEventListener('keydown', handler);
     return () => doc.removeEventListener('keydown', handler);
-  }, [canvasRef, onDismiss, onRemovePin, onPartyPinsChange, partyPins, pin.id]);
+  }, [canvasRef, keyDeletes, onDismiss, onRemovePin, onPartyPinsChange, partyPins, pin.id]);
 
   const resultCount = results.linked.length + results.unlinked.length + results.beacons.length;
   const { toolbarPos, isViewGesturing } = usePartyPinCardPosition({

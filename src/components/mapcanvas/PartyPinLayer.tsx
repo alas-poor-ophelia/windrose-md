@@ -178,6 +178,7 @@ const PartyPinLayer = ({ currentTool, onPartyPinsChange }: PartyPinLayerProps): 
           key={pin.id}
           pin={pin}
           showControls={pin.id === controlsPinId}
+          keyDeletes={pin.id === selectedPinId}
           distanceSettings={distanceSettings}
           noteMetadata={noteMetadataAccessor}
           noteContext={noteContext}

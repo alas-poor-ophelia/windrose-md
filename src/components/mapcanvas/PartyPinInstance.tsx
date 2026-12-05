@@ -50,6 +50,8 @@ interface PartyPinInstanceProps {
   pin: PartyPin;
   /** Show this beacon's controls card (it is the selected beacon) */
   showControls: boolean;
+  /** Delete/Backspace removes it: the user picked this beacon, not only the lone one the tool shows */
+  keyDeletes: boolean;
   /** Map distance rules, memoized by the layer so per-pin queries stay cached */
   distanceSettings: ResolvedDistanceSettings;
   /** Tags/frontmatter accessor for the pin's note filters */
@@ -75,6 +77,7 @@ interface PartyPinInstanceProps {
 const PartyPinInstance = ({
   pin,
   showControls,
+  keyDeletes,
   distanceSettings,
   noteMetadata,
   noteContext,
@@ -339,6 +342,7 @@ const PartyPinInstance = ({
           onOpenPartyNote={() => { void handleOpenPartyNote(); }}
           onRecalculate={handleRecalculate}
           onRemovePin={() => { void handleRemovePin(); }}
+          keyDeletes={keyDeletes}
           onDismiss={onDismissControls}
         />
       )}
