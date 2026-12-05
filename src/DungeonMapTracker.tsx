@@ -1011,6 +1011,9 @@ const DungeonMapTracker = ({ mapId = 'default-map', mapName = '', mapType = 'gri
           currentObjectSetId={mapData.objectSetId}
           currentWeather={{ weatherZoneId: mapData.weatherZoneId, weatherAnimate: mapData.weatherAnimate }}
           currentBackgroundImage={mapData.backgroundImage ?? null}
+          currentDistanceSettings={mapData.settings?.distanceSettings != null
+            ? { ...mapData.settings.distanceSettings, useGlobalDistance: false }
+            : null}
           currentCells={mapData.mapType === 'hex' ? getActiveLayer(mapData).cells : []}
           currentObjects={mapData.mapType === 'hex' ? getActiveLayer(mapData).objects : []}
           mapData={mapData}
