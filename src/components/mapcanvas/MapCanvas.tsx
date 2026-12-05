@@ -24,6 +24,7 @@ import type { TerrainStroke } from '#types/core/terrainstroke.types';
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useCanvasRenderer } from '../../hooks/canvas/useCanvasRenderer';
+import { MoodLayer, useMoodFilterStyle } from './MoodLayer';
 import { useCanvasInteraction } from '../../hooks/canvas/useCanvasInteraction';
 import { useViewController } from '../../hooks/canvas/useViewController';
 import { createCanvasCursorStore, toolCursorClass } from '../../hooks/canvas/canvasCursor';
@@ -79,6 +80,14 @@ import { useEventCoordinator } from '../../hooks/canvas/useEventCoordinator';
 interface CanvasDimensions {
   width: number;
   height: number;
+}
+
+/** State updater to a box's size that keeps the previous object when unchanged. */
+function sameSize(rect: CanvasDimensions): (prev: CanvasDimensions | null) => CanvasDimensions {
+  return (prev: CanvasDimensions | null): CanvasDimensions =>
+    prev !== null && prev.width === rect.width && prev.height === rect.height
+      ? prev
+      : { width: rect.width, height: rect.height };
 }
 
 interface CoordinatorsProps {
@@ -196,12 +205,16 @@ const Coordinators = ({ canvasRef, mapData, geometry, isFocused, isColorPickerOp
 const MapCanvasContent = ({ mapId, notePath, mapData, onCellsChange, onLevelCellsChange, onCurvesChange, onObjectsChange, onTextLabelsChange, onEdgesChange, onTilesChange, onLayerSelect, clearTransient, onWallPathsChange, onTerrainStrokesChange, tileImagesReady, hiddenTileLayers, adjacentSubHexes, adjacentEmptySlots, onViewStateChange, onTextLabelSettingsChange, currentTool, editLevelLock, onEditLevelLockChange, onActiveLevelGetterChange, selectedObjectType, selectedColor, isColorPickerOpen, isFocused, isAnimating, theme, isAlignmentMode, interactionLocked = false, draggingWallId, distanceOverrides, isInSubHex, subHexPath, instanceId, requestEnterSubHex, requestExitSubHex, children }: MapCanvasContentProps): VNode => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fogCanvasRef = useRef<HTMLCanvasElement | null>(null);  // Separate canvas for fog blur effect (CSS blur for iOS compat)
-  const chromeCanvasRef = useRef<HTMLCanvasElement | null>(null);  // Selection chrome, off the content canvases
+  const chromeCanvasRef = useRef<HTMLCanvasElement | null>(null);  // Selection chrome, outside the mood filter
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [canvasDimensions, setCanvasDimensions] = useState<CanvasDimensions>({
     width: DEFAULTS.canvasSize.width,
     height: DEFAULTS.canvasSize.height
   });
+  // The visible viewport (the container box). The canvas is at least
+  // DEFAULTS.canvasSize and centred in the container, so in a small pane it
+  // overflows on both sides; the screen-space vignette is sized to this box.
+  const [viewportSize, setViewportSize] = useState<CanvasDimensions | null>(null);
   // Create onMapDataUpdate wrapper for map-level changes
   // This bridges the old prop-based API with the new context-based approach
   const onMapDataUpdate = useCallback((updates: MapDataUpdate) => {
@@ -370,6 +383,7 @@ const MapCanvasContent = ({ mapId, notePath, mapData, onCellsChange, onLevelCell
         width: Math.max(rect.width, DEFAULTS.canvasSize.width),
         height: Math.max(rect.height, DEFAULTS.canvasSize.height)
       });
+      setViewportSize(sameSize(rect));
     };
 
     // Initial size
@@ -396,12 +410,14 @@ const MapCanvasContent = ({ mapId, notePath, mapData, onCellsChange, onLevelCell
         width: Math.max(rect.width, DEFAULTS.canvasSize.width),
         height: Math.max(rect.height, DEFAULTS.canvasSize.height)
       });
+      setViewportSize(sameSize(rect));
     });
     return () => window.cancelAnimationFrame(rafId);
   }, [isAnimating]);
 
   // Render canvas whenever relevant state changes
   const { scheduleRender } = useCanvasRenderer(canvasRef, fogCanvasRef, mapData, geometry, selectedItems, { isResizeMode, theme, showCoordinates, layerVisibility, tileImagesReady, adjacentSubHexes, adjacentEmptySlots, hiddenTileLayers, draggingWallId, subHexPath: subHexPath ?? null, ladder, chromeCanvasRef }, viewController);
+  const moodFilter = useMoodFilterStyle();
 
   // Canvas sizing on dimension change (expand/collapse). This effect only
   // resizes; every repaint goes through the coordinated renderer's
@@ -624,12 +640,13 @@ const MapCanvasContent = ({ mapId, notePath, mapData, onCellsChange, onLevelCell
           />
 
           <div className="windrose-canvas-container" ref={containerRef}>
-            {/* Canvas stack, sized by the main canvas. Two parts, bottom to top:
-                content (main, fog and content overlay canvases) and feedback
-                (selection chrome + edit overlays). Only the main canvas takes
-                pointer events. */}
+            {/* Canvas stack, sized by the main canvas. Three parts, bottom to top:
+                content (mood-filtered: main, fog and content overlay canvases),
+                the mood layer (SVG filter + screen-space vignette), and feedback
+                (unfiltered: selection chrome + edit overlays). Only the main
+                canvas takes pointer events. */}
             <div style={{ position: 'relative', display: 'inline-block' }} data-windrose-canvas-stack="">
-              <div style={{ position: 'relative' }}>
+              <div style={{ position: 'relative', filter: moodFilter }}>
                 {/* Main canvas */}
                 <canvas
                   ref={canvasRef}
@@ -652,9 +669,31 @@ const MapCanvasContent = ({ mapId, notePath, mapData, onCellsChange, onLevelCell
                 />
               </div>
 
-              {/* Feedback group: same box as the main canvas, above the content
-                  canvases. The stack is not a stacking context, so this
-                  z-index compares with the container's other children. */}
+              {/* Mood layer, framed to the visible viewport (the container box),
+                  centred like the canvas, so the vignette stays screen-fixed.
+                  z-index CANVAS_OVERLAY puts it over the weather SVG (one
+                  below, WeatherOverlay.tsx); routes and Beacons share this
+                  index but come later in the DOM, so they stay on top. The
+                  stack is not a stacking context, so these compare with the
+                  container's other children. */}
+              <div
+                style={{
+                  position: 'absolute',
+                  left: '50%',
+                  top: '50%',
+                  width: `${viewportSize?.width ?? canvasDimensions.width}px`,
+                  height: `${viewportSize?.height ?? canvasDimensions.height}px`,
+                  transform: 'translate(-50%, -50%)',
+                  pointerEvents: 'none',
+                  zIndex: Z_INDEX.CANVAS_OVERLAY
+                }}
+              >
+                <MoodLayer />
+              </div>
+
+              {/* Feedback group: same box as the main canvas, never filtered;
+                  same z-index as the mood layer and later in the DOM, so it
+                  stays above the vignette and the weather SVG */}
               <div
                 style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: Z_INDEX.CANVAS_OVERLAY }}
                 data-windrose-feedback-group=""

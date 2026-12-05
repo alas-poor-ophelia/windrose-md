@@ -1,0 +1,33 @@
+// Mood layer (src/components/mapcanvas/MoodLayer.tsx): the hidden SVG that
+// holds the mood's colour filter, and the screen-space vignette over the
+// viewport. The vignette's gradient is written inline by the layer; this
+// file owns position, hit-testing and the on/off fade.
+
+// Zero-size holder for the <filter>. Not display:none: a filter inside an
+// undisplayed SVG may not resolve for url() references.
+.windrose-mood-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.windrose-mood-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 1;
+  // Matches FADE_MS in MoodLayer.tsx (the matrix crossfade)
+  transition: opacity 200ms ease;
+
+  &.is-off {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .windrose-mood-vignette {
+    transition: none;
+  }
+}

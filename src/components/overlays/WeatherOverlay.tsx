@@ -36,6 +36,7 @@ import {
   useLiveOverlayTransform
 } from '../../hooks/canvas/useLiveOverlayTransform';
 import { Z_INDEX } from '../../core/dmtConstants';
+import { useMoodFilterStyle } from '../mapcanvas/MoodLayer';
 
 /** Ground cover shown as a sheen, each 0..1 (0 = none) */
 export interface WeatherGroundVisual {
@@ -242,6 +243,11 @@ const WeatherOverlay = ({
   // Mid-gesture pan/zoom ticks rewrite the group transform imperatively
   useLiveOverlayTransform({ groupRef: worldGroupRef, canvasRef, geometry: geo, northDirection, viewController });
 
+  // The weather tint and ground sheen are map content: they take the map's
+  // mood filter. This SVG is a sibling outside the filtered content group, so
+  // its tint group carries the filter itself; the badges stay unfiltered
+  const moodFilter = useMoodFilterStyle();
+
   if (areas.length === 0 || !geo || !mapData?.viewState || !canvasRef?.current) {
     return null;
   }
@@ -265,9 +271,10 @@ const WeatherOverlay = ({
   const zoom = viewState.zoom > 0 ? viewState.zoom : 1;
 
   return (
+    // One below CANVAS_OVERLAY: under MapCanvas's mood vignette and feedback group
     <svg
       className="windrose-weather-overlay"
-      style={{ zIndex: Z_INDEX.CANVAS_OVERLAY }}
+      style={{ zIndex: Z_INDEX.CANVAS_OVERLAY - 1 }}
     >
       <defs>
         {texturedKinds.map(kind => renderPattern(kind, patternId(kind), unit))}
@@ -293,7 +300,7 @@ const WeatherOverlay = ({
             })}
           </mask>
         )}
-        <g mask={labels.length > 0 ? `url(#${patternId('labels')})` : undefined}>
+        <g mask={labels.length > 0 ? `url(#${patternId('labels')})` : undefined} style={{ filter: moodFilter }}>
           {areas.map(area => {
             const tint = getWeatherTint(area.visual);
             const snow = area.ground?.snow ?? 0;

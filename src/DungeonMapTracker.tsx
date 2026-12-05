@@ -44,6 +44,7 @@ import { useKeyboardShortcuts } from './hooks/interactions/useKeyboardShortcuts'
 import { usePlayerFogClear } from './hooks/interactions/usePlayerFogClear';
 import { useUILayout } from './hooks/state/useUILayout';
 import { WeatherProvider } from './context/WeatherContext';
+import { MoodProvider } from './context/MoodContext';
 import { useFloatingPanels } from './hooks/state/useFloatingPanels';
 import { usePanelState } from './hooks/state/usePanelState';
 import { useViewControls } from './hooks/state/useViewControls';
@@ -731,8 +732,12 @@ const DungeonMapTracker = ({ mapId = 'default-map', mapName = '', mapType = 'gri
 
   // Main render. WeatherProvider: the one weather store for this map
   // instance (toolbars, panels, layers, measure tool, settings modal).
+  // MoodProvider: the map's mood store, at the same reach (mood layer,
+  // weather overlay, export from the settings modal); it writes
+  // through the active-level updater so a commit lands on the shown level.
   return (
     <WeatherProvider mapId={mapId} rootMapData={rootMapData} subHexPath={subHexPath}>
+      <MoodProvider rootMapData={rootMapData} subHexPath={subHexPath} updateMapData={updateMapData} instanceId={instanceId}>
       <div
         ref={setContainerEl}
         // A press in this view comes before any edit made here: pick up another
@@ -1026,6 +1031,7 @@ const DungeonMapTracker = ({ mapId = 'default-map', mapName = '', mapType = 'gri
             both code-block and full-pane paths (same component). */}
         {onboarding === 'pending' && <OnboardingSurvey />}
       </div>
+      </MoodProvider>
     </WeatherProvider>
   );
 };
