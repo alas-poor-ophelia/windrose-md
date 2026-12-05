@@ -161,6 +161,13 @@ function round1(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
+/** Minutes under an hour; a trip shorter than a minute is not "1 min" */
+function formatMinutes(minutes: number): string {
+  if (minutes <= 0) return '0 min';
+  if (minutes < 0.5) return 'under 1 min';
+  return `${Math.round(minutes)} min`;
+}
+
 /**
  * Format a travel time for display, with sensible precision at all
  * magnitudes. With an allowance, times render as whole days + remainder
@@ -174,7 +181,7 @@ function formatTravelTime(time: TravelTime, allowance: TravelAllowance | null): 
       return `${days} ${days === 1 ? 'day' : 'days'}`;
     }
     if (time.amount < 1) {
-      return `${Math.max(1, Math.round(time.amount * 60))} min`;
+      return formatMinutes(time.amount * 60);
     }
     return `${round1(time.amount)} h`;
   }
@@ -190,7 +197,7 @@ function formatTravelTime(time: TravelTime, allowance: TravelAllowance | null): 
 
   if (wholeDays === 0) {
     const hours = time.base === 'days' ? time.amount * hoursPerDay : time.amount;
-    if (hours < 1) return `${Math.max(1, Math.round(hours * 60))} min`;
+    if (hours < 1) return formatMinutes(hours * 60);
     return `${round1(hours)} h`;
   }
   if (remainderHours === 0) {

@@ -210,14 +210,16 @@ const useDistanceMeasurement = (
   }, [waypoints.length, segmentDistances, previewDistance]);
 
   const formattedTotal = useMemo((): string | null => {
-    if (totalDistance === null) return null;
+    // A lone first waypoint has measured nothing yet: no "0 cells (0 ft)"
+    if (totalDistance === null || (waypoints.length < 2 && previewDistance === 0)) return null;
     return formatDistance(
       totalDistance,
       distanceSettings.distancePerCell,
       distanceSettings.distanceUnit,
-      distanceSettings.displayFormat
+      distanceSettings.displayFormat,
+      mapType
     );
-  }, [totalDistance, distanceSettings]);
+  }, [totalDistance, waypoints.length, previewDistance, distanceSettings, mapType]);
 
   /**
    * True Euclidean ("as the crow flies") running total, preview included —
@@ -244,9 +246,10 @@ const useDistanceMeasurement = (
       d,
       distanceSettings.distancePerCell,
       distanceSettings.distanceUnit,
-      distanceSettings.displayFormat
+      distanceSettings.displayFormat,
+      mapType
     ));
-  }, [segmentDistances, distanceSettings]);
+  }, [segmentDistances, distanceSettings, mapType]);
 
   return {
     waypoints,

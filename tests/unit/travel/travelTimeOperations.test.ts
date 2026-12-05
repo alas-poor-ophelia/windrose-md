@@ -154,6 +154,9 @@ describe("travelTimeOperations", () => {
 
     it("formats sub-hour times as minutes", () => {
       expect(formatTravelTime(time(0.5, "hours"), null)).toBe("30 min");
+      // A 20-second dash is not "1 min", and nothing is not a minute either
+      expect(formatTravelTime(time(20 / 3600, "hours"), null)).toBe("under 1 min");
+      expect(formatTravelTime(time(0, "hours"), null)).toBe("0 min");
     });
 
     it("formats hours with one decimal", () => {

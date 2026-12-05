@@ -20,6 +20,14 @@ describe("distanceOperations", () => {
   // ===========================================================================
 
   describe("formatDistance", () => {
+    it("counts hexes on hex maps and drops a unit that repeats the cell", () => {
+      expect(formatDistance(5, 6, "mi", "both", "hex")).toBe("5 hexes (30 mi)");
+      expect(formatDistance(1, 6, "mi", "cells", "hex")).toBe("1 hex");
+      expect(formatDistance(5, 1, "hex", "both", "hex")).toBe("5 hexes");
+      // A hex unit worth 12 mi per cell is not a repeat
+      expect(formatDistance(5, 12, "hex", "both", "hex")).toBe("5 hexes (60 hex)");
+    });
+
     describe("cells format", () => {
       it("formats single cell", () => {
         expect(formatDistance(1, 5, "ft", "cells")).toBe("1 cell");

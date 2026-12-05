@@ -40,13 +40,15 @@ export interface ResolvedDistanceSettings {
  * @param distancePerCell - Real-world units per cell
  * @param unit - Unit string (e.g., 'ft', 'mi', 'm', 'km')
  * @param displayFormat - 'cells' | 'units' | 'both'
+ * @param mapType - names the cell: 'hex' maps count hexes, grid maps cells
  * @returns Formatted distance string
  */
 function formatDistance(
   cellDistance: number,
   distancePerCell: number,
   unit: string,
-  displayFormat: DistanceDisplayFormat
+  displayFormat: DistanceDisplayFormat,
+  mapType: MapType = 'grid'
 ): string {
   const totalDistance = cellDistance * distancePerCell;
   
@@ -58,8 +60,12 @@ function formatDistance(
     ? totalDistance 
     : Math.round(totalDistance * 10) / 10;
   
-  const cellLabel = roundedCells === 1 ? 'cell' : 'cells';
+  const isHex = mapType === 'hex';
+  const cellLabel = roundedCells === 1 ? (isHex ? 'hex' : 'cell') : (isHex ? 'hexes' : 'cells');
   const unitDisplay = unit || '';
+  // A map whose unit IS the cell ("hex", 1 per hex) would read "5 hexes (5 hex)"
+  const unitIsTheCell = distancePerCell === 1 &&
+    ['hex', 'hexes', 'cell', 'cells', 'square', 'squares'].includes(unitDisplay.trim().toLowerCase());
   
   switch (displayFormat) {
     case 'cells':
@@ -68,6 +74,7 @@ function formatDistance(
       return `${roundedDistance} ${unitDisplay}`.trim();
     case 'both':
     default:
+      if (unitIsTheCell) return `${roundedCells} ${cellLabel}`;
       // Deliberately not assertNever: a stale or hand-edited persisted
       // displayFormat must fall back to 'both' rather than throw in the UI.
       if (unitDisplay) {
