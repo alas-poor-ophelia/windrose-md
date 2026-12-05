@@ -137,6 +137,19 @@ function useUILayout({
     container.classList.toggle('windrose-expanded', isExpanded);
     container.classList.toggle('windrose-animating', isAnimating);
 
+    // Mark the note views and callouts around an expanded map (see
+    // scss/_layout.scss): a class instead of a :has() selector, which the
+    // store scan rejects.
+    const hosts: HTMLElement[] = [];
+    if (isExpanded || isAnimating) {
+      for (let el = container.parentElement; el; el = el.parentElement) {
+        if (el.matches('.callout, .markdown-preview-view, .markdown-source-view')) {
+          el.classList.add('windrose-holds-expanded');
+          hosts.push(el);
+        }
+      }
+    }
+
     if (cmEmbedBlock) {
       cmEmbedBlock.classList.add('windrose-cm-parent');
       cmEmbedBlock.classList.toggle('windrose-cm-expanded', isExpanded);
@@ -151,6 +164,12 @@ function useUILayout({
 
     return () => {
       container.classList.remove('windrose-expanded', 'windrose-animating');
+      // Another map in the same note may still be expanded.
+      for (const el of hosts) {
+        if (el.querySelector('.windrose-expanded, .windrose-animating') === null) {
+          el.classList.remove('windrose-holds-expanded');
+        }
+      }
       if (cmEmbedBlock) {
         cmEmbedBlock.classList.remove('windrose-cm-parent', 'windrose-cm-expanded', 'windrose-cm-animating');
         if (!cmEmbedBlock.hasAttribute('contenteditable')) {

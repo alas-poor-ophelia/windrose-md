@@ -42,10 +42,10 @@
     "eslint": "^9.17.0",
     "eslint-plugin-obsidianmd": "0.4.1",
     "eslint-plugin-react-hooks": "^5.1.0",
-    "happy-dom": "^20.8.9",
+    "happy-dom": "^21.0.4",
     "interactjs": "^1.10.27",
     "knip": "^6.41.0",
-    "minimatch": "^10.2.6",
+    "minimatch": "^11.0.10",
     "obsidian": "^1.14.4",
     "obsidian-testing-framework": "0.1.6",
     "obsidian-typings": "5.22.0",
@@ -54,7 +54,7 @@
     "preact": "^10.28.2",
     "sass": "^1.105.1",
     "typescript": "^5.7.0",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   },
   "keywords": [
     "obsidian",
@@ -67,7 +67,7 @@
     "@tanstack/virtual-core": "^3.17.0",
     "fflate": "^0.8.3"
   },
-  "//overrides": "electron is the E2E chassis only (obsidian-testing-framework runs the installed Obsidian app.asar on the npm electron via Playwright; Obsidian itself ships on the 39 line) and is held at the first line the advisory scan accepts. brace-expansion is deliberately NOT overridden: minimatch 3.x/8.x/9.x (eslint, glob, asar) can only load the 1.x/2.x lines, and the patched 1.1.12+/2.0.2+ releases are advisory-clean, so each minimatch resolves its own compatible copy. Security pins for transitive dev/test tooling flagged by the Obsidian store dependency scan. None of these ship in main.js (esbuild externalizes obsidian/electron/codemirror; the mermaid subtree comes from obsidian-typings for type annotations only and is never imported at runtime). preact is the sole runtime-bundled package and is pinned separately in devDependencies.",
+  "//overrides": "electron is the E2E chassis only (obsidian-testing-framework runs the installed Obsidian app.asar on the npm electron via Playwright; Obsidian itself ships on the 39 line) and is held at the first line the advisory scan accepts. brace-expansion is deliberately NOT overridden: minimatch 3.x/8.x/9.x (eslint, glob, asar) can only load the 1.x/2.x lines, and the patched 1.1.12+/2.0.2+ releases are advisory-clean, so each minimatch resolves its own compatible copy. Security pins for transitive dev/test tooling flagged by the Obsidian store dependency scan. None of these ship in main.js (esbuild externalizes obsidian/electron/codemirror; the mermaid subtree comes from obsidian-typings for type annotations only and is never imported at runtime). preact is the sole runtime-bundled package and is pinned separately in devDependencies. The nested minimatch overrides move only the consumers on minimatch 8-10 (no patched release on those lines) to 11; eslint's minimatch 3 is unaffected and stays. asar's glob is forced to 14 because obsidian-testing-framework declares asar but never imports it. Neither package loads under these pins today: require('asar') throws with glob 14 (it promisifies the glob export), and eslint-plugin-json-schema-validator's no-invalid rule calls minimatch.default, which minimatch 11 lacks. Drop the asar override if anything starts requiring asar, and the json-schema-validator override if a lint config enables that plugin.",
   "overrides": {
     "esbuild": "^0.28.1",
     "electron": "^41.10.3",
@@ -78,13 +78,28 @@
     "qs": "^6.15.2",
     "postcss": "^8.5.28",
     "rollup": "^4.59.0",
-    "ws": "^8.21.0",
+    "ws": "^8.23.1",
     "tmp": "^0.2.6",
     "yaml": "^2.8.3",
     "js-yaml": "^4.3.1",
     "flatted": "^3.4.2",
-    "fast-uri": "^3.1.8",
-    "moment": "^2.31.0"
+    "fast-uri": "^3.1.9",
+    "moment": "^2.31.0",
+    "cross-spawn": "^7.1.2",
+    "undici": "^7.30.1",
+    "vite": "^7.3.8",
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "^11.0.10"
+    },
+    "eslint-plugin-n": {
+      "minimatch": "^11.0.10"
+    },
+    "eslint-plugin-json-schema-validator": {
+      "minimatch": "^11.0.10"
+    },
+    "asar": {
+      "glob": "^14.0.7"
+    }
   },
   "resolutions": {
     "mermaid": "^11.16.0",
@@ -94,12 +109,12 @@
     "qs": "^6.15.2",
     "postcss": "^8.5.28",
     "rollup": "^4.59.0",
-    "ws": "^8.21.0",
+    "ws": "^8.23.1",
     "tmp": "^0.2.6",
     "yaml": "^2.8.3",
     "js-yaml": "^4.3.1",
     "flatted": "^3.4.2",
-    "fast-uri": "^3.1.8",
+    "fast-uri": "^3.1.9",
     "moment": "^2.31.0"
   },
   "//patchedDependencies": "obsidian-testing-framework is patched by bun's native patchedDependencies (applied at install, hash recorded in bun.lock). patch-package was removed because its find-yarn-workspace-root > micromatch > braces chain carries GHSA-vfj7-8cjw-p6xm, which has no patched braces release. Edit the patch with `bun patch obsidian-testing-framework` / `bun patch --commit`, or hand-edit it (paths are relative to the package root).",

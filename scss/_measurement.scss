@@ -394,7 +394,7 @@
     display: grid;
     grid-template-columns: auto 16px minmax(0, 1fr) auto auto;
     align-items: center;
-    column-gap: 6px;
+    gap: 0 6px;
     min-height: 18px;
   }
 

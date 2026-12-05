@@ -341,26 +341,20 @@ const AlmanacPanel = ({ areaId, onAreaChange, active = true }: AlmanacPanelProps
       {/* Readings */}
       {shown != null && classification != null && (
         <dl className="windrose-almanac-facts">
-          <div>
-            <dt><Icon icon="lucide-thermometer" size={12} />Feels like</dt>
-            <dd>{formatTemperature(classification.feelsLike.current ?? classification.feelsLike.mean, units)}</dd>
-          </div>
-          <div>
-            <dt><Icon icon="lucide-wind" size={12} />Wind</dt>
-            <dd>
-              <span className="windrose-almanac-beaufort" aria-label={`Force ${classification.beaufort}`}>{classification.beaufort}</span>
-              {classification.beaufortLabel}{classification.beaufort > 0 ? ` from ${classification.compass}` : ''}
-            </dd>
-          </div>
-          <div>
-            <dt><Icon icon="lucide-eye" size={12} />Visibility</dt>
-            <dd>{sentence(classification.visibility)}</dd>
-          </div>
+          <dt><Icon icon="lucide-thermometer" size={12} />Feels like</dt>
+          <dd>{formatTemperature(classification.feelsLike.current ?? classification.feelsLike.mean, units)}</dd>
+          <dt><Icon icon="lucide-wind" size={12} />Wind</dt>
+          <dd>
+            <span className="windrose-almanac-beaufort" aria-label={`Force ${classification.beaufort}`}>{classification.beaufort}</span>
+            {classification.beaufortLabel}{classification.beaufort > 0 ? ` from ${classification.compass}` : ''}
+          </dd>
+          <dt><Icon icon="lucide-eye" size={12} />Visibility</dt>
+          <dd>{sentence(classification.visibility)}</dd>
           {groundLine != null && (
-            <div>
+            <>
               <dt><Icon icon="lucide-mountain-snow" size={12} />Ground</dt>
               <dd>{groundLine}</dd>
-            </div>
+            </>
           )}
         </dl>
       )}

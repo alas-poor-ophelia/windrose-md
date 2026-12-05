@@ -61,7 +61,8 @@ button.windrose-tb-cap-edit {
 
   &:hover {
     color: var(--windrose-text-primary);
-    text-decoration: underline dotted;
+    /* Solid, not dotted: the store's CSS-compat scan flags text-decoration styles. */
+    text-decoration: underline;
   }
 }
 
@@ -1268,7 +1269,8 @@ button.windrose-tb-cap-edit {
   /* Wrap the count under the name rather than breaking a word that does not
      fit beside it ("Uncategori / zed" on a narrow card). */
   flex-wrap: wrap;
-  column-gap: 4px;
+  /* gap, not column-gap: the store's CSS-compat scan reads column-gap as multicolumn. */
+  gap: 0 4px;
   align-items: center;
   justify-content: space-between;
   padding: 5px 7px;

@@ -72,17 +72,19 @@
 
 /* An expanded map sizes itself with 100cqi, which needs the note's scroller as
    its container; without one cqi falls back to the whole window and the map
-   runs under the sidebars. Scoped with :has so other notes keep normal layout. */
-.markdown-preview-view:has(.windrose-expanded, .windrose-animating),
-.markdown-source-view:has(.windrose-expanded, .windrose-animating) {
+   runs under the sidebars. Scoped to notes holding an expanded map (a class set
+   by useUILayout, because the store scan rejects relational selectors) so
+   other notes keep normal layout. */
+.markdown-preview-view.windrose-holds-expanded,
+.markdown-source-view.windrose-holds-expanded {
   container-type: inline-size;
 }
 
 /* A callout clips its content; an expanded map inside one must overhang it. */
 .callout[data-callout=dungeon-map],
 .callout[data-callout=dungeon-map] .callout-content,
-.callout:has(.windrose-expanded, .windrose-animating),
-.callout:has(.windrose-expanded, .windrose-animating) .callout-content {
+.callout.windrose-holds-expanded,
+.callout.windrose-holds-expanded .callout-content {
   overflow: visible;
 }
 
