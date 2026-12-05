@@ -13,6 +13,8 @@ export default defineConfig({
   test: {
     // Unit tests - standalone, no Obsidian
     include: ["tests/unit/**/*.test.ts"],
+    // Obsidian's DOM augmentations (targetNode, instanceOf, setCssProps)
+    setupFiles: ["tests/unit/setup/obsidianDomAugmentations.ts"],
     // Fast timeout for unit tests
     testTimeout: 5000,
     hookTimeout: 5000,

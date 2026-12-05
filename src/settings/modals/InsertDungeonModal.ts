@@ -409,7 +409,7 @@ class InsertDungeonModal extends Modal {
       this.distancePerCell = parseInt((e.target as HTMLInputElement).value) || 5;
     });
 
-    distRow.createSpan({ text: 'per cell. Unit:' });
+    distRow.createSpan({ text: 'Per cell. Unit:' });
 
     const unitInput = distRow.createEl('input', {
       type: 'text',

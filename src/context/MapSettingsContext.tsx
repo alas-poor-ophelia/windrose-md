@@ -576,8 +576,8 @@ const MapSettingsProvider: FunctionComponent<MapSettingsProviderProps> = ({
     if (!state.activeColorPicker) return undefined;
 
     const handleClickOutside = (e: MouseEvent | TouchEvent): void => {
-      if (!(e.target instanceof Element)) return;
-      const target = e.target;
+      const target = e.targetNode;
+      if (target?.instanceOf(Element) !== true) return;
       const pickerEl = target.closest('.windrose-color-picker');
       const buttonEl = target.closest('.windrose-color-button');
       const modalEl = target.closest('.windrose-settings-modal');

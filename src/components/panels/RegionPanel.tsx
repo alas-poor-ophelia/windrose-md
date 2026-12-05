@@ -7,7 +7,7 @@
  */
 
 import type { Region } from '#types/core/map.types';
-import type { VNode } from 'preact';
+import type { TargetedMouseEvent, VNode } from 'preact';
 
 import { useMemo } from 'preact/hooks';
 import { Menu } from 'obsidian';
@@ -51,19 +51,19 @@ const RegionPanel = ({
     onRegionsChange(updated);
   };
 
-  const handleRegionClick = (regionId: string, e: MouseEvent): void => {
+  const handleRegionClick = (regionId: string, e: TargetedMouseEvent<HTMLButtonElement>): void => {
     // Dispatch on the document that owns this panel (popout-safe).
-    const doc = e.currentTarget instanceof Node ? (e.currentTarget.ownerDocument ?? activeDocument) : activeDocument;
+    const doc = e.currentTarget.ownerDocument;
     doc.dispatchEvent(new CustomEvent('windrose:center-on-region', {
       detail: { regionId, instanceId }
     }));
   };
 
   // The row's own menu; without it the right-click reaches the note editor's.
-  const handleRegionContextMenu = (region: Region, e: MouseEvent): void => {
+  const handleRegionContextMenu = (region: Region, e: TargetedMouseEvent<HTMLButtonElement>): void => {
     e.preventDefault();
     e.stopPropagation();
-    const doc = e.currentTarget instanceof Node ? (e.currentTarget.ownerDocument ?? activeDocument) : activeDocument;
+    const doc = e.currentTarget.ownerDocument;
     const menu = new Menu();
     menu.addItem(item => item
       .setTitle(`Edit region: ${region.name}`)

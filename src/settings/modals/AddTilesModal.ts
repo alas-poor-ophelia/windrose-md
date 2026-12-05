@@ -694,7 +694,7 @@ class AddTilesModal extends Modal {
     }
 
     const renameRow = row.createDiv({ cls: 'windrose-wz-rename' });
-    renameRow.createSpan({ cls: 'windrose-wz-cap', text: 'tag name' });
+    renameRow.createSpan({ cls: 'windrose-wz-cap', text: 'Tag name' });
     const renameInput = renameRow.createEl('input', {
       type: 'text',
       attr: { spellcheck: 'false' },
@@ -814,7 +814,6 @@ class AddTilesModal extends Modal {
 
     const progress = body.createDiv({ cls: 'windrose-wz-progress' });
     const progressBar = progress.createEl('progress', { attr: { max: '100', value: '0' } });
-    progressBar.setCssStyles({ width: '100%' });
     const status = progress.createEl('p', { text: 'Preparing…' });
 
     try {
@@ -928,7 +927,6 @@ class AddTilesModal extends Modal {
 
     const progress = body.createDiv({ cls: 'windrose-wz-progress' });
     const progressBar = progress.createEl('progress', { attr: { max: '100', value: '5' } });
-    progressBar.setCssStyles({ width: '100%' });
     const status = progress.createEl('p', { text: 'Adding the tile set…' });
 
     try {

@@ -211,7 +211,7 @@ function useRegionTools(options: RegionToolsOptions): UseRegionToolsResult {
   /** Start a paint stroke: the rest of the drag repeats this press's add or remove. */
   const beginPaintDrag = (e: PointerEvent, adding: boolean, key: string): void => {
     paintDragRef.current = { adding, lastKey: key };
-    const doc = e.target instanceof Node ? (e.target.ownerDocument ?? activeDocument) : activeDocument;
+    const doc = e.targetNode?.ownerDocument ?? activeDocument;
     const onUp = (): void => {
       doc.removeEventListener('pointerup', onUp);
       doc.removeEventListener('pointercancel', onUp);
@@ -227,7 +227,7 @@ function useRegionTools(options: RegionToolsOptions): UseRegionToolsResult {
     if (world) {
       const hitRegion = checkLabelHit(world.worldX, world.worldY);
       if (hitRegion) {
-        labelDragDocRef.current = e.target instanceof Node ? e.target.ownerDocument : null;
+        labelDragDocRef.current = e.targetNode?.ownerDocument ?? null;
         setDraggingLabelRegionId(hitRegion.id);
         labelDragStartRef.current = { worldX: world.worldX, worldY: world.worldY };
         e.preventDefault();
@@ -277,7 +277,7 @@ function useRegionTools(options: RegionToolsOptions): UseRegionToolsResult {
     // Check for label drag first
     const hitRegion = checkLabelHit(world.worldX, world.worldY);
     if (hitRegion) {
-      labelDragDocRef.current = e.target instanceof Node ? e.target.ownerDocument : null;
+      labelDragDocRef.current = e.targetNode?.ownerDocument ?? null;
       setDraggingLabelRegionId(hitRegion.id);
       labelDragStartRef.current = { worldX: world.worldX, worldY: world.worldY };
       e.preventDefault();

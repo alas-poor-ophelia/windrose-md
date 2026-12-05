@@ -191,7 +191,8 @@ const MeasurementLayer = ({
       if (!shouldHandleMapKey(e, canvasRef.current)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       // Enter on a focused control (readout buttons, selects) activates it
-      if (e.key === 'Enter' && e.target instanceof Element && e.target.closest('button, select, a[href], [role="button"]') != null) return;
+      const target = e.targetNode;
+      if (e.key === 'Enter' && target?.instanceOf(Element) === true && target.closest('button, select, a[href], [role="button"]') != null) return;
       if (e.key === 'Backspace') {
         removeLastWaypoint();
         e.preventDefault();

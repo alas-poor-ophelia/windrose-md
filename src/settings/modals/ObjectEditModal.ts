@@ -482,11 +482,10 @@ class ObjectEditModal extends Modal {
         cls: 'windrose-image-preview-label'
       });
       // Try to show the image preview
-      const imgPreview = previewContainer.createEl('img', {
+      previewContainer.createEl('img', {
         cls: 'windrose-image-preview-img',
         attr: { src: this.app.vault.adapter.getResourcePath(this.imagePath) }
       });
-      imgPreview.setCssStyles({ maxWidth: '100px', maxHeight: '100px' });
     }
   }
 

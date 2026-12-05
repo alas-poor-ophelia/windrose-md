@@ -694,19 +694,6 @@ function shortcutRow(tab: SettingsTabThis, action: ShortcutAction): SettingGroup
         text: formatKeyLabel(currentKey),
         cls: 'windrose-kbd-key'
       });
-      kbdEl.setCssStyles({
-        cursor: 'pointer',
-        padding: '2px 8px',
-        border: '1px solid var(--background-modifier-border)',
-        borderRadius: '4px',
-        fontFamily: 'var(--font-monospace)',
-        fontSize: '0.85em',
-        minWidth: '24px',
-        textAlign: 'center',
-        display: 'inline-block',
-        background: 'var(--background-secondary)'
-      });
-
       // The 1.13 settings window is a popout with its own window object —
       // key capture must listen there, not on the plugin's main window.
       const captureWin = kbdEl.ownerDocument.defaultView ?? window;
@@ -720,11 +707,11 @@ function shortcutRow(tab: SettingsTabThis, action: ShortcutAction): SettingGroup
         if (isCapturing) return;
         isCapturing = true;
         kbdEl.textContent = 'Press a key…';
-        kbdEl.setCssStyles({ color: 'var(--text-accent)', borderColor: 'var(--text-accent)' });
+        kbdEl.addClass('is-capturing');
 
         const stopCapture = (shownKey: string): void => {
           kbdEl.textContent = formatKeyLabel(shownKey);
-          kbdEl.setCssStyles({ color: '', borderColor: 'var(--background-modifier-border)' });
+          kbdEl.removeClass('is-capturing');
           isCapturing = false;
           captureWin.removeEventListener('keydown', captureHandler, true);
           activeHandler = null;

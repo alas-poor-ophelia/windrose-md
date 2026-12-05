@@ -26,7 +26,8 @@ function useKeyboardShortcuts({
     if (!isFocused || !mapData) return undefined;
 
     const handler = (e: KeyboardEvent): void => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      const target = e.targetNode;
+      if (target?.instanceOf(HTMLInputElement) === true || target?.instanceOf(HTMLTextAreaElement) === true) return;
       const key = e.key;
       const mod = e.ctrlKey || e.metaKey;
 

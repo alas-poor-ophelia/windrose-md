@@ -67,7 +67,8 @@ const AnchoredPopup = ({
     const doc = root?.ownerDocument ?? activeDocument;
     const win = doc.defaultView ?? activeWindow;
     const onPointerDown = (e: PointerEvent): void => {
-      if (rootRef.current != null && e.target instanceof Node && !rootRef.current.contains(e.target)) {
+      const target = e.targetNode;
+      if (rootRef.current != null && target != null && !rootRef.current.contains(target)) {
         onClose();
       }
     };

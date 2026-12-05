@@ -482,7 +482,8 @@ const ToolPalette = ({
 
   useEffect((): (() => void) | undefined => {
     const handleKeyDown = (e: KeyboardEvent): void => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      const target = e.targetNode;
+      if (target?.instanceOf(HTMLInputElement) === true || target?.instanceOf(HTMLTextAreaElement) === true) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       // isFocused only tracks the pointer over the canvas. Also take the key
       // when the pointer is on this map's toolbar or drawers (just after

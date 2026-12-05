@@ -111,24 +111,16 @@ export class DungeonEssenceVisualizer {
     };
 
     // Create canvas
-    this.canvas = activeWindow.createEl('canvas');
-    this.canvas.setCssStyles({ display: 'block', width: '100%' });
+    this.canvas = activeWindow.createEl('canvas', { cls: 'windrose-dungeon-visualizer-canvas' });
     this.container.appendChild(this.canvas);
 
     // Create stamp overlay container
-    this.stampOverlay = activeWindow.createDiv();
-    this.stampOverlay.setCssStyles({
-      position: 'absolute',
-      pointerEvents: 'none',
-      opacity: '0',
-      filter: 'saturate(0.4)',
-      transition: 'opacity 0.3s ease'
-    });
+    this.stampOverlay = activeWindow.createDiv({ cls: 'windrose-dungeon-visualizer-stamp' });
     // Parse as SVG (not HTML) so filters/namespaced elements survive, and avoid
     // the innerHTML sink. Content is a static developer-authored template.
     const stampSvg = new DOMParser().parseFromString(this.getWindroseSVG(), 'image/svg+xml').documentElement;
     this.stampOverlay.appendChild(stampSvg);
-    this.container.setCssStyles({ position: 'relative' });
+    this.container.addClass('windrose-dungeon-visualizer-host');
     this.container.appendChild(this.stampOverlay);
 
     this.ctx = this.canvas.getContext('2d');
@@ -277,7 +269,7 @@ export class DungeonEssenceVisualizer {
 
   stop(): void {
     if (this.animationId != null) {
-      cancelAnimationFrame(this.animationId);
+      window.cancelAnimationFrame(this.animationId);
       this.animationId = null;
     }
     this.hideStamp();
@@ -459,22 +451,15 @@ export class DungeonEssenceVisualizer {
   // === Stamp Control ===
 
   showStamp(screenX: number, screenY: number): void {
-    this.stampOverlay.setCssStyles({
-      left: screenX + 'px',
-      top: screenY + 'px',
-      transform: 'translate(-50%, -50%)',
-      animation: 'none'
-    });
+    this.stampOverlay.removeClass('is-stamped');
+    this.stampOverlay.setCssProps({ left: screenX + 'px', top: screenY + 'px' });
     // Trigger reflow
     void this.stampOverlay.offsetHeight;
-    this.stampOverlay.setCssStyles({
-      animation: 'windrose-windrose-stamp 0.35s ease-out forwards',
-      opacity: '0.75'
-    });
+    this.stampOverlay.addClass('is-stamped');
   }
 
   hideStamp(): void {
-    this.stampOverlay.setCssStyles({ opacity: '0', animation: 'none' });
+    this.stampOverlay.removeClass('is-stamped');
   }
 
   // === Rendering ===

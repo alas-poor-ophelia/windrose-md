@@ -99,7 +99,7 @@ const useCanvasRenderer: UseCanvasRenderer = (canvasRef, fogCanvasRef, mapData, 
   // static-layer settle timer and its callback for this canvas.
   useEffect(() => () => {
     if (rafIdRef.current != null) {
-      cancelAnimationFrame(rafIdRef.current);
+      window.cancelAnimationFrame(rafIdRef.current);
       rafIdRef.current = null;
     }
     if (settleCanvasRef.current != null) {

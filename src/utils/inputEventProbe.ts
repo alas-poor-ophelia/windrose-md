@@ -153,7 +153,7 @@ async function recordInputEventProbe(app: App): Promise<void> {
       },
       gestureEventSupport: {
         windowHasGestureEvent: typeof (window as unknown as { GestureEvent?: unknown }).GestureEvent !== 'undefined',
-        onGestureStartInBody: 'ongesturestart' in document.body,
+        onGestureStartInBody: 'ongesturestart' in activeDocument.body,
       },
       visualViewport: {
         scaleStart: vvScaleStart,

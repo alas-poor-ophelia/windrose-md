@@ -249,7 +249,7 @@ const ColorPicker = ({
     const doc = pickerRef.current?.ownerDocument ?? activeDocument;
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape') return;
-      const target = e.target instanceof Node ? e.target : null;
+      const target = e.targetNode;
       const map = (anchorRef?.current ?? pickerRef.current)?.closest('.windrose-container');
       const ours = target == null || target === doc.body ||
         pickerRef.current?.contains(target) === true || map?.contains(target) === true;

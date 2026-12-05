@@ -364,7 +364,7 @@ async function recordPerfTelemetry(app: App, durationMs = 60000): Promise<void> 
     rafId = window.requestAnimationFrame(heartbeat);
   };
   rafId = window.requestAnimationFrame(heartbeat);
-  restorers.push(() => cancelAnimationFrame(rafId));
+  restorers.push(() => window.cancelAnimationFrame(rafId));
 
   // ---- per-second sampler ----
   const guard = <T,>(fn: () => T): T | null => {

@@ -149,7 +149,7 @@ interface CMViewModule {
 function registerEditorExtension(plugin: Plugin): void {
   try {
 
-    // eslint-disable-next-line @typescript-eslint/no-require-imports, import/no-extraneous-dependencies, no-undef -- @codemirror/view is provided by Obsidian at runtime
+    // eslint-disable-next-line import/no-extraneous-dependencies -- @codemirror/view is provided by Obsidian at runtime
     const cmView = require('@codemirror/view') as CMViewModule | undefined;
     if (cmView?.EditorView == null) return;
 

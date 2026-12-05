@@ -39,7 +39,9 @@ const nonShippedNodeRulesOff = {
   "@typescript-eslint/no-require-imports": "off",
   "no-undef": "off", // tsc (with @types/node) covers undefined symbols here
   "@typescript-eslint/no-explicit-any": "off",
-  "no-console": "off"
+  "no-console": "off",
+  // fetch and friends: requestUrl exists only inside Obsidian
+  "no-restricted-globals": "off"
 };
 
 export default [
@@ -280,6 +282,8 @@ export default [
       "types/generated/**",
       "tests/fixtures/**",
       ".claude/**",
+      // Amp agent scratch (scripts, copies of src) under .amp/in
+      ".amp/**",
       ".wt/**",
       "internal/**",
       // R&D spikes: standalone prototypes, never shipped. They live outside every

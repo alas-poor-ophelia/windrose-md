@@ -101,8 +101,8 @@ function useVisibleCanvasArea(ref: RefObject<Element>, active: boolean): AreaRec
 
   useLayoutEffect(() => {
     const el = active ? ref.current : null;
-    const container = el instanceof HTMLElement ? el.offsetParent : el?.parentElement;
-    if (!(container instanceof HTMLElement)) {
+    const container = el?.instanceOf(HTMLElement) === true ? el.offsetParent : el?.parentElement;
+    if (container?.instanceOf(HTMLElement) !== true) {
       setArea(null);
       return undefined;
     }

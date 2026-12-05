@@ -452,6 +452,10 @@
 
   .windrose-wz-progress {
     padding: 16px 0;
+
+    progress {
+      width: 100%;
+    }
   }
 
   .windrose-wz-done {

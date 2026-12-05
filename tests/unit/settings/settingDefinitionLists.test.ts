@@ -125,13 +125,13 @@ describe('buildTilesetSections', () => {
     expect((list.items ?? [])).toHaveLength(3);
     confirmModal.answer = false;
     list.onDelete?.(1);
-    await vi.waitFor(() => expect(confirmModal.messages.at(-1)).toContain('b/two'));
+    await vi.waitFor(() => expect(confirmModal.messages[confirmModal.messages.length - 1]).toContain('b/two'));
     await Promise.resolve();
     expect(tab.plugin.settings.tilesetFolders).toEqual(['a/one', 'b/two', 'c/three']);
     confirmModal.answer = true;
     list.onDelete?.(1);
     await vi.waitFor(() => expect(tab.plugin.settings.tilesetFolders).toEqual(['a/one', 'c/three']));
-    expect(confirmModal.messages.at(-1)).toContain('stay in the vault');
+    expect(confirmModal.messages[confirmModal.messages.length - 1]).toContain('stay in the vault');
     expect(tab.plugin.settings).toBeDefined();
     expect(tab.plugin.saveSettings).toHaveBeenCalled();
     expect(tab.settingsChanged).toBe(true);

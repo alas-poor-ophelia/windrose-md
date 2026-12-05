@@ -82,7 +82,7 @@ function show(linkEl: HTMLElement, href: string, parsed: DeepLinkData): void {
   const left = Math.min(Math.max(8, rect.left), viewportW - estWidth - 8);
   let top = rect.bottom + 8;
   if (top + estHeight > viewportH - 8) top = Math.max(8, rect.top - estHeight - 8);
-  popoverEl.setCssStyles({ position: 'fixed', zIndex: 'var(--layer-popover)', left: `${left}px`, top: `${top}px` });
+  popoverEl.setCssProps({ left: `${left}px`, top: `${top}px` });
 
   const host = popoverEl.createDiv({ cls: 'windrose-hover-preview-host' });
   popoverEl.addEventListener('mouseenter', cancelHide);

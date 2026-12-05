@@ -67,10 +67,11 @@ function wrapperOf(anchor: Element): Element {
 function isKeyForMap(e: KeyboardEvent, anchor: Element | null | undefined): boolean {
   if (anchor == null) return false;
   const wrapper = wrapperOf(anchor);
-  if (e.target instanceof Node && wrapper.contains(e.target)) return true;
+  const target = e.targetNode;
+  if (target != null && wrapper.contains(target)) return true;
   // Focus inside ANOTHER map claims the key for that map; hover must not let
   // this one act too.
-  if (e.target instanceof Element && e.target.closest(MAP_FOCUS_WRAPPER_SELECTOR) != null) return false;
+  if (target?.instanceOf(Element) === true && target.closest(MAP_FOCUS_WRAPPER_SELECTOR) != null) return false;
   return wrapper.matches(':hover');
 }
 

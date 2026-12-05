@@ -117,7 +117,7 @@ describe('compactExistingBundle', () => {
     expect(progress.filter(p => p.startsWith('encoding'))).toEqual(['encoding:1/3', 'encoding:2/3', 'encoding:3/3']);
     expect(progress.filter(p => p.startsWith('verifying'))).toEqual(['verifying:1/3', 'verifying:2/3', 'verifying:3/3']);
     expect(progress.filter(p => p.startsWith('retiring')).length).toBeGreaterThan(1);
-    expect(progress.at(-1)?.startsWith('retiring')).toBe(true);
+    expect(progress[progress.length - 1]?.startsWith('retiring')).toBe(true);
 
     // One compact segment serves everything; ids and keys are verbatim.
     const segs = reg.getBundleSegments(FOLDER);

@@ -3941,6 +3941,13 @@ button:is(.windrose-tb-iconbtn,
   border: 1px solid var(--windrose-border-primary);
 }
 
+.windrose-tile-spine-chip-canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 3px;
+}
+
 /* When the full panel is showing, the spine layer is behind but invisible
    (the panel covers it). When collapsed, only spine is interactive. */
 .windrose-tile-drawer.is-collapsed .windrose-tile-spine-layer {
@@ -7020,6 +7027,11 @@ input.windrose-color-input-as-button {
   paint-order: stroke fill;
 }
 
+/* Preview text; font size, family, color and opacity are set from code */
+.windrose-tle-preview-text {
+  line-height: normal;
+}
+
 .windrose-native-color-swatches {
   margin-top: 8px;
 }
@@ -9050,6 +9062,54 @@ body {
   display: block;
 }
 
+/* DungeonEssenceVisualizer: its host, canvas and the stamp overlay
+   (left/top are set per stamp from code) */
+.windrose-dungeon-visualizer-host {
+  position: relative;
+}
+
+.windrose-dungeon-visualizer-canvas {
+  display: block;
+  width: 100%;
+}
+
+.windrose-dungeon-visualizer-stamp {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  filter: saturate(0.4);
+  transition: opacity 0.3s ease;
+  transform: translate(-50%, -50%);
+}
+.windrose-dungeon-visualizer-stamp.is-stamped {
+  animation: windrose-stamp 0.35s ease-out forwards;
+  opacity: 0.75;
+}
+
+/* Shortcut key chip in the Keyboard shortcuts settings */
+.windrose-kbd-container .windrose-kbd-key {
+  cursor: pointer;
+  padding: 2px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  font-family: var(--font-monospace);
+  font-size: 0.85em;
+  min-width: 24px;
+  text-align: center;
+  display: inline-block;
+  background: var(--background-secondary);
+}
+.windrose-kbd-container .windrose-kbd-key.is-capturing {
+  color: var(--text-accent);
+  border-color: var(--text-accent);
+}
+
+/* Image preview in the object edit modal */
+.windrose-image-preview-img {
+  max-width: 100px;
+  max-height: 100px;
+}
+
 .windrose-dungeon-title-overlay {
   text-wrap: balance;
   position: absolute;
@@ -9073,7 +9133,7 @@ body {
 }
 
 /* Stamp animation for visualizer */
-@keyframes dmt-windrose-stamp {
+@keyframes windrose-stamp {
   0% {
     transform: translate(-50%, -50%) scale(1.6) rotate(-18deg);
     opacity: 0;
@@ -10146,6 +10206,9 @@ input.windrose-ladder-number {
 .windrose-add-tiles-modal .windrose-wz-progress {
   padding: 16px 0;
 }
+.windrose-add-tiles-modal .windrose-wz-progress progress {
+  width: 100%;
+}
 .windrose-add-tiles-modal .windrose-wz-done {
   color: var(--color-green);
 }
@@ -10446,6 +10509,11 @@ input.windrose-ladder-number {
 }
 .windrose-hover-preview-popover {
   padding: 6px;
+}
+.windrose-hover-preview-popover.popover {
+  /* left/top are set from code; doubled class so it wins over Obsidian's .popover */
+  position: fixed;
+  z-index: var(--layer-popover);
 }
 .windrose-hover-preview-host {
   display: flex;

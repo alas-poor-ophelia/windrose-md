@@ -176,7 +176,7 @@ function SpineRibbon({ depth, onDepthChange, hidden, onToggleHide, tileCounts, o
     el.innerHTML = '';
     if (selectedTileThumb) {
       const canvas = selectedTileThumb.cloneNode(true) as HTMLCanvasElement;
-      canvas.setCssStyles({ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '3px' });
+      canvas.addClass('windrose-tile-spine-chip-canvas');
       el.appendChild(canvas);
     }
   }, [selectedTileThumb]);
@@ -303,7 +303,7 @@ function DrawerDock({
     if (!onWidthChange) return;
     e.preventDefault();
     // The resize handle's ownerDocument is the window that owns this map (popout-safe).
-    const doc = e.target instanceof Node ? (e.target.ownerDocument ?? activeDocument) : activeDocument;
+    const doc = e.targetNode?.ownerDocument ?? activeDocument;
     dragRef.current = { startX: e.clientX, startWidth: drawerWidth, doc };
     setResizing(true);
   }, [drawerWidth, onWidthChange]);

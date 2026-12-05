@@ -233,6 +233,11 @@
   }
 }
 
+/* Preview text; font size, family, color and opacity are set from code */
+.windrose-tle-preview-text {
+  line-height: normal;
+}
+
 .windrose-native-color-swatches {
   margin-top: 8px;
 }

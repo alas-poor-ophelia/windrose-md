@@ -234,7 +234,7 @@ export default class WindrosePlugin extends Plugin {
 
       if (mapId === '') {
         el.createDiv({
-          text: 'Windrose: this map block has no "id" line. Add one, or create a new block with the "Insert map" command.',
+          text: 'Windrose: this map block has no ID line. Add one, or create a new block with the "insert map" command.',
           cls: 'windrose-error'
         });
         return;

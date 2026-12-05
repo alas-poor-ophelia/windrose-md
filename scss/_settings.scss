@@ -566,6 +566,56 @@
   display: block;
 }
 
+/* DungeonEssenceVisualizer: its host, canvas and the stamp overlay
+   (left/top are set per stamp from code) */
+.windrose-dungeon-visualizer-host {
+  position: relative;
+}
+
+.windrose-dungeon-visualizer-canvas {
+  display: block;
+  width: 100%;
+}
+
+.windrose-dungeon-visualizer-stamp {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  filter: saturate(0.4);
+  transition: opacity 0.3s ease;
+  transform: translate(-50%, -50%);
+
+  &.is-stamped {
+    animation: windrose-stamp 0.35s ease-out forwards;
+    opacity: 0.75;
+  }
+}
+
+/* Shortcut key chip in the Keyboard shortcuts settings */
+.windrose-kbd-container .windrose-kbd-key {
+  cursor: pointer;
+  padding: 2px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  font-family: var(--font-monospace);
+  font-size: 0.85em;
+  min-width: 24px;
+  text-align: center;
+  display: inline-block;
+  background: var(--background-secondary);
+
+  &.is-capturing {
+    color: var(--text-accent);
+    border-color: var(--text-accent);
+  }
+}
+
+/* Image preview in the object edit modal */
+.windrose-image-preview-img {
+  max-width: 100px;
+  max-height: 100px;
+}
+
 .windrose-dungeon-title-overlay {
   text-wrap: balance;
   position: absolute;
@@ -589,7 +639,7 @@
 }
 
 /* Stamp animation for visualizer */
-@keyframes dmt-windrose-stamp {
+@keyframes windrose-stamp {
   0% {
     transform: translate(-50%, -50%) scale(1.6) rotate(-18deg);
     opacity: 0;

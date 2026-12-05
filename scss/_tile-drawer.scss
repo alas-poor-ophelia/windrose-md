@@ -426,6 +426,13 @@ button:is(
   border: 1px solid var(--windrose-border-primary);
 }
 
+.windrose-tile-spine-chip-canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 3px;
+}
+
 /* When the full panel is showing, the spine layer is behind but invisible
    (the panel covers it). When collapsed, only spine is interactive. */
 .windrose-tile-drawer.is-collapsed {

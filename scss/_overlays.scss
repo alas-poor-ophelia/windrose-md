@@ -14,6 +14,12 @@
     padding: 6px;
   }
 
+  &-popover.popover {
+    /* left/top are set from code; doubled class so it wins over Obsidian's .popover */
+    position: fixed;
+    z-index: var(--layer-popover);
+  }
+
   &-host {
     display: flex;
     align-items: center;

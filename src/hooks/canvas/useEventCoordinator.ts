@@ -861,7 +861,8 @@ const useEventCoordinator = ({
       // cursor leaves the canvas. Reacting to both ran updatePan twice per
       // physical mouse event.
       const canvas = canvasRef.current;
-      if (canvas != null && e.target instanceof Node && canvas.contains(e.target)) return;
+      const target = e.targetNode;
+      if (canvas != null && target != null && canvas.contains(target)) return;
       const panZoomHandlers = getHandlers('panZoom');
       if (panZoomHandlers?.isPanning === true && panZoomHandlers?.updatePan != null) {
         panZoomHandlers.updatePan(e.clientX, e.clientY);
