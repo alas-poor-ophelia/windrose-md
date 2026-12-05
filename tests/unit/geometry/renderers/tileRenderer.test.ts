@@ -19,6 +19,7 @@ import {
   pyramidBlurImage,
   tileOrientationAdaptation,
 } from "../../../../src/geometry/renderers/tileRenderer";
+import { planTileArtRect } from "../../../../src/geometry/renderers/computeTileDrawPlan";
 
 import type { TileAssignment, TilesetDef } from '#types/tiles/tile.types';
 
@@ -1425,6 +1426,55 @@ describe('tiles at depth: hexagon clip (kgc.6)', () => {
         getCachedImage: () => img, canvasWidth: 800, canvasHeight: 600, clipToHex: true, deepRoots: new Set(['-1,0']),
       });
       expect(paths).toEqual([hexClipPathString(0, 0, 32, 'flat'), hexClipPathString(100, 100, 32, 'flat')]);
+    });
+  });
+  describe('planTileArtRect (per-tile sizing)', () => {
+    const tile = (): TileAssignment => ({ col: 0, row: 0, tilesetId: 'ts', tileId: 't' });
+
+    it('draws Dungeondraft objects at 256 px per cell with their own aspect, not the tileset box', () => {
+      // EA Sea & Sky: the tileset box came from Cannon_01_a (246x467); a
+      // 214x2539 bow sprit must still be ~10 cells long and keep its aspect.
+      const ts = { source: 'folder', id: 'ts', name: 'EA', folderPath: '/ea', origin: 'dungeondraft',
+        tileWidth: 246, tileHeight: 467, hexHeight: 246, overflowTop: 221, overflowBottom: 0, tiles: [] } as TilesetDef;
+      const sprit = planTileArtRect(tile(), ts, undefined, 214, 2539, 'grid', 32, 1, 100, 100);
+      expect(sprit.drawHeight).toBeCloseTo(2539 / 256 * 32, 3);
+      expect(sprit.drawWidth / sprit.drawHeight).toBeCloseTo(214 / 2539, 5);
+      const capstan = planTileArtRect(tile(), ts, { defaultSpanW: 3, defaultSpanH: 3 }, 657, 657, 'grid', 32, 1, 0, 0);
+      expect(capstan.drawWidth).toBeCloseTo(capstan.drawHeight, 5);
+      // Centered on its 3x3 footprint.
+      expect(capstan.drawX + capstan.drawWidth / 2).toBeCloseTo(32, 5);
+      // The pack's px-per-cell override rescales.
+      const halfRes = planTileArtRect(tile(), { ...ts, pixelsPerCell: 128 }, undefined, 214, 2539, 'grid', 32, 1, 0, 0);
+      expect(halfRes.drawHeight).toBeCloseTo(sprit.drawHeight * 2, 3);
+      // A footprint set by hand (6x6, not the predicted 3x3) sizes the art to it.
+      const bigger = planTileArtRect({ ...tile(), spanW: 6, spanH: 6 }, ts, undefined, 657, 657, 'grid', 32, 1, 0, 0);
+      expect(bigger.drawWidth).toBeCloseTo(6 * 32, 3);
+      expect(bigger.drawHeight).toBeCloseTo(6 * 32, 3);
+    });
+
+    it('fits the padded hex family to the cell and draws the pack\'s other art at the same scale', () => {
+      const ts = { source: 'folder', id: 'ts', name: '2MT', folderPath: '/2mt', origin: 'dungeondraft',
+        tileWidth: 795, tileHeight: 691, hexWidth: 402, hexHeight: 402 * SQRT3 / 2, overflowTop: 120, overflowBottom: 0,
+        artOrientation: 'flat', tiles: [] } as TilesetDef;
+      const hex = planTileArtRect(tile(), ts, undefined, 795, 691, 'flat', 80, 1, 400, 300);
+      expect(hex.drawWidth * 402 / 795).toBeCloseTo(160, 3);
+      // On a square grid the hexagon is not squashed: uniform scale, face = cell width.
+      const onGrid = planTileArtRect(tile(), ts, undefined, 795, 691, 'grid', 32, 1, 0, 0);
+      expect(onGrid.drawWidth / onGrid.drawHeight).toBeCloseTo(795 / 691, 5);
+      expect(onGrid.drawWidth * 402 / 795).toBeCloseTo(32, 3);
+      // A 119x143 banner keeps its aspect at the hexagon's px-per-cell scale.
+      const banner = planTileArtRect(tile(), ts, undefined, 119, 143, 'flat', 80, 1, 400, 300);
+      expect(banner.drawWidth).toBeCloseTo(119 * 160 / 402, 3);
+      expect(banner.drawHeight).toBeCloseTo(143 * 160 / 402, 3);
+      // The tileset's art scale moves the pack's other art with the family.
+      const scaled = planTileArtRect(tile(), { ...ts, artScale: 1.1 }, undefined, 119, 143, 'flat', 80, 1, 400, 300);
+      expect(scaled.drawWidth).toBeCloseTo(banner.drawWidth * 1.1, 3);
+      // A taller hex variant keeps the family's padding under its face, so the
+      // face seats on the cell center instead of the image center.
+      const unit = 160 / 402;
+      const faceToBottom = 691 - 120 - (402 * SQRT3 / 2) / 2;
+      const tall = planTileArtRect(tile(), ts, { hexArt: 'flat' }, 795, 900, 'flat', 80, 1, 400, 300);
+      expect(tall.drawY + tall.drawHeight).toBeCloseTo(300 + faceToBottom * unit, 3);
     });
   });
 });

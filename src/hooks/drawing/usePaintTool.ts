@@ -31,6 +31,9 @@ import { getActiveLayer, getActiveBoardLayers, authoredCells } from '../../persi
 import { guardDepthWrite, depthBudgetBytesOf, type DepthWriteContext, type DepthWriteRefusal } from '../../persistence/depthAuthoring';
 import { withCellPainted, withCellErased, showDepthRefusal, drawnObjectAt } from '../../drawing/depthCellOps';
 import { findTileHitInLayers } from '../../assets/tileFootprint';
+import type { TileLayerHit } from '../../assets/tileFootprint';
+import { tileArtWorldRect, artRectContains } from '../../geometry/renderers/computeTileDrawPlan';
+import { getTileMetadataForRender } from '../../persistence/tileMetadata';
 import { distanceToWallPath } from '../../drawing/wallPathOperations';
 import { distancePointToPolyline } from '../../geometry/strokes/terrainStrokeGeometry';
 
@@ -97,6 +100,35 @@ interface UsePaintToolResult {
   setProcessedCells: (v: Set<string> | ((prev: Set<string>) => Set<string>)) => void;
   setProcessedEdges: (v: Set<string> | ((prev: Set<string>) => Set<string>)) => void;
   setIsDrawing: (v: boolean) => void;
+}
+
+/**
+ * Topmost root tile whose DRAWN art covers a world point (art can reach well
+ * past its anchor cell: tall props, natural-size Dungeondraft objects, hex
+ * overflow). Same layer order as findTileHitInLayers; last-drawn wins.
+ */
+function tileArtHitAt(
+  layers: readonly MapLayer[],
+  mapData: MapData,
+  geometry: ExtendedGeometry,
+  worldX: number,
+  worldY: number,
+): TileLayerHit | null {
+  const tilesets = mapData.tilesets ?? [];
+  if (tilesets.length === 0) return null;
+  const meta = getTileMetadataForRender();
+  for (let i = layers.length - 1; i >= 0; i--) {
+    const tiles = layers[i].tiles ?? [];
+    for (let j = tiles.length - 1; j >= 0; j--) {
+      const t = tiles[j];
+      if ((t.homeLevel ?? 0) !== 0) continue;
+      // Opaque bounds only: padded art (a hex face in a wide transparent
+      // canvas) must not swallow clicks on empty neighbouring cells.
+      const rect = tileArtWorldRect(t, tilesets, meta, geometry, true);
+      if (rect != null && artRectContains(rect, t.rotation ?? 0, worldX, worldY)) return { layer: layers[i], index: j };
+    }
+  }
+  return null;
 }
 
 function usePaintTool({
@@ -347,45 +379,49 @@ function usePaintTool({
         // overlay before fill) — otherwise only the armed band could be erased.
         // Hidden layers are excluded, except the active one: erasing into a
         // layer you hid yourself is long-standing behaviour.
+        const searchLayers = getActiveBoardLayers(mapData)
+          .filter(l => l.visible !== false || l.id === activeLayer.id);
+        // Removes one tile hit; true when it was erased.
+        const eraseTileHit = (hit: TileLayerHit): boolean => {
+          if (onTilesChange == null) return false;
+          const layerTiles = hit.layer.tiles ?? [];
+          const nextTiles = layerTiles.filter((_: TileAssignment, i: number) => i !== hit.index);
+          if (hit.layer.id === activeLayer.id) {
+            strokeInitialTilesRef.current ??= [...layerTiles];
+            onTilesChange(nextTiles, isBatchedStroke);
+            return true;
+          } else if (onLayerSelect != null) {
+            // Cross-stratum: history stacks are per layer and undo restores
+            // into the ACTIVE layer, so arm the owning layer through the real
+            // select handler FIRST (it saves the outgoing stack and restores
+            // the incoming one), then commit. handleTilesChange's functional
+            // updater then sees the owning layer as active and snapshots the
+            // erase into that layer's stack.
+            //
+            // The erase is committed immediately rather than batched into the
+            // stroke, and every stroke snapshot is re-armed against the newly
+            // active layer so stopDrawing cannot commit an old layer's array
+            // into the new one. Anything this stroke already did to the
+            // outgoing layer keeps its data but loses its pending undo entry:
+            // it cannot be flushed here, because saveCurrentLayerHistory reads
+            // the history state from a closure that a same-tick write has not
+            // updated yet, so the entry would be cached away and dropped.
+            onLayerSelect(hit.layer.id);
+            onTilesChange(nextTiles, false);
+            strokeInitialStateRef.current = isBatchedStroke ? [...hit.layer.cells] : null;
+            strokeInitialEdgesRef.current = null;
+            strokeInitialCurvesRef.current = null;
+            strokeInitialTilesRef.current = null;
+            strokeInitialWallPathsRef.current = null;
+            strokeInitialTerrainStrokesRef.current = null;
+            return true;
+          }
+          return false;
+        };
         let tileErased = false;
         if (onTilesChange != null) {
-          const searchLayers = getActiveBoardLayers(mapData)
-            .filter(l => l.visible !== false || l.id === activeLayer.id);
           const hit = findTileHitInLayers(searchLayers, coordX, coordY, 0);
-          if (hit != null) {
-            const layerTiles = hit.layer.tiles ?? [];
-            const nextTiles = layerTiles.filter((_: TileAssignment, i: number) => i !== hit.index);
-            if (hit.layer.id === activeLayer.id) {
-              strokeInitialTilesRef.current ??= [...layerTiles];
-              onTilesChange(nextTiles, isBatchedStroke);
-              tileErased = true;
-            } else if (onLayerSelect != null) {
-              // Cross-stratum: history stacks are per layer and undo restores
-              // into the ACTIVE layer, so arm the owning layer through the real
-              // select handler FIRST (it saves the outgoing stack and restores
-              // the incoming one), then commit. handleTilesChange's functional
-              // updater then sees the owning layer as active and snapshots the
-              // erase into that layer's stack.
-              //
-              // The erase is committed immediately rather than batched into the
-              // stroke, and every stroke snapshot is re-armed against the newly
-              // active layer so stopDrawing cannot commit an old layer's array
-              // into the new one. Anything this stroke already did to the
-              // outgoing layer keeps its data but loses its pending undo entry:
-              // it cannot be flushed here, because saveCurrentLayerHistory reads
-              // the history state from a closure that a same-tick write has not
-              // updated yet, so the entry would be cached away and dropped.
-              onLayerSelect(hit.layer.id);
-              onTilesChange(nextTiles, false);
-              strokeInitialStateRef.current = isBatchedStroke ? [...hit.layer.cells] : null;
-              strokeInitialEdgesRef.current = null;
-              strokeInitialCurvesRef.current = null;
-              strokeInitialTilesRef.current = null;
-              strokeInitialWallPathsRef.current = null;
-              strokeInitialTerrainStrokesRef.current = null;
-              tileErased = true;
-            }
-          }
+          if (hit != null) tileErased = eraseTileHit(hit);
         }
         // Wall/path strips: a click inside a strip's corridor erases the whole
         // polyline (last-drawn wins). Same corridor as wall-edit selection.
@@ -436,15 +472,24 @@ function usePaintTool({
         // Terrain strokes last: their capsule hit area is broad, so precision
         // targets (tiles, walls, curves, cells) win first. A hit deletes the
         // whole stroke — matching the brush tool's Alt+drag whole-stroke erase.
+        let strokeErased = false;
         if (!curveErased && !cellErased && onTerrainStrokesChange != null && worldCoords != null) {
           const strokes = activeLayer.terrainStrokes ?? [];
           for (let i = strokes.length - 1; i >= 0; i--) {
             if (distancePointToPolyline(worldCoords.worldX, worldCoords.worldY, strokes[i].points) <= strokes[i].radius) {
               strokeInitialTerrainStrokesRef.current ??= [...strokes];
               onTerrainStrokesChange(strokes.filter((_: TerrainStroke, j: number) => j !== i), isBatchedStroke);
+              strokeErased = true;
               break;
             }
           }
+        }
+        // Tile art reaching past its own cell (tall props, natural-size
+        // Dungeondraft objects) is erased only when nothing under the pointer
+        // was: paint, walls and curves beneath a large object win.
+        if (!curveErased && !cellErased && !strokeErased && onTilesChange != null && worldCoords != null) {
+          const artHit = tileArtHitAt(searchLayers, mapData, geometry, worldCoords.worldX, worldCoords.worldY);
+          if (artHit != null) eraseTileHit(artHit);
         }
         }
       }

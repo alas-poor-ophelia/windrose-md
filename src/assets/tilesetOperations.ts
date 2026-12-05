@@ -11,6 +11,7 @@ import type { PluginSettings } from '#types/settings/settings.types';
 import type { App } from 'obsidian';
 import { scanTilesetFolder } from './tilesetScan';
 import { probeFirstTileImage } from './tileArtAnalysis';
+import { ensureTileMetadataLoaded } from '../persistence/tileMetadata';
 
 /** Generate a deterministic tileset ID from folder path */
 function generateTilesetId(folderPath?: string): string {
@@ -116,6 +117,9 @@ async function buildTilesetsFromSettings(
   const installedPacks = settings.installedContentPacks ?? [];
   const tilesets: TilesetDef[] = [];
   let scanFailed = false;
+  // Per-tile detection signals (image sizes, hex verdicts) steer the probe to
+  // the art the tileset geometry should be measured on.
+  const metadata = folders.length > 0 ? await ensureTileMetadataLoaded(app).catch(() => ({})) : {};
   for (const folder of folders) {
     try {
       const parts = folder.split('/');
@@ -123,7 +127,7 @@ async function buildTilesetsFromSettings(
       const name = packName ?? (parts[parts.length - 1] || folder);
 
       const tiles = await scanTilesetFolder(app, folder);
-      const dims = await probeFirstTileImage(app, tiles);
+      const dims = await probeFirstTileImage(app, tiles, metadata);
       const options = dims
         ? {
             tileWidth: dims.width,

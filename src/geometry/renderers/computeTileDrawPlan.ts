@@ -6,10 +6,13 @@
  * No canvas access. Split out of tileRenderer.ts.
  */
 
-import type { TileAssignment, TilesetDef, FolderTileset, TileMetadataStore } from '#types/tiles/tile.types';
+import type { TileAssignment, TilesetDef, FolderTileset, TileMetadataStore, TileMetadataEntry } from '#types/tiles/tile.types';
 import type { TerrainStroke } from '#types/core/terrainstroke.types';
 
 import { resolveTileEntryIndexed } from '../../assets/tilesetOperations';
+import { resolveTileRender, DEFAULT_STAMP_THRESHOLD, DEFAULT_MIN_STAMP_SCALE } from '../../assets/tileRenderResolution';
+import { effectiveSpan } from '../../assets/tileFootprint';
+import { DEFAULT_PIXELS_PER_CELL, predictSpan } from '../../assets/spanPredictor';
 
 interface TileGeometry {
   hexToWorld: (q: number, r: number) => { worldX: number; worldY: number };
@@ -138,9 +141,12 @@ function calculateTileDrawRect(
 
   // Independent scale factors:
   // hexWidth (the measured art hexagon, when the art is padded inside a larger
-  // image) or tileWidth maps to hex width, hexHeight maps to hex height
+  // image) or tileWidth maps to hex width, hexHeight maps to hex height.
+  // On a square grid cell, measured hex art scales uniformly (width-fit): a
+  // per-axis fit would squash the hexagon. On hex cells the two factors
+  // already agree (hexHeight is derived from hexWidth).
   const scaleX = hexScreenWidth / (tileset.hexWidth ?? tileset.tileWidth) * artScale;
-  const scaleY = hexScreenHeight / hexHeight * artScale;
+  const scaleY = isGrid && tileset.hexWidth != null ? scaleX : hexScreenHeight / hexHeight * artScale;
 
   const effectiveFit = fitMode ?? tileset.fitMode ?? 'fill';
 
@@ -190,6 +196,238 @@ function tileOrientationAdaptation(
   return { sizeOrientation: artOrientation, rotationDeg: artOrientation === 'pointy' ? 30 : -30 };
 }
 
+/**
+ * Source px that span one cell width when a tile draws at its own size, or
+ * undefined for tilesets that fit every tile into its cell (legacy mapping).
+ * Padded hex art: the measured hexagon IS one cell, so the pack's other art
+ * (banners, icons) keeps the same scale. Dungeondraft packs: the pack's
+ * authoring resolution (256 px per grid cell unless overridden).
+ */
+function tileArtPxPerCell(tileset: TilesetDef): number | undefined {
+  if (tileset.hexWidth != null) return tileset.hexWidth;
+  if (tileset.origin === 'dungeondraft') return tileset.pixelsPerCell ?? DEFAULT_PIXELS_PER_CELL;
+  return undefined;
+}
+
+interface TileArtRect {
+  drawX: number;
+  drawY: number;
+  drawWidth: number;
+  drawHeight: number;
+  /** Footprint center the rect is placed on; rotation and flip pivot here. */
+  centerX: number;
+  centerY: number;
+  /** Art-orientation adaptation (±30°) to compose with the tile's rotation. */
+  adaptRotationDeg: number;
+  /** Drawn at the image's own size (not fitted to its cell), so the art can
+   *  reach well past its footprint. */
+  natural: boolean;
+}
+
+/**
+ * Where one placed tile's art lands, before rotation/flip. Pure and linear in
+ * (anchor, zoom): pass screen coords and the view zoom for drawing, or world
+ * coords and zoom 1 for hit-testing and export bounds.
+ *
+ * Each tile keeps its own aspect ratio unless it belongs to the tileset's
+ * reference family (the images the tileset geometry was measured on) or the
+ * placement / tileset asks for an explicit fit:
+ *   - padded hex family → its measured hexagon fills the cell
+ *   - other art of a hex or Dungeondraft tileset → natural size at the
+ *     tileset's px-per-cell scale, centered on its footprint
+ *   - anything else → the legacy cell fit, with small images drawn as stamps
+ *
+ * @param natW/natH the image's natural size (metadata srcW/srcH when no image is loaded)
+ */
+function planTileArtRect(
+  tile: TileAssignment,
+  tileset: TilesetDef,
+  meta: TileMetadataEntry | undefined,
+  natW: number,
+  natH: number,
+  orientation: string,
+  hexSize: number,
+  zoom: number,
+  anchorX: number,
+  anchorY: number,
+): TileArtRect {
+  const isGrid = orientation !== 'flat' && orientation !== 'pointy';
+  const cellScreenW = isGrid ? hexSize * zoom : orientation === 'flat' ? 2 * hexSize * zoom : SQRT3 * hexSize * zoom;
+  const cellScreenH = isGrid ? hexSize * zoom : orientation === 'flat' ? SQRT3 * hexSize * zoom : 2 * hexSize * zoom;
+
+  // Multi-cell footprint (grid, snapped tiles only). The rect is sized to the
+  // UNROTATED span and centered on the footprint center derived from the
+  // EFFECTIVE (rotation-swapped) span; rotating it about that center fills the
+  // swapped cell box. 1x1 / hex / freeform tiles stay on the anchor center.
+  const resolved = resolveTileRender(tile, meta, tileset);
+  const spanW = isGrid && tile.freeform !== true ? resolved.spanW : 1;
+  const spanH = isGrid && tile.freeform !== true ? resolved.spanH : 1;
+  const eff = spanW > 1 || spanH > 1
+    ? effectiveSpan({ spanW, spanH, rotation: tile.rotation })
+    : { spanW, spanH };
+  const centerX = anchorX + ((eff.spanW - 1) / 2) * cellScreenW;
+  const centerY = anchorY + ((eff.spanH - 1) / 2) * cellScreenH;
+  const scale = tile.scale ?? 1;
+
+  const pxPerCell = tileArtPxPerCell(tileset);
+  const isReferenceFamily = tileset.hexWidth != null && natW === tileset.tileWidth && natH === tileset.tileHeight;
+  if (pxPerCell != null && !isReferenceFamily && resolved.renderMode !== 'region' &&
+      (tile.fitMode ?? tileset.fitMode) == null && natW > 0 && natH > 0) {
+    // Hex-pack art shares the reference family's frame (orientation-adapted
+    // on hex maps); Dungeondraft art is measured against the plain cell.
+    const adaptFrame = tileset.hexWidth != null
+      ? tileOrientationAdaptation(orientation, tileset.artOrientation).rotationDeg !== 0
+      : false;
+    const cellFrame = adaptFrame ? cellScreenH : cellScreenW;
+    if (tileset.hexWidth != null) {
+      // Hex pack: the tileset's art scale and nudge move the whole pack with
+      // its measured family.
+      const unit = cellFrame / pxPerCell * (tileset.artScale ?? 1) * scale;
+      const drawWidth = natW * unit;
+      const drawHeight = natH * unit;
+      const artLift = (tileset.artOffsetY ?? 0) * zoom;
+      // Hex art of another size (a taller mountain) keeps the reference
+      // family's padding below its face, so it seats on the cell like the
+      // family does; other art (banners, icons) centers on the cell.
+      const folder = isFolderTileset(tileset) ? tileset : null;
+      const refFaceToBottom = folder != null
+        ? tileset.tileHeight - (folder.overflowTop ?? 0) - (folder.hexHeight ?? tileset.tileHeight) / 2
+        : null;
+      const drawY = meta?.hexArt != null && refFaceToBottom != null
+        ? centerY + refFaceToBottom * unit - drawHeight - artLift
+        : centerY - drawHeight / 2 - artLift;
+      return { drawX: centerX - drawWidth / 2, drawY, drawWidth, drawHeight, centerX, centerY, adaptRotationDeg: 0, natural: true };
+    }
+    let unit = cellFrame / pxPerCell * scale;
+    // A footprint the user set (Organize, or a placement) that differs from
+    // the one natural size predicts: fit the art into it, keeping its aspect.
+    const predicted = predictSpan(natW, natH, pxPerCell);
+    if ((spanW > 1 || spanH > 1) && (spanW !== predicted.spanW || spanH !== predicted.spanH)) {
+      unit = Math.min(cellScreenW * spanW / natW, cellScreenH * spanH / natH) * scale;
+    }
+    const drawWidth = natW * unit;
+    const drawHeight = natH * unit;
+    return { drawX: centerX - drawWidth / 2, drawY: centerY - drawHeight / 2, drawWidth, drawHeight, centerX, centerY, adaptRotationDeg: 0, natural: true };
+  }
+
+  // Art-orientation adaptation (hex maps only): mismatched hexagonal art is
+  // sized in its own orientation's frame — the transpose of the cell bbox —
+  // then rotated ±30° about the cell center by the caller.
+  const adapt = tileOrientationAdaptation(orientation, tileset.artOrientation);
+  const cellW = (adapt.rotationDeg !== 0 ? cellScreenH : cellScreenW) * spanW;
+  const cellH = (adapt.rotationDeg !== 0 ? cellScreenW : cellScreenH) * spanH;
+
+  // Stamp auto-detect for mixed tilesets: an image much smaller than the
+  // tileset's declared size is a stamp/object, scaled relative to the
+  // tileset's coordinate space so a 55px stamp in a 256px tileset stays small.
+  const hexHeight = isFolderTileset(tileset) ? tileset.hexHeight : tileset.tileHeight;
+  if (natW > 0 && natH > 0 && tile.fitMode == null) {
+    const stampThreshold = tileset.stampThreshold ?? DEFAULT_STAMP_THRESHOLD;
+    if (natW / tileset.tileWidth < stampThreshold || natH / hexHeight < stampThreshold) {
+      const baseScale = Math.min(cellW / tileset.tileWidth, cellH / hexHeight);
+      // Stamps are at least minStampScale of the footprint's smaller dimension.
+      const minStampDim = Math.min(cellW, cellH) * (tileset.minStampScale ?? DEFAULT_MIN_STAMP_SCALE);
+      const naturalMinDim = Math.min(natW, natH) * baseScale;
+      const effectiveScale = (naturalMinDim < minStampDim ? baseScale * (minStampDim / naturalMinDim) : baseScale) * scale;
+      const drawWidth = natW * effectiveScale;
+      const drawHeight = natH * effectiveScale;
+      return { drawX: centerX - drawWidth / 2, drawY: centerY - drawHeight / 2, drawWidth, drawHeight, centerX, centerY, adaptRotationDeg: adapt.rotationDeg, natural: false };
+    }
+  }
+
+  const rect = calculateTileDrawRect(centerX, centerY, tileset, hexSize, zoom, adapt.sizeOrientation, tile.fitMode, spanW, spanH);
+  if (scale === 1) return { ...rect, centerX, centerY, adaptRotationDeg: adapt.rotationDeg, natural: false };
+  // Per-tile scale grows the fitted rect about its own center.
+  const cx = rect.drawX + rect.drawWidth / 2;
+  const cy = rect.drawY + rect.drawHeight / 2;
+  const w = rect.drawWidth * scale;
+  const h = rect.drawHeight * scale;
+  return { drawX: cx - w / 2, drawY: cy - h / 2, drawWidth: w, drawHeight: h, centerX, centerY, adaptRotationDeg: adapt.rotationDeg, natural: false };
+}
+
+/**
+ * Axis-aligned bounds of a planned rect after the tile's rotation (plus any
+ * orientation adaptation) about its footprint center. Flip does not change
+ * the bounds.
+ */
+function rotatedArtBounds(rect: TileArtRect, rotationDeg: number): { minX: number; minY: number; maxX: number; maxY: number } {
+  const total = rotationDeg + rect.adaptRotationDeg;
+  const pts: Array<[number, number]> = [
+    [rect.drawX, rect.drawY],
+    [rect.drawX + rect.drawWidth, rect.drawY],
+    [rect.drawX, rect.drawY + rect.drawHeight],
+    [rect.drawX + rect.drawWidth, rect.drawY + rect.drawHeight],
+  ];
+  const rad = (total * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const [px, py] of pts) {
+    const dx = px - rect.centerX;
+    const dy = py - rect.centerY;
+    const x = rect.centerX + dx * cos - dy * sin;
+    const y = rect.centerY + dx * sin + dy * cos;
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+/** Geometry a tile's world-space art rect is planned on (grid or hex). */
+interface TileArtGeometry {
+  type: string;
+  cellSize: number;
+  hexSize?: number;
+  orientation?: string;
+  getCellCenter(x: number, y: number): { worldX: number; worldY: number };
+}
+
+/**
+ * World-space rect of a placed tile's drawn art (zoom 1), sized from the
+ * tile's cached natural dims (metadata srcW/srcH). Null when the tile's
+ * tileset or dims are unknown; callers then fall back to the cell footprint.
+ * `opaqueOnly` shrinks the rect about its center to the image's opaque bounds
+ * (metadata opaqueW/opaqueH), for hit-testing padded art.
+ */
+function tileArtWorldRect(
+  tile: TileAssignment,
+  tilesets: TilesetDef[],
+  metaStore: TileMetadataStore,
+  geometry: TileArtGeometry,
+  opaqueOnly = false,
+): TileArtRect | null {
+  const lookup = makeEntryLookup(tilesets)(tile.tilesetId, tile.tileId);
+  if (lookup == null) return null;
+  const meta = metaStore[lookup.entry.vaultPath];
+  if (meta?.srcW == null || meta.srcH == null) return null;
+  const isHex = geometry.type === 'hex';
+  const orientation = isHex ? (geometry.orientation ?? 'flat') : 'grid';
+  const size = isHex ? (geometry.hexSize ?? geometry.cellSize) : geometry.cellSize;
+  const anchor = tile.freeform === true && tile.worldX != null && tile.worldY != null
+    ? { worldX: tile.worldX, worldY: tile.worldY }
+    : geometry.getCellCenter(tile.col, tile.row);
+  const rect = planTileArtRect(tile, lookup.tileset, meta, meta.srcW, meta.srcH, orientation, size, 1, anchor.worldX, anchor.worldY);
+  if (!opaqueOnly) return rect;
+  const fw = meta.opaqueW != null && meta.srcW > 0 ? Math.min(1, meta.opaqueW / meta.srcW) : 1;
+  const fh = meta.opaqueH != null && meta.srcH > 0 ? Math.min(1, meta.opaqueH / meta.srcH) : 1;
+  const cx = rect.drawX + rect.drawWidth / 2;
+  const cy = rect.drawY + rect.drawHeight / 2;
+  return { ...rect, drawX: cx - rect.drawWidth * fw / 2, drawY: cy - rect.drawHeight * fh / 2, drawWidth: rect.drawWidth * fw, drawHeight: rect.drawHeight * fh };
+}
+
+/** Whether a world point falls inside a tile's drawn (rotated) art rect. */
+function artRectContains(rect: TileArtRect, rotationDeg: number, x: number, y: number): boolean {
+  // Undo the rotation about the pivot, then test the axis-aligned rect.
+  const rad = (-(rotationDeg + rect.adaptRotationDeg) * Math.PI) / 180;
+  const dx = x - rect.centerX;
+  const dy = y - rect.centerY;
+  const lx = rect.centerX + dx * Math.cos(rad) - dy * Math.sin(rad);
+  const ly = rect.centerY + dx * Math.sin(rad) + dy * Math.cos(rad);
+  return lx >= rect.drawX && lx <= rect.drawX + rect.drawWidth && ly >= rect.drawY && ly <= rect.drawY + rect.drawHeight;
+}
+
 // ===========================================
 // Entry Lookup
 // ===========================================
@@ -223,5 +461,5 @@ function makeEntryLookup(tilesets: TilesetDef[]): EntryLookup {
 }
 
 
-export { SQRT3, isFolderTileset, sortTilesForRendering, calculateTileDrawRect, tileOrientationAdaptation, makeEntryLookup };
-export type { TileGeometry, TileViewState, TileRenderOptions, EntryLookup };
+export { SQRT3, isFolderTileset, sortTilesForRendering, calculateTileDrawRect, tileOrientationAdaptation, makeEntryLookup, planTileArtRect, rotatedArtBounds, tileArtWorldRect, artRectContains };
+export type { TileGeometry, TileViewState, TileRenderOptions, EntryLookup, TileArtRect, TileArtGeometry };

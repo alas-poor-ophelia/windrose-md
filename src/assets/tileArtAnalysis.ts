@@ -3,7 +3,7 @@
  * Tile image reading, alpha coverage, probing and hex-art mask analysis.
  */
 
-import type { TileEntry } from '#types/tiles/tile.types';
+import type { TileEntry, TileMetadataStore } from '#types/tiles/tile.types';
 import { isTileReadFailure, readTileBlob, readTileBytes } from './tileBytes';
 import { subscribeBundleRegistry } from './bundles/bundleRegistry';
 import type { App } from 'obsidian';
@@ -81,12 +81,41 @@ function probeCandidateOrder(tiles: TileEntry[]): TileEntry[] {
     depth(a.vaultPath) - depth(b.vaultPath) || a.vaultPath.localeCompare(b.vaultPath));
 }
 
+/** A same-size family must hold at least this fraction of a tileset to be
+ *  its reference family (the art the tileset geometry is measured on). */
+const HEX_FAMILY_MIN_SHARE = 0.25;
+
+/**
+ * The tileset's hex family from cached per-tile detection signals: the most
+ * common image size, when it holds a real share of the tileset and enough of
+ * its members classified as hexagons (same vote as the import detection pass).
+ * Probing samples this family first, so a hex pack's banners or icons that
+ * sort ahead of its hex tiles cannot become the tileset's geometry.
+ */
+function hexFamilyTiles(tiles: TileEntry[], metadata: TileMetadataStore): TileEntry[] {
+  const fams = new Map<string, { tiles: TileEntry[]; hex: number }>();
+  for (const t of tiles) {
+    const e = metadata[t.vaultPath];
+    if (e?.srcW == null || e.srcH == null) continue;
+    const key = `${e.srcW}x${e.srcH}`;
+    let f = fams.get(key);
+    if (f == null) { f = { tiles: [], hex: 0 }; fams.set(key, f); }
+    f.tiles.push(t);
+    if (e.hexArt != null) f.hex++;
+  }
+  let best: { tiles: TileEntry[]; hex: number } | undefined;
+  for (const f of fams.values()) if (best == null || f.tiles.length > best.tiles.length) best = f;
+  if (best == null || best.tiles.length < tiles.length * HEX_FAMILY_MIN_SHARE) return [];
+  if (best.hex < 2 || best.hex < best.tiles.length * 0.25) return [];
+  return best.tiles;
+}
+
 /**
  * Probe tile images to find the dominant (most common) pixel dimensions.
  * Samples up to 5 images, skipping tiny ones (< 64px), and returns
  * the most frequently occurring size plus alpha coverage for fitMode detection.
  */
-async function probeTileImages(app: App, tiles: TileEntry[]): Promise<{
+async function probeTileImages(app: App, tiles: TileEntry[], metadata: TileMetadataStore = {}): Promise<{
   width: number;
   height: number;
   alphaCoverage?: number;
@@ -105,7 +134,11 @@ async function probeTileImages(app: App, tiles: TileEntry[]): Promise<{
   // same-size siblings classify fine.
   const tilesBySize = new Map<string, TileEntry[]>();
 
-  const ordered = probeCandidateOrder(tiles);
+  // A detected hex family goes first (classified members ahead of the rest).
+  const family = probeCandidateOrder(hexFamilyTiles(tiles, metadata))
+    .sort((a, b) => Number(metadata[b.vaultPath]?.hexArt != null) - Number(metadata[a.vaultPath]?.hexArt != null));
+  const inFamily = new Set(family);
+  const ordered = [...family, ...probeCandidateOrder(tiles).filter(t => !inFamily.has(t))];
 
   for (const tile of ordered) {
     if (sizes.length >= MAX_PROBES) break;
@@ -249,10 +282,10 @@ function shareProbe<T>(key: string, probe: () => Promise<T>): Promise<T> {
   return p;
 }
 
-function probeFirstTileImage(app: App, tiles: TileEntry[]): Promise<TileProbeResult> {
-  if (tiles.length === 0) return probeTileImages(app, tiles);
+function probeFirstTileImage(app: App, tiles: TileEntry[], metadata?: TileMetadataStore): Promise<TileProbeResult> {
+  if (tiles.length === 0) return probeTileImages(app, tiles, metadata);
   const key = `${tiles.length}|${tiles[0].vaultPath}|${tiles[tiles.length - 1].vaultPath}`;
-  return shareProbe(key, () => probeTileImages(app, tiles));
+  return shareProbe(key, () => probeTileImages(app, tiles, metadata));
 }
 
 /** Alpha coverage threshold: above this → hex-filling (fill), below → stamp (contain) */
@@ -573,5 +606,5 @@ async function detectHexArtAnalysis(app: App, tile: TileEntry): Promise<HexArtAn
   }
 }
 
-export { invalidateSharedProbes, shareProbe, measureAlphaCoverage, probeCandidateOrder, probeFirstTileImage, readTileImageBinary, classifyTileArtMask, analyzeTileArtMask, detectHexArtAnalysis, fitHexCellCenterY, ALPHA_COVERAGE_THRESHOLD };
+export { hexFamilyTiles, invalidateSharedProbes, shareProbe, measureAlphaCoverage, probeCandidateOrder, probeFirstTileImage, readTileImageBinary, classifyTileArtMask, analyzeTileArtMask, detectHexArtAnalysis, fitHexCellCenterY, ALPHA_COVERAGE_THRESHOLD };
 export type { HexArtMask, HexArtAnalysis };

@@ -36,6 +36,8 @@ import { elementVisibleAt, overrideRungFor } from '../geometry/renderers/element
 import type { GeometryLadder } from '../geometry/core/createGeometryLadder';
 import { getFontCss } from '../text/fontOptions';
 import { cellsCoveredByAssignment } from '../assets/tileFootprint';
+import { tileArtWorldRect, rotatedArtBounds } from '../geometry/renderers/computeTileDrawPlan';
+import { getTileMetadataForRender } from './tileMetadata';
 import { renderCanvas } from '../hooks/canvas/useCanvasRenderer';
 import { resolveTheme } from '../core/settingsAccessor';
 
@@ -302,6 +304,27 @@ function unionBounds(a: BoundingBox | null, b: BoundingBox | null): BoundingBox 
 }
 
 /**
+ * Drawn-art bounds of root tiles: art drawn at its own size (tall props,
+ * Dungeondraft objects) or with hex overflow reaches past its cell footprint,
+ * which calculateContentBounds measures. Tiles without cached image dims
+ * contribute nothing here.
+ */
+function calculateTileArtBounds(mapData: MapData, layers: MapLayer[], geometry: ExtendedGeometry): BoundingBox | null {
+  const tilesets = mapData.tilesets ?? [];
+  if (tilesets.length === 0) return null;
+  const meta = getTileMetadataForRender();
+  const acc = new BoundsAccumulator();
+  for (const layer of layers) {
+    for (const tile of layer.tiles ?? []) {
+      if (homeLevelOf(tile) !== 0) continue;
+      const rect = tileArtWorldRect(tile, tilesets, meta, geometry);
+      if (rect !== null) acc.addBox(rotatedArtBounds(rect, tile.rotation ?? 0));
+    }
+  }
+  return acc.result();
+}
+
+/**
  * World bounds of everything an export of `layers` will draw: per-layer
  * content for each selected layer (rungs included when a `ladder` is given)
  * plus map-level overlays.
@@ -315,6 +338,7 @@ function calculateExportBounds(
 ): BoundingBox | null {
   let bounds: BoundingBox | null = null;
   for (const layer of layers) bounds = unionBounds(bounds, calculateContentBounds(layer, geometry, ladder, level));
+  bounds = unionBounds(bounds, calculateTileArtBounds(mapData, layers, geometry));
   return unionBounds(bounds, calculateMapLevelBounds(mapData, geometry));
 }
 
