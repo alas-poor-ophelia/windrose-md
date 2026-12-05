@@ -374,12 +374,23 @@ class TravelPackEditModal extends Modal {
       row.addExtraButton(btn => btn
         .setIcon('trash-2')
         .setTooltip('Remove terrain')
-        .onClick(() => {
-          const current = this.getPack();
-          if (current) this.commit(removePackItem(current, 'terrains', terrain.id), true);
-        }));
+        .onClick(() => { void this.removeTerrain(terrain.id); }));
       this.renderTerrainDetails(containerEl, terrain);
     }
+  }
+
+  /** Routes store terrain ids, so removal makes them fall back to plain speed */
+  private async removeTerrain(terrainId: string): Promise<void> {
+    const terrain = this.getPack()?.terrains.find(t => t.id === terrainId);
+    if (!terrain) return;
+    const confirmed = await new ConfirmModal(this.app, {
+      message: `Remove terrain "${terrain.name}"? Routes that use it will travel at plain speed.`,
+      confirmText: 'Remove terrain',
+      isDestructive: true,
+    }).openAndGetValue();
+    if (!confirmed) return;
+    const current = this.getPack();
+    if (current) this.commit(removePackItem(current, 'terrains', terrainId), true);
   }
 
   /**
