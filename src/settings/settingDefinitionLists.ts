@@ -370,7 +370,11 @@ function buildTravelPackSections(tab: SettingsTabThis): SettingDefinitionItem[] 
           name: 'Import from file',
           desc: 'Adds a travel pack from a JSON file, such as one exported from another vault.',
           action: () => {
-            const input = createEl('input', { type: 'file' });
+            // Settings opens in its own window (Obsidian 1.15). The input must
+            // belong to that window's document: the file dialog then returns
+            // focus there, so the confirm modal and notices (which open in
+            // activeWindow) show in Settings instead of behind it.
+            const input = tab.containerEl.win.createEl('input', { type: 'file' });
             input.accept = '.json';
             input.addEventListener('change', () => {
               const file = input.files?.[0];
