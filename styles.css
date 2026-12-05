@@ -2965,16 +2965,18 @@ input.windrose-tb-spanin:focus {
   flex-shrink: 0;
 }
 .windrose-tb-org-actions .windrose-tb-act {
-  flex: 1;
-  /* Default min-width:auto floors each button at its content width, so the
-     row can't shrink to one line and the star spills. A small explicit floor
-     lets them compress to share one line at normal widths, and only forces a
-     wrap once the drawer is genuinely too narrow (never clipping the label). */
+  /* Size each button from its label, then share the leftover space. Equal
+     widths (flex-basis 0) clipped the longer labels ("Display", "Strata")
+     while the shorter ones had room to spare. When the labels no longer fit
+     on one line the row wraps instead of clipping. */
+  flex: 1 1 auto;
   min-width: 56px;
-  padding-inline: 7px;
+  padding-inline: 6px;
 }
 .windrose-tb-org-actions .windrose-tb-act-star {
   flex: none;
+  /* Icon only: a narrower floor than the labeled buttons leaves them room. */
+  min-width: 40px;
 }
 
 /* ---- Tablet overrides ---- */
