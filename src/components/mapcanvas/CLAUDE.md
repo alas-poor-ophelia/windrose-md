@@ -30,6 +30,7 @@ MapCanvas.tsx               # Providers (MapSelection, ObjectLinking, EventHandl
 ├── RouteLayer.tsx            # Saved measurement routes (SVG, always visible)
 ├── WeatherLayer.tsx          # Weather tint, ground sheen and region badges per weather area (SVG, overlays/WeatherOverlay)
 ├── WeatherSkyLayer.tsx       # Animated weather Sky (overlay canvas, own rAF loop; engine in weather/sky, clips in weather/skyClip.ts)
+├── MoodLayer.tsx             # Mood: hidden SVG <filter> (feColorMatrix) + screen-space vignette div; useMoodFilterStyle()
 ├── AreaSelectLayer.tsx       # Multi-select rectangle
 ├── HexCoordinateLayer.tsx    # Hex coordinates (hex only)
 ├── DiagonalFillOverlay.tsx   # Diagonal fill preview/handlers
@@ -72,6 +73,14 @@ Layers do NOT read `MapSettingsContext`: that provider exists only inside the pe
 - Fog: shapes drop fogged cells; badges need the anchor unfogged and >= 50% revealed; the compass and the measure tool ask `useWeatherFog()` (fogged cells are unknown weather). Nothing weather-related may reveal a fogged cell.
 - Region name plates are drawn on the main canvas UNDER both weather surfaces: `WeatherOverlay` masks them out of the tint/sheen, `WeatherSkyLayer` clears them out of every frame (`regionLabelSpots`/`regionLabelPlateSize` in `weather/skyCells.ts` mirror the region renderer's label rule and plate size).
 - Export does not include weather: `exportOperations` re-renders the map into a fresh canvas with `renderCanvas`, which never sees the Sky canvas or the SVG overlay. Picture-frame mode is a live view, so weather shows there under the same visibility toggle as on the canvas.
+
+### Mood layer
+
+- The store is `useMoodStore()` (`context/MoodContext.tsx`, mounted in `DungeonMapTracker.tsx` beside `WeatherProvider`). Never read `mapData.mood` directly: sub-hex levels inherit, and the panel previews through the live mood.
+- `MoodLayer` owns the one `<filter id={store.filterId}>` per map. Anything that shows map content outside MapCanvas's filtered content group takes the filter itself with `style.filter = useMoodFilterStyle()` (the weather SVG's tint group does; its badges stay unfiltered); the hook returns undefined while the mood is None or switched off, so an idle map has no filter. Interaction feedback (selection, handles, hover, measure, routes, Beacons) must stay unfiltered.
+- Live values (`subscribeLive`) are written into the matrix `values` and the vignette background imperatively; do not turn them into Preact state, or every slider tick re-renders. The on/off crossfade is a 200ms rAF lerp to the identity matrix plus a CSS opacity transition (`scss/_mood-canvas.scss`), instant under reduced motion.
+- The vignette is screen-space: it spans the viewport element, outside the panned/zoomed content.
+- Export does not see the live filter: `exportOperations` applies the same matrix per pixel and draws the vignette itself (`mood/moodMatrix.ts`, `mood/moodVignette.ts`).
 
 ## Context Dependencies
 

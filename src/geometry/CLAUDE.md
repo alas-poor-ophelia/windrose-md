@@ -23,7 +23,10 @@ geometry/
 │   ├── viewportMath.ts    # Pure view math: client->canvas px, north (un)rotation, canvas<->world, pan deltas, anchored zoom
 │   └── subHexBackdrop.ts  # Pure placement math for the parent-map snapshot behind a sub-hex map
 ├── renderers/             # Canvas draw functions
-│   ├── mapRenderer.ts     # renderCanvas: whole-map render (backdrop, rotation, static cache blit, fog, selections); pure, no React
+│   ├── mapRenderer.ts     # renderCanvas: whole-map render (backdrop, rotation, static cache blit, fog, selections); pure, no React.
+│   │                      #   Option `chromeCanvas`: selection chrome goes there (cleared each frame, same rotation/viewport)
+│   │                      #   instead of on the main canvas, so the live mood filter never tints it; omitted (export,
+│   │                      #   hover preview) = chrome on the main canvas as before; null = no chrome
 │   ├── staticPasses.ts    # Static content as named passes over one RenderFrame (#types/rendering/renderFrame.types), in draw order
 │   ├── staticLayerCache.ts # Offscreen static snapshot cache (12M px budget, rotated maps blit under rotation, settle re-render)
 │   ├── levelSurfaces.ts   # Ladder: which per-level surface a frame may drift from at a crossing (pure selection)

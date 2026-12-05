@@ -68,6 +68,22 @@ The Map Controls offer sub-menus for changing how you view a map:
 - **Visibility**: toggle parts of the map display on or off; also holds the **Fog of War** controls.
 - **Map Settings**: opens the per-map settings modal.
 
+### Mood
+
+Mood is a colour grade and vignette over the map, for atmosphere. It is not a lighting or brightness system: it never changes how light or dark the map is, and it does not affect fog of war rules or what the party can see.
+
+- In a map block, **Mood** is its own entry in the edge rail, after View. In the full-pane view it is a dock section under View (it can be floated like View). A small bronze dot on the rail icon shows that a mood is active and switched on. The collapsed full-pane header shows a one-line summary such as "Frost · vignette 55" and keeps the on/off switch.
+- Pick a **preset** (None, Dusk, Grim, Faded, Frost, Ember) or edit any slider, which switches to **Custom**:
+  - **Saturation** (-100 to +100): -100 is grey, +100 is about twice as vivid.
+  - **Warmth**: cool to warm tint.
+  - **Hue shift** (-180 to +180 degrees).
+  - **Vignette**: strength, size, softness and colour.
+- Every slider resets when you tap its label or double-tap its thumb. Arrow keys nudge by 1, Page Up and Page Down by 10.
+- The mood is saved with the map. A sub-hex map uses its parent's mood until you choose **Override** on it. The on/off switch bypasses the mood without losing its values; it is not saved.
+- The mood colours the map content: cells, tiles, objects, labels, fog and weather. Selection, hover, the measure ruler, handles and the map controls are never coloured.
+- The vignette sits over the viewport, so it stays put while you pan and zoom.
+- Picture frame mode keeps the mood.
+
 ## Navigating the map
 
 The canvas can be panned in several ways: with the **Select** tool, click and drag on empty grid (not on an object or label); or hold **Space** and drag with any tool; or **two-finger drag** on touch.
@@ -114,6 +130,7 @@ Map Settings is a modal opened from the Map Controls. Its settings affect only t
 - **Export** the map as a PNG to your vault. The export dialog lets you pick exactly what lands in the image:
   - **Content** — turn the grid, objects, text labels and (on hex maps) regions and outlines on or off. These start from whatever the map is currently showing.
   - **Layers** — include or exclude each layer of the map, and set the opacity each one is drawn at. A simple map starts with just its active layer selected; a multi-floor map starts with the layers the current floor is showing.
+  - **Apply mood** — shown only when the map has a [mood](#mood) other than None, and on by default. It bakes the colour grade and vignette into the image; the vignette is framed to the exported image, not to the screen.
 
   The image is sized from the content of the layers you selected, plus a small margin. Objects, text labels and fog come from the active layer; saved routes and the party beacon are not drawn into the exported image.
 

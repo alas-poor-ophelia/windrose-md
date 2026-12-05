@@ -23,7 +23,7 @@ Only real hooks use the `use*` prefix. The former non-hook files `useSelectionAc
 ```
 hooks/
 ├── canvas/
-│   ├── useCanvasRenderer.ts        # rAF-coalesced renderCanvas scheduling + static-cache lifecycle (renderer itself: geometry/renderers/mapRenderer.ts)
+│   ├── useCanvasRenderer.ts        # rAF-coalesced renderCanvas scheduling + static-cache lifecycle (renderer itself: geometry/renderers/mapRenderer.ts); option chromeCanvasRef = MapCanvas's selection-chrome canvas
 │   ├── useCanvasInteraction.ts     # Pan/touch/space-key state for the canvas
 │   ├── useSeamlessSubHex.ts        # Seamless sub-hex dive/surface zoom transition (cooldown, approach prewarm); used by useCanvasInteraction
 │   ├── useEventCoordinator.ts      # Attaches canvas listeners; routes pointer events to registered layer handlers by current tool
@@ -34,7 +34,7 @@ hooks/
 │   ├── useViewController.ts        # Live pan/zoom state held OFF the Preact path during a gesture
 │   ├── useLiveOverlayTransform.ts  # Keeps SVG overlay groups locked to the canvas during live gestures
 │   ├── useLiveOverlayRedraw.ts     # Same, for overlay <canvas> redraws (rAF-coalesced)
-│   ├── useOverlayCanvas.ts         # A layer's private overlay <canvas>: guarded create, size follows main canvas, remove/unmount
+│   ├── useOverlayCanvas.ts         # A layer's private overlay <canvas>: guarded create, size follows main canvas, remove/unmount; surface 'content' (default, mood-filtered) or 'feedback' (unfiltered)
 │   └── useWeatherShapes.ts         # World-space weather area outlines (src/weather/skyClip), traced once per input change and shared by WeatherLayer + WeatherSkyLayer
 ├── drawing/
 │   ├── useDrawingTools.ts          # Orchestrator composing the drawing hooks below
@@ -143,7 +143,8 @@ Pan/zoom must not reconcile the Preact tree per input tick. `useViewController` 
 
 - Read the view through `viewController.getLive()` (as the renderer and `screenToGrid`/`screenToWorld` do), not `mapData.viewState`, inside anything that must track a gesture.
 - SVG overlay drawn in world coordinates: `useLiveOverlayTransform` rewrites the group transform per tick (used by RouteLayer, MeasurementOverlay, PartyPinOverlay).
-- Overlay `<canvas>`: `useLiveOverlayRedraw(viewController, redraw)` (used by FreehandLayer, OutlineLayer, RegionLayer, and WallLayer via `walls/useWallOverlay`). The canvas itself comes from `useOverlayCanvas(canvasRef, { active?, onResize? })` (those four plus TerrainBrushLayer): draw via `sized()`, which re-syncs to the main canvas size; it does not handle pan/zoom.
+- Overlay `<canvas>`: `useLiveOverlayRedraw(viewController, redraw)` (used by FreehandLayer, OutlineLayer, RegionLayer, and WallLayer via `walls/useWallOverlay`). The canvas itself comes from `useOverlayCanvas(canvasRef, { active?, onResize?, surface? })` (those four plus TerrainBrushLayer and WeatherSkyLayer): draw via `sized()`, which re-syncs to the main canvas size; it does not handle pan/zoom.
+- Mood filter surfaces: MapCanvas's canvas stack is `[content group (mood-filtered: main, fog, content overlays)] [MoodLayer (vignette, sized to the viewport)] [feedback group (unfiltered: selection-chrome canvas, feedback overlays)]`. Map content previews (Freehand, TerrainBrush, Sky) keep the default `surface: 'content'`, so a stroke looks the same before and after commit; interaction feedback (wall, outline and region edit overlays) passes `surface: 'feedback'`. The wall tool uses both: handles on a feedback canvas, its textured strips (draw preview, edit-drag, opening ghost) on a content canvas, so a wall keeps its graded colours while dragged. Only the main canvas takes pointer events; everything added is `pointer-events: none`.
 - An overlay that only reads committed state freezes mid-pan and snaps at gesture end.
 
 ### Stable References
