@@ -195,12 +195,9 @@ const useDistanceMeasurement = (
   /** Preview segment distance in cells (0 when idle or on the last waypoint) */
   const previewDistance = useMemo((): number => {
     if (!geometry || !previewTarget || waypoints.length === 0) return 0;
-    const last = waypoints[waypoints.length - 1];
-    return geometry.getCellDistance(
-      last.x, last.y,
-      previewTarget.x, previewTarget.y,
-      { diagonalRule: distanceSettings.gridDiagonalRule }
-    );
+    // Measured as the route's next segment, so alternating diagonals carry on
+    const withPreview = computeSegmentDistances([...waypoints, previewTarget], geometry, distanceSettings.gridDiagonalRule);
+    return withPreview[withPreview.length - 1];
   }, [waypoints, previewTarget, geometry, distanceSettings.gridDiagonalRule]);
 
   /** Running total in cells, preview included */
