@@ -4,7 +4,7 @@
 
 import { describe, it, expect } from "vitest";
 
-import { editMood, isMoodActive, isMoodNone, normalizeMood, snapDetent } from "../../../src/mood/moodNormalize";
+import { editMood, isMoodActive, isMoodNone, normalizeMood, sameMoodValues, snapDetent } from "../../../src/mood/moodNormalize";
 import { MOOD_NONE, MOOD_PRESETS, MOOD_PRESET_ORDER, presetLabel } from "../../../src/mood/moodPresets";
 import { moodSummary } from "../../../src/mood/moodSummary";
 
@@ -82,6 +82,19 @@ describe("isMoodNone / isMoodActive / editMood / snapDetent", () => {
     expect(isMoodActive(MOOD_NONE, true)).toBe(false);
     expect(isMoodActive(MOOD_PRESETS.grim, true)).toBe(true);
     expect(isMoodActive(MOOD_PRESETS.grim, false)).toBe(false);
+  });
+
+  it("a Custom mood that changes nothing is not active", () => {
+    const neutral = editMood(MOOD_PRESETS.grim, { saturation: 0, warmth: 0, vignette: { strength: 0 } });
+    expect(neutral.preset).toBe("custom");
+    expect(isMoodActive(neutral, true)).toBe(false);
+    expect(isMoodActive(editMood(neutral, { hue: 1 }), true)).toBe(true);
+    expect(isMoodActive(editMood(neutral, { vignette: { strength: 1 } }), true)).toBe(true);
+  });
+
+  it("sameMoodValues ignores the preset id but not any value", () => {
+    expect(sameMoodValues(editMood(MOOD_PRESETS.frost, { hue: 0 }), MOOD_PRESETS.frost)).toBe(true);
+    expect(sameMoodValues(editMood(MOOD_PRESETS.frost, { vignette: { color: "#000000" } }), MOOD_PRESETS.frost)).toBe(false);
   });
 
   it("editMood selects custom, keeps other values, clamps", () => {

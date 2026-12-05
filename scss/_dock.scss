@@ -131,6 +131,12 @@ button.windrose-dock-panel-collapse {
     flex: 0 0 auto;
   }
 
+  /* In the dock column, sections keep their height and the column scrolls
+     (a tall section such as Mood must not squeeze Layers and Colors) */
+  .windrose-dock-right > &:not(&-fill) {
+    flex-shrink: 0;
+  }
+
   /* Panel header — clickable collapse toggle */
   &-header {
     display: flex;

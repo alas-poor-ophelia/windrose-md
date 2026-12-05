@@ -9,7 +9,10 @@
  *   group, the weather SVG) point at it through `useMoodFilterStyle()`.
  * - The vignette is a div spanning its positioned parent (MapCanvas places
  *   it over the viewport, outside the panned/zoomed content), so it never
- *   pans or zooms with the map.
+ *   pans or zooms with the map. Its left and right edges stop at the map
+ *   chrome that covers the viewport's sides (the block edge rail and its
+ *   open flyout, the full-pane tile drawer), so it is centred on the map
+ *   the user can see.
  * - Slider ticks arrive through `subscribeLive` and are written straight
  *   into the matrix `values` and the vignette background: no Preact render
  *   per tick.
@@ -41,6 +44,32 @@ function prefersReducedMotion(win: Window | null | undefined): boolean {
 /** The colour matrix of a mood (the identity for None) */
 function moodMatrixOf(mood: MapMood): MoodMatrix {
   return isMoodNone(mood) ? IDENTITY : composeMoodMatrix(mood);
+}
+
+/** Chrome that can cover a side of the map viewport */
+const OCCLUDER_SELECTOR = '.windrose-edge-rail-root, .windrose-edge-rail-drawer.is-open, .windrose-right-group > .windrose-tile-drawer';
+
+/**
+ * Left/right insets (px) of the part of `box` not covered by side chrome
+ * inside the same map container
+ */
+function visibleInsets(el: HTMLElement): { left: number; right: number } {
+  const box = el.getBoundingClientRect();
+  let left = box.left;
+  let right = box.right;
+  const root = el.closest('.windrose-container');
+  if (root == null || box.width <= 0) return { left: 0, right: 0 };
+  // Left to right, so a flyout next to the rail extends the rail's inset
+  const rects = Array.from(root.querySelectorAll<HTMLElement>(OCCLUDER_SELECTOR), occ => occ.getBoundingClientRect())
+    .sort((a, b) => a.left - b.left);
+  for (const r of rects) {
+    if (r.width <= 0 || r.bottom <= box.top || r.top >= box.bottom) continue;
+    if (r.left <= left + 1 && r.right > left) left = Math.max(left, r.right);
+    else if (r.right >= right - 1 && r.left < right) right = Math.min(right, r.left);
+  }
+  // Never shrink the vignette to less than a third of the viewport
+  if (right - left < box.width / 3) return { left: 0, right: 0 };
+  return { left: Math.round(left - box.left), right: Math.round(box.right - right) };
 }
 
 /** Matrix entries closer than this to the identity count as no colour change */
@@ -125,6 +154,40 @@ function MoodLayer(): VNode {
     apply(getLive());
     return subscribeLive(apply);
   }, [getLive, subscribeLive, filterId]);
+
+  // Keep the vignette on the visible map: re-measure when the map, the rail
+  // flyout or the tile drawer change size or open/close
+  useLayoutEffect((): (() => void) | undefined => {
+    const el = vignetteRef.current;
+    const root = el?.closest('.windrose-container');
+    if (el == null || root == null) return undefined;
+    const win = el.ownerDocument.defaultView ?? window;
+    let raf: number | null = null;
+    const measure = (): void => {
+      raf = null;
+      const { left, right } = visibleInsets(el.parentElement ?? el);
+      el.style.left = `${left}px`;
+      el.style.right = `${right}px`;
+    };
+    const schedule = (): void => {
+      raf ??= win.requestAnimationFrame(measure);
+    };
+    measure();
+    const resize = new win.ResizeObserver(schedule);
+    if (el.parentElement != null) resize.observe(el.parentElement);
+    const observeOccluders = (): void => {
+      for (const occ of Array.from(root.querySelectorAll<HTMLElement>(`${OCCLUDER_SELECTOR}, .windrose-edge-rail-drawer`))) resize.observe(occ);
+    };
+    observeOccluders();
+    // Flyouts open by class change; drawers mount and unmount
+    const mutations = new win.MutationObserver(() => { observeOccluders(); schedule(); });
+    mutations.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+    return () => {
+      resize.disconnect();
+      mutations.disconnect();
+      if (raf != null) win.cancelAnimationFrame(raf);
+    };
+  }, [filterId]);
 
   // On/off crossfade between the mood matrix and the identity
   useLayoutEffect(() => {

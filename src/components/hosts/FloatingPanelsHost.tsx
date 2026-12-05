@@ -15,6 +15,9 @@ import type { PanelId, UseFloatingPanelsResult } from '../../hooks/state/useFloa
 import { TileBrowserHost } from './TileBrowserHost';
 import type { PanelBags } from './panelBags';
 
+/** The Mood window scrolls below this; its default height is capped in scss/_mood.scss */
+const MOOD_MIN_SIZE = { width: 220, height: 160 };
+
 interface FloatingPanelsHostProps {
   bags: PanelBags;
   floating: UseFloatingPanelsResult;
@@ -74,7 +77,7 @@ const FloatingPanelsHost = ({ bags, floating, onColorPickerClose, pendingCustomC
         </FloatingPanel>
       )}
       {isFloating('mood') && (
-        <FloatingPanel title="Mood" isFloating onDock={() => toggleFloat('mood')} {...chrome('mood')}>
+        <FloatingPanel title="Mood" className="windrose-floating-mood" isFloating onDock={() => toggleFloat('mood')} {...chrome('mood')} resizable minSize={MOOD_MIN_SIZE}>
           <MoodPanel {...bags.mood} variant="floating" />
         </FloatingPanel>
       )}

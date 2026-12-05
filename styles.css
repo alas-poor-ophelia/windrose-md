@@ -10938,6 +10938,13 @@ button.windrose-dock-panel-collapse:hover {
   flex: 0 0 auto;
 }
 .windrose-dock-panel {
+  /* In the dock column, sections keep their height and the column scrolls
+     (a tall section such as Mood must not squeeze Layers and Colors) */
+}
+.windrose-dock-right > .windrose-dock-panel:not(.windrose-dock-panel-fill) {
+  flex-shrink: 0;
+}
+.windrose-dock-panel {
   /* Panel header — clickable collapse toggle */
 }
 .windrose-dock-panel-header {
@@ -12397,7 +12404,7 @@ button.windrose-dock-settings-btn:hover {
   text-transform: uppercase;
   color: var(--mood-accent-text);
 }
-.windrose-mood-dock .windrose-mood-header {
+.windrose-mood-floating .windrose-mood-header {
   justify-content: flex-end;
 }
 .windrose-mood {
@@ -12505,7 +12512,8 @@ button.windrose-dock-settings-btn:hover {
   border: none;
   box-shadow: none;
   cursor: pointer;
-  touch-action: manipulation;
+  /* Vertical swipes scroll the panel; only sideways movement drags */
+  touch-action: pan-y;
 }
 .windrose-mood input[type=range].windrose-mood-range:focus {
   outline: none;
@@ -12535,6 +12543,11 @@ button.windrose-dock-settings-btn:hover {
   appearance: none;
   width: 16px;
   height: 16px;
+  /* Centres the 16px thumb on the 4px track. Obsidian also shifts the
+     thumb with position: relative; top: var(--slider-thumb-y); the two
+     would add up, so top is reset. */
+  position: static;
+  top: 0;
   margin-top: -6px;
   border-radius: 50%;
   border: 2px solid var(--windrose-bg-primary);
@@ -12554,10 +12567,14 @@ button.windrose-dock-settings-btn:hover {
 .windrose-mood {
   /* ---- Vignette colours ---- */
 }
+.windrose-mood-colors-label {
+  margin-top: 2px;
+  color: var(--windrose-text-primary);
+}
 .windrose-mood-colors {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   min-height: 44px;
 }
 .windrose-mood {
@@ -12627,7 +12644,15 @@ button.windrose-mood-text-btn {
   cursor: pointer;
 }
 
-/* Slider label: tap to reset */
+/* Slider label: tap to reset. The hit box reaches 8px below the text,
+   over the top of the range input, so a slightly low tap still resets
+   instead of setting the value. */
+button.windrose-mood-slider-label::before {
+  content: "";
+  position: absolute;
+  inset: -4px -6px -8px;
+}
+
 button.windrose-mood-slider-label {
   position: relative;
   z-index: 1;
@@ -12650,7 +12675,8 @@ button.windrose-mood-slider-label:hover:not(:disabled) {
 button.windrose-mood-chip {
   display: block;
   height: auto;
-  padding: 2px;
+  /* 1px sides: "Custom" needs every pixel of a quarter of the 198px flyout */
+  padding: 2px 1px;
   min-width: 0;
   border: 1px solid transparent;
   border-radius: 4px;
@@ -12668,13 +12694,23 @@ button.windrose-mood-chip.is-selected {
 button.windrose-mood-chip.is-selected .windrose-mood-chip-label {
   color: var(--mood-accent-text);
 }
+button.windrose-mood-chip:disabled {
+  cursor: default;
+  opacity: 0.5;
+  background: transparent;
+}
+
+/* Custom has a real tooltip (it explains why it is unavailable from None) */
+.windrose-mood-chips > .windrose-mood-chip-custom {
+  --no-tooltip: initial;
+}
 
 /* Vignette colour swatch (buttons and the custom colour label); 24px
    visual, 44px tall hit box, as wide as the row gap allows */
 button.windrose-mood-swatch::before {
   content: "";
   position: absolute;
-  inset: -10px -5px;
+  inset: -10px -3px;
 }
 
 button.windrose-mood-swatch,
@@ -12686,7 +12722,9 @@ button.windrose-mood-swatch,
   height: 24px;
   padding: 0;
   min-width: 0;
-  border: 1px solid var(--mood-line);
+  /* Muted, not the faint line colour: the Black swatch must not vanish
+     into a black panel */
+  border: 1px solid var(--mood-muted);
   border-radius: 50%;
   box-shadow: none;
   cursor: pointer;
@@ -12703,8 +12741,8 @@ button.windrose-mood-swatch.is-selected,
 .windrose-mood-swatch-custom input[type=color] {
   position: absolute;
   top: -10px;
-  left: -5px;
-  width: calc(100% + 10px);
+  left: -3px;
+  width: calc(100% + 6px);
   height: calc(100% + 20px);
   padding: 0;
   border: none;
@@ -12779,7 +12817,7 @@ button.windrose-mood-switch:focus-visible {
 }
 .is-tablet button.windrose-mood-chip {
   height: auto;
-  padding: 2px;
+  padding: 2px 1px;
   background: transparent;
   box-shadow: none;
 }
@@ -12827,9 +12865,22 @@ button.windrose-mood-switch:focus-visible {
   color: var(--mood-muted);
 }
 
-/* ---- Bronze dot on the edge-rail icon while a mood is on ---- */
-button.windrose-edge-rail-btn {
+/* ---- Bronze dot on the edge-rail and collapsed dock ribbon icons while a mood is on ---- */
+button.windrose-edge-rail-btn,
+button.windrose-dock-ribbon-btn {
   position: relative;
+}
+
+/* ---- Floating Mood window: a default height that fits under its header;
+   once resized by hand (inline height), the content fills the window ---- */
+.windrose-floating-mood .windrose-floating-panel-content {
+  max-height: min(440px, 100vh - 140px);
+}
+
+.windrose-floating-mood[style*=height] .windrose-floating-panel-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
 }
 
 .windrose-edge-rail-dot {

@@ -85,9 +85,24 @@ function isMoodNone(m: MapMood): boolean {
   return m.preset === 'none';
 }
 
-/** True when a mood other than None is switched on */
+/**
+ * True when the mood changes nothing on screen: None, or a Custom mood with
+ * saturation, warmth and hue at 0 and no vignette strength.
+ */
+function isMoodNeutral(m: MapMood): boolean {
+  return isMoodNone(m) || (m.saturation === 0 && m.warmth === 0 && m.hue === 0 && m.vignette.strength === 0);
+}
+
+/** True when a mood that changes the map is switched on */
 function isMoodActive(m: MapMood, enabled: boolean): boolean {
-  return enabled && !isMoodNone(m);
+  return enabled && !isMoodNeutral(m);
+}
+
+/** Same slider values and vignette colour (the preset is not compared) */
+function sameMoodValues(a: MapMood, b: MapMood): boolean {
+  return a.saturation === b.saturation && a.warmth === b.warmth && a.hue === b.hue
+    && a.vignette.strength === b.vignette.strength && a.vignette.size === b.vignette.size
+    && a.vignette.softness === b.vignette.softness && a.vignette.color === b.vignette.color;
 }
 
 type MoodPatch = Partial<Pick<MapMood, 'saturation' | 'warmth' | 'hue'>> & {
@@ -109,4 +124,4 @@ function snapDetent(v: number, centre: number, within: number): number {
 }
 
 export type { MoodPatch };
-export { MOOD_RANGES, normalizeMood, isMoodNone, isMoodActive, editMood, snapDetent };
+export { MOOD_RANGES, normalizeMood, isMoodNone, isMoodNeutral, isMoodActive, sameMoodValues, editMood, snapDetent };

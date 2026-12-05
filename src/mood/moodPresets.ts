@@ -31,7 +31,7 @@ const MOOD_PRESETS: Record<NamedMoodPresetId, MapMood> = {
   grim: preset('grim', -70, -10, 75, 60, 60, '#000000'),
   faded: preset('faded', -45, 35, 40, 45, 80, '#3b2614'),
   frost: preset('frost', -30, -60, 55, 55, 65, '#0b1630'),
-  ember: preset('ember', 30, 55, 60, 55, 60, '#3d1408'),
+  ember: preset('ember', 30, 55, 60, 55, 60, '#3a0606'),
 };
 
 /** Chip order in the panel (rows of 4 and 3) */
@@ -40,8 +40,8 @@ const MOOD_PRESET_ORDER: readonly MoodPresetId[] = ['none', 'dusk', 'grim', 'fad
 /** The None mood (identity colour step, no vignette) */
 const MOOD_NONE: MapMood = MOOD_PRESETS.none;
 
-/** Vignette colour swatches: black, sepia, deep blue, blood red */
-const VIGNETTE_SWATCHES: readonly string[] = ['#000000', '#3b2614', '#0b1630', '#3a0606'];
+/** Vignette colour swatches: black, sepia, deep blue, blood red, plum (every preset's colour is one) */
+const VIGNETTE_SWATCHES: readonly string[] = ['#000000', '#3b2614', '#0b1630', '#3a0606', '#2e1a2a'];
 
 const PRESET_LABELS: Record<MoodPresetId, string> = {
   none: 'None',

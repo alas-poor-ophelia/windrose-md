@@ -19,13 +19,14 @@ import type { MapMood, MoodPresetId } from '#types/core/mood.types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useMoodStore } from '../../context/MoodContext';
 import { MOOD_NONE, MOOD_PRESETS, MOOD_PRESET_ORDER, VIGNETTE_SWATCHES, presetLabel } from '../../mood/moodPresets';
-import { MOOD_RANGES, editMood, isMoodNone, snapDetent } from '../../mood/moodNormalize';
+import { MOOD_RANGES, editMood, isMoodNeutral, isMoodNone, sameMoodValues, snapDetent } from '../../mood/moodNormalize';
 import type { MoodPatch } from '../../mood/moodNormalize';
 import { composeMoodMatrix, toFeColorMatrixValues } from '../../mood/moodMatrix';
 import { vignetteCss } from '../../mood/moodVignette';
 import { moodSummary } from '../../mood/moodSummary';
 import { Icon } from '../shared/Icon';
 import { tooltipRef } from '../shared/obsidianTooltip';
+import { useApp } from '../../context/AppContext';
 
 /** Rail, ribbon and dock icon of the Mood panel */
 const MOOD_ICON = 'lucide-sun-moon';
@@ -41,7 +42,10 @@ const THUMB_HIT_PX = 22;
 const TAP_SLOP_PX = 4;
 
 /** Vignette swatch names, in VIGNETTE_SWATCHES order */
-const SWATCH_LABELS: readonly string[] = ['Black', 'Sepia', 'Deep blue', 'Blood red'];
+const SWATCH_LABELS: readonly string[] = ['Black', 'Sepia', 'Deep blue', 'Blood red', 'Plum'];
+
+/** How long after a level or theme change the chips redraw (the map repaints first) */
+const THUMB_REPAINT_MS = 150;
 
 /** Per-mount suffix so two panels never share chip filter ids */
 let chipFilterSerial = 0;
@@ -54,6 +58,8 @@ function signed(v: number): string {
 // On/off switch (shared by the panel header and the collapsed dock header)
 // ---------------------------------------------------------------------------
 
+// No authored aria-label: tooltipRef writes the tooltip text into it, and
+// Obsidian shows the aria-label as the tooltip
 const MoodSwitch = (): VNode => {
   const store = useMoodStore();
   const { enabled, setEnabled } = store;
@@ -62,7 +68,6 @@ const MoodSwitch = (): VNode => {
       type="button"
       role="switch"
       aria-checked={enabled}
-      aria-label="Mood"
       className={`windrose-mood-switch interactive-child${enabled ? ' is-on' : ''}`}
       onClick={(e) => { e.stopPropagation(); setEnabled(!enabled); }}
       ref={tooltipRef(enabled ? 'Switch mood off' : 'Switch mood on')}
@@ -72,18 +77,49 @@ const MoodSwitch = (): VNode => {
   );
 };
 
+/**
+ * Reset = None: at the root this deletes the key; at a sub-hex level it
+ * saves an explicit None override (commit/withOwnMood decide which).
+ * Disabled while there is nothing to reset.
+ */
+function useMoodReset(): { reset: () => void; disabled: boolean } {
+  const store = useMoodStore();
+  const { resolved, isSubHex } = store;
+  return {
+    reset: () => store.commit({ ...MOOD_NONE, vignette: { ...MOOD_NONE.vignette } }),
+    disabled: isMoodNone(resolved.mood) && (resolved.source === 'default' || (isSubHex && resolved.source === 'own')),
+  };
+}
+
+const MoodResetButton = (): VNode => {
+  const { reset, disabled } = useMoodReset();
+  return (
+    <button
+      type="button"
+      className="windrose-mood-icon-btn interactive-child"
+      onClick={(e) => { e.stopPropagation(); reset(); }}
+      disabled={disabled}
+      ref={tooltipRef('Reset to none')}
+    >
+      <Icon icon="lucide-rotate-ccw" size={14} />
+    </button>
+  );
+};
+
 interface MoodDockHeaderProps {
-  /** Show the one-line summary (the section is collapsed) */
+  /** The section is collapsed: show the one-line summary; expanded: the reset button */
   showSummary: boolean;
 }
 
-/** Full-pane dock header extra: summary while collapsed, plus the switch */
+/** Full-pane dock header extra: summary (collapsed) or reset (expanded), plus the switch */
 const MoodDockHeader = ({ showSummary }: MoodDockHeaderProps): VNode => {
   const { resolved, enabled } = useMoodStore();
   const summary = moodSummary(resolved.mood, { enabled, inherited: resolved.source === 'parent' });
   return (
     <span className="windrose-mood-dock-header">
-      {showSummary && <span className="windrose-mood-summary">{summary}</span>}
+      {showSummary
+        ? <span className="windrose-mood-summary" ref={tooltipRef(summary)}>{summary}</span>
+        : <MoodResetButton />}
       <MoodSwitch />
     </span>
   );
@@ -114,6 +150,28 @@ const MoodSlider = ({ label, value, min, max, resetValue, detent, format, onChan
   const resetTimerRef = useRef<number | null>(null);
   /** Last previewed value (a drag or a held key) not yet saved */
   const pendingRef = useRef<number | null>(null);
+  /** The level (store.getLevelKey) the pending edit started on */
+  const pendingLevelRef = useRef('');
+  /** The shown level changed under a held key: ignore its auto-repeat until release */
+  const dropRepeatRef = useRef(false);
+
+  // A pending edit belongs to the level it started on. Once the shown level
+  // changes (sub-hex dive or exit mid-edit) it is dropped, never saved onto
+  // the new level.
+  const { getLevelKey } = useMoodStore();
+  const levelRef = useRef(getLevelKey);
+  levelRef.current = getLevelKey;
+  const setPending = (v: number): void => {
+    if (pendingRef.current == null) pendingLevelRef.current = levelRef.current();
+    pendingRef.current = v;
+  };
+  /** Clears and returns false when the pending edit started on another level */
+  const pendingIsCurrent = (): boolean => {
+    if (pendingRef.current != null && pendingLevelRef.current !== levelRef.current()) pendingRef.current = null;
+    return pendingRef.current != null;
+  };
+  const pendingIsCurrentRef = useRef(pendingIsCurrent);
+  pendingIsCurrentRef.current = pendingIsCurrent;
 
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -135,21 +193,25 @@ const MoodSlider = ({ label, value, min, max, resetValue, detent, format, onChan
     const el = inputRef.current;
     if (el == null) return undefined;
     const handleChange = (): void => {
+      // A drag that ends on another level than it started on is dropped
+      const stale = pendingRef.current != null && !pendingIsCurrentRef.current();
       pendingRef.current = null;
-      onChangeRef.current(readRef.current(el), true);
+      if (!stale) onChangeRef.current(readRef.current(el), true);
     };
     el.addEventListener('change', handleChange);
     return () => {
       el.removeEventListener('change', handleChange);
       if (resetTimerRef.current != null) window.clearTimeout(resetTimerRef.current);
-      // Closed mid-edit (a drag or a held key): save the previewed value
-      if (pendingRef.current != null) onChangeRef.current(pendingRef.current, true);
+      // Closed mid-edit (a drag or a held key): save the previewed value,
+      // unless the shown level changed since the edit began
+      if (pendingIsCurrentRef.current() && pendingRef.current != null) onChangeRef.current(pendingRef.current, true);
     };
   }, []);
 
   const handleInput = (el: HTMLInputElement): void => {
     const v = read(el);
-    pendingRef.current = v;
+    pendingIsCurrent();
+    setPending(v);
     onChange(v, false);
   };
 
@@ -170,20 +232,29 @@ const MoodSlider = ({ label, value, min, max, resetValue, detent, format, onChan
     }
     e.preventDefault();
     e.stopPropagation();
+    if (pendingRef.current != null && !pendingIsCurrent()) dropRepeatRef.current = true;
+    if (dropRepeatRef.current && e.repeat) return;
     const clamped = Math.min(max, Math.max(min, next));
     if (clamped === value) return;
     // Live only while the key is down (auto-repeat included); saved once
     // on key release or blur, so a held key never re-renders the map
-    pendingRef.current = clamped;
+    setPending(clamped);
     onChange(clamped, false);
   };
 
   const commitPending = (): void => {
+    dropRepeatRef.current = false;
+    if (!pendingIsCurrent()) return;
     const pending = pendingRef.current;
     if (pending == null) return;
     pendingRef.current = null;
     onChange(pending, true);
   };
+
+  // Obsidian mobile opens a sidebar on a sideways swipe that bubbles up to
+  // the workspace, so a touch drag on the slider must stop here (as in
+  // ColorPicker.tsx). The native slider still gets the touch.
+  const stopTouch = (e: Event): void => e.stopPropagation();
 
   // Only a tap on the thumb counts towards a double tap: a press that lands
   // on the track moves the value, and a press that moves is a drag. Where the
@@ -250,6 +321,9 @@ const MoodSlider = ({ label, value, min, max, resetValue, detent, format, onChan
         onBlur={commitPending}
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
+        onTouchStart={stopTouch}
+        onTouchMove={stopTouch}
+        onTouchEnd={stopTouch}
       />
     </div>
   );
@@ -310,10 +384,21 @@ const MoodPanel = ({ getMapCanvas, variant = 'rail' }: MoodPanelProps): VNode =>
     return store.subscribeLive(setDraft);
   }, [store]);
 
+  // An edit that changes no value keeps the current preset (a label tap on a
+  // slider already at its reset value, the selected swatch clicked again);
+  // an edit that leaves nothing on screen saves None, not a neutral Custom
   const apply = useCallback((patch: MoodPatch, commit: boolean): void => {
+    const saved = store.resolved.mood;
     const next = editMood(store.getLive(), patch);
-    store.setLive(next);
-    if (commit) store.commit(next);
+    if (!commit) {
+      store.setLive(sameMoodValues(next, saved) ? saved : next);
+      return;
+    }
+    if (sameMoodValues(next, saved)) {
+      store.setLive(saved);
+      return;
+    }
+    store.commit(isMoodNeutral(next) ? { ...MOOD_NONE, vignette: { ...MOOD_NONE.vignette } } : next);
   }, [store]);
 
   // Custom vignette colour: previewed per `input`, saved on the native
@@ -361,10 +446,6 @@ const MoodPanel = ({ getMapCanvas, variant = 'rail' }: MoodPanelProps): VNode =>
     store.commit({ ...preset, vignette: { ...preset.vignette } });
   };
 
-  // Reset = None: at the root this deletes the key; at a sub-hex level it
-  // saves an explicit None override (commit/withOwnMood decide which)
-  const resetToNone = (): void => store.commit({ ...MOOD_NONE, vignette: { ...MOOD_NONE.vignette } });
-  const resetDisabled = isMoodNone(draft) && (resolved.source === 'default' || (isSubHex && resolved.source === 'own'));
 
   // Chip filters: one feColorMatrix per preset; Custom follows the draft
   const [chipSerial] = useState(() => ++chipFilterSerial);
@@ -376,8 +457,11 @@ const MoodPanel = ({ getMapCanvas, variant = 'rail' }: MoodPanelProps): VNode =>
     }
     return out;
   }, []);
+  // Custom shows the current values in full (picking it from a preset keeps
+  // them); from None there is nothing to show yet
   const customMatrix = toFeColorMatrixValues(composeMoodMatrix(draft));
-  const customMood = draft.preset === 'custom' ? draft : null;
+  const customMood = isMoodNone(draft) ? null : draft;
+  const customUnavailable = isMoodNone(draft);
 
   const chipCanvases = useRef(new Map<MoodPresetId, HTMLCanvasElement>());
   const refreshThumbnails = useCallback((): void => {
@@ -389,6 +473,25 @@ const MoodPanel = ({ getMapCanvas, variant = 'rail' }: MoodPanelProps): VNode =>
     const raf = win.requestAnimationFrame(refreshThumbnails);
     return () => win.cancelAnimationFrame(raf);
   }, [refreshThumbnails]);
+  // The map repaints after a level change or a theme change; redraw the
+  // chips once it has
+  const app = useApp();
+  const shownLevel = store.getLevelKey();
+  const [themeSerial, setThemeSerial] = useState(0);
+  useEffect(() => {
+    const ref = app.workspace.on('css-change', () => setThemeSerial(n => n + 1));
+    return () => app.workspace.offref(ref);
+  }, [app]);
+  const firstRefreshRef = useRef(true);
+  useEffect((): (() => void) | undefined => {
+    if (firstRefreshRef.current) {
+      firstRefreshRef.current = false;
+      return undefined;
+    }
+    const win = activeWindow;
+    const timer = win.setTimeout(refreshThumbnails, THUMB_REPAINT_MS);
+    return () => win.clearTimeout(timer);
+  }, [shownLevel, themeSerial, refreshThumbnails]);
 
   const colorIsSwatch = VIGNETTE_SWATCHES.includes(draft.vignette.color);
   const hasThumbs = getMapCanvas != null;
@@ -403,19 +506,15 @@ const MoodPanel = ({ getMapCanvas, variant = 'rail' }: MoodPanelProps): VNode =>
         ))}
       </svg>
 
-      <div className="windrose-mood-header">
-        {variant !== 'dock' && <span className="windrose-mood-title">Mood</span>}
-        {variant !== 'dock' && <MoodSwitch />}
-        <button
-          type="button"
-          className="windrose-mood-icon-btn interactive-child"
-          onClick={resetToNone}
-          disabled={resetDisabled}
-          ref={tooltipRef('Reset to none')}
-        >
-          <Icon icon="lucide-rotate-ccw" size={14} />
-        </button>
-      </div>
+      {/* The dock header carries the switch and reset; a floating window
+          already shows the title in its own header */}
+      {variant !== 'dock' && (
+        <div className="windrose-mood-header">
+          {variant === 'rail' && <span className="windrose-mood-title">Mood</span>}
+          <MoodSwitch />
+          <MoodResetButton />
+        </div>
+      )}
 
       {resolved.source === 'parent' && (
         <div className="windrose-mood-inherit">
@@ -437,7 +536,8 @@ const MoodPanel = ({ getMapCanvas, variant = 'rail' }: MoodPanelProps): VNode =>
       <div className="windrose-mood-chips" role="radiogroup" aria-label="Mood preset" onPointerEnter={refreshThumbnails}>
         {MOOD_PRESET_ORDER.map(id => {
           const selected = draft.preset === id;
-          const chipMood = id === 'custom' ? customMood : MOOD_PRESETS[id];
+          const isCustom = id === 'custom';
+          const chipMood = isCustom ? customMood : MOOD_PRESETS[id];
           const vignette = chipMood != null ? vignetteCss(chipMood.vignette) : null;
           return (
             <button
@@ -445,8 +545,10 @@ const MoodPanel = ({ getMapCanvas, variant = 'rail' }: MoodPanelProps): VNode =>
               type="button"
               role="radio"
               aria-checked={selected}
-              className={`windrose-mood-chip interactive-child${selected ? ' is-selected' : ''}`}
+              className={`windrose-mood-chip interactive-child${selected ? ' is-selected' : ''}${isCustom ? ' windrose-mood-chip-custom' : ''}`}
               onClick={() => pickPreset(id)}
+              disabled={isCustom && customUnavailable}
+              ref={isCustom ? tooltipRef(customUnavailable ? 'Move a slider to start a custom mood' : 'Custom') : undefined}
             >
               <span className={`windrose-mood-chip-thumb${hasThumbs ? '' : ' is-plain'}`}>
                 {hasThumbs && (
@@ -511,7 +613,7 @@ const MoodPanel = ({ getMapCanvas, variant = 'rail' }: MoodPanelProps): VNode =>
           onChange={(v, commit) => apply({ vignette: { strength: v } }, commit)}
         />
         <MoodSlider
-          label="Size"
+          label="Edge size"
           value={draft.vignette.size}
           min={MOOD_RANGES.size.min}
           max={MOOD_RANGES.size.max}
@@ -528,6 +630,7 @@ const MoodPanel = ({ getMapCanvas, variant = 'rail' }: MoodPanelProps): VNode =>
           format={String}
           onChange={(v, commit) => apply({ vignette: { softness: v } }, commit)}
         />
+        <span className="windrose-mood-colors-label">Colour</span>
         <div className="windrose-mood-colors" role="radiogroup" aria-label="Vignette colour">
           {VIGNETTE_SWATCHES.map((color, i) => {
             const selected = draft.vignette.color === color;
@@ -553,7 +656,7 @@ const MoodPanel = ({ getMapCanvas, variant = 'rail' }: MoodPanelProps): VNode =>
             <input
               ref={colorInputRef}
               type="color"
-              aria-label="Custom vignette colour"
+              aria-label="Custom colour"
               value={draft.vignette.color}
               onInput={(e) => previewColor(e.currentTarget.value)}
             />

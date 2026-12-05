@@ -42,6 +42,7 @@ const INERT_MOOD_STORE: MoodStore = {
   subscribeLive: () => () => {},
   commit: () => {},
   override: () => {},
+  getLevelKey: () => '',
   filterId: '',
 };
 
@@ -90,8 +91,8 @@ const MoodProvider = ({ rootMapData, subHexPath, updateMapData, instanceId, chil
   const listenersRef = useRef(new Set<(mood: MapMood) => void>());
 
   // Latest inputs for the stable methods
-  const latestRef = useRef({ updateMapData, path, resolved, rootMapData });
-  latestRef.current = { updateMapData, path, resolved, rootMapData };
+  const latestRef = useRef({ updateMapData, path, resolved, rootMapData, subHexPath });
+  latestRef.current = { updateMapData, path, resolved, rootMapData, subHexPath };
 
   const methods = useMemo(() => {
     const setLive = (mood: MapMood): void => {
@@ -116,6 +117,7 @@ const MoodProvider = ({ rootMapData, subHexPath, updateMapData, instanceId, chil
       },
       commit,
       override: (): void => commit(latestRef.current.resolved.mood),
+      getLevelKey: (): string => latestRef.current.subHexPath ?? '',
     };
   }, []);
 
@@ -138,6 +140,7 @@ const MoodProvider = ({ rootMapData, subHexPath, updateMapData, instanceId, chil
     subscribeLive: methods.subscribeLive,
     commit: methods.commit,
     override: methods.override,
+    getLevelKey: methods.getLevelKey,
     filterId,
   }), [resolved, enabled, isSubHex, methods, filterId]);
 

@@ -11,6 +11,7 @@ import { DockLayerList } from '../panels/DockLayerList';
 import { DockViewPanel } from '../panels/DockViewPanel';
 import { AlmanacPanel } from '../panels/AlmanacPanel';
 import { MoodPanel, MoodDockHeader, MOOD_ICON } from '../panels/MoodPanel';
+import { useMoodStore } from '../../context/MoodContext';
 import { useWeatherStore } from '../../context/WeatherContext';
 import { useWeatherFog } from '../../weather/weatherFog';
 import { ObjectSidebar } from '../panels/ObjectSidebar';
@@ -52,6 +53,7 @@ const FullPaneRightGroup = ({ bags, floating, dock, showTilePanel, drawerWidth, 
   const almanacOffered = hasWeather && revealedAreas.length > 0;
   const almanacCollapsed = dock.sectionCollapsed['almanac'] ?? true;
   const moodCollapsed = dock.sectionCollapsed['mood'] ?? true;
+  const moodActive = useMoodStore().isActive;
   return (
     <div className="windrose-right-group">
       {showTilePanel && !isFloating('tiles') && (
@@ -77,7 +79,7 @@ const FullPaneRightGroup = ({ bags, floating, dock, showTilePanel, drawerWidth, 
           <DockRibbon
             items={DOCK_RIBBON_ITEMS.filter(it => !isFloating(it.id))
               // Settings is an action, not a panel — opens the modal directly
-              .map((it): { id: string; icon: string; title: string } => it)
+              .map((it): { id: string; icon: string; title: string; indicator?: boolean } => (it.id === 'mood' ? { ...it, indicator: moodActive } : it))
               .concat(almanacOffered ? [ALMANAC_RIBBON_ITEM] : [])
               .concat([{ id: 'settings', icon: 'lucide-settings', title: 'Map settings' }])}
             onExpand={(id) => id === 'settings' ? onSettingsClick() : dock.expandFromRibbon(id)}

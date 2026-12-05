@@ -27,6 +27,8 @@ export interface MoodStore {
   commit: (mood: MapMood | null) => void;
   /** Give the shown level its own copy of the inherited mood */
   override: () => void;
+  /** Key of the level being shown ('' = root), read at call time; an edit started on one level is dropped once it changes */
+  getLevelKey: () => string;
   /** Id of the SVG filter element (`windrose-mood-<instanceId>`); '' outside a provider */
   filterId: string;
 }

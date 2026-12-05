@@ -109,10 +109,13 @@ function FloatingPanel({
 
     const arrived = positionRef.current;
     const applied = clampToViewport(arrived.x, arrived.y, el);
-    if (applied.x !== arrived.x || applied.y !== arrived.y) {
+    const win = el.ownerDocument.defaultView ?? window;
+    const originOutside = arrived.x < 0 || arrived.y < 0 || arrived.x >= win.innerWidth || arrived.y >= win.innerHeight;
+    // Only an origin outside the window is evidence; a panel taller than the
+    // room below its header is clamped quietly
+    if (originOutside && (applied.x !== arrived.x || applied.y !== arrived.y)) {
       // Tripwire (windrose-pqv): an out-of-viewport arrival means some
       // mechanism produced coordinates for a window this panel isn't in.
-      const win = el.ownerDocument.defaultView ?? window;
       console.warn(`[Windrose] Floating panel "${title}" arrived out of viewport (x=${arrived.x}, y=${arrived.y}, window=${win.innerWidth}x${win.innerHeight}) — clamped (windrose-pqv tripwire).`);
     }
     positionRef.current = applied;

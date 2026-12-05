@@ -18,6 +18,8 @@ interface DockRibbonItem {
   id: string;
   icon: string;
   title: string;
+  /** Small bronze dot on the icon (e.g. a mood is on), as on the block edge rail */
+  indicator?: boolean;
 }
 
 interface DockRibbonProps {
@@ -32,9 +34,10 @@ const DockRibbon = ({ items, onExpand }: DockRibbonProps): VNode => (
         key={item.id}
         className="windrose-dock-ribbon-btn interactive-child"
         onClick={() => onExpand(item.id)}
-        ref={tooltipRef(item.title, { placement: 'left' })}
+        ref={tooltipRef(item.indicator === true ? `${item.title} (on)` : item.title, { placement: 'left' })}
       >
         <Icon icon={item.icon} size={18} />
+        {item.indicator === true && <span className="windrose-edge-rail-dot" aria-hidden="true" />}
       </button>
     ))}
   </div>
