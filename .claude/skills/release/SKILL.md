@@ -1,6 +1,6 @@
 ﻿---
 name: release
-description: Automate Windrose standalone plugin release - bump version, build, test, tag, and publish via GitHub Actions. Use when preparing a new version of Windrose.
+description: Automate Windrose standalone plugin release - bump version, build, run the Obsidian store preflight, test, tag, publish via GitHub Actions, then watch the store scorecard and fix what it flags. Use when preparing a new version of Windrose.
 ---
 
 # Release Windrose
@@ -25,7 +25,7 @@ Before running this skill:
 1. Read `CHANGELOG.md`
 2. Find the changelog section for the version being released
 3. Present the extracted changelog to the user for confirmation
-4. **Do NOT generate or modify changelog content** - only extract what's already there
+4. **Do NOT generate or modify changelog content** - only extract what's already there. Exception: when the user asks you to cut a release that has no entry yet, draft one in the existing style and point them to it in your report
 
 ### Step 2: Run Release Pipeline
 
@@ -50,10 +50,16 @@ The release pipeline (`scripts/release/index.ts`) performs these steps:
 1. **Bump version** (if `--bump` provided) - updates `manifest.json`, `package.json`, `versions.json` atomically
 2. **Check prerequisites** - correct branch, no existing tag, verify gitignore
 3. **Build production** - `npm run build:prod` (esbuild minified + SCSS compilation)
-4. **Run tests** - unit tests always run; E2E runs BY DEFAULT (20-30+ min, boots Obsidian) - pass `--skip-e2e` to run unit tests only
+3b. **Store preflight** - `scripts/release/storePreflight.ts` (also `bun run preflight:store`): the checks the Obsidian store scorecard runs. Fails the release on any finding:
+   - source lint: eslint-plugin-obsidianmd's raw recommended preset, warnings included (`lint:scanner`); warns when a newer obsidianmd is published, since the store follows its newest rules
+   - CSS: doiuse on the built `styles.css` against the store's Obsidian target, plus any `:has(` selector
+   - dependencies: `bun audit`, minus the allowlist in the script (electron, the E2E chassis)
+4. **Run tests** - unit tests always run; E2E runs BY DEFAULT (20-30+ min, boots Obsidian) - pass `--skip-e2e` to run unit tests only. Never start an E2E run without the user's explicit go-ahead (root `CLAUDE.md`): ask, or pass `--skip-e2e` and say so
 5. **Commit version bump** - only if files changed (manifest.json, package.json, versions.json)
 6. **Tag and push** - creates annotated `X.Y.Z` tag (NO v prefix - the Obsidian store requires the tag to exactly match the manifest.json version), pushes branch + tag to origin
 7. **Verify release** - polls GitHub for release with correct assets (main.js, styles.css, manifest.json)
+
+Run `bun run preflight:store` before the dry run as well: it is quick, and its findings are cheaper to fix before the version bump. ESLint alone is not enough: obsidianmd lints source only and never sees `styles.css` or the lockfile, and the 2.6.0 scorecard's 39 findings were all CSS and dependency advisories.
 
 ### Step 3: Verify Release
 
@@ -62,6 +68,24 @@ After `npm run release` succeeds:
 2. Verify the release appears at: https://github.com/alas-poor-ophelia/windrose-md/releases
 3. For BRAT users: the release is automatically available once GitHub Actions completes
 4. For manual install: download `main.js`, `styles.css`, `manifest.json` from the release
+
+### Step 3b: Watch the Store Scorecard
+
+The store picks up the GitHub release by itself (no store-side action or browser needed) and rescans it later: 2.6.1 was scanned within half an hour, 2.6.0 within about 10 hours.
+
+```bash
+bun run store:watch                  # version from manifest.json
+bun run store:watch -- --json        # machine-readable
+```
+
+Exit codes: 0 = store shows the version and Review is 4/4 bars; 1 = shown, fewer than 4 bars (findings listed); 2 = scan pending (store still on another version); 3 = page could not be parsed (the scorecard layout changed: open the page and update `scripts/release/storeWatch.ts`).
+
+After a release, set a thread schedule (`building-schedules` skill) to run `store:watch` every couple of hours until it no longer exits 2, then clear the schedule. On exit 1:
+1. Map each finding to a fix (Store scan gotchas below), fix it, and run `bun run preflight:store` until it passes. If a finding has no local check, add one to `storePreflight.ts` so it cannot recur.
+2. Commit, write the patch's changelog entry, and **ask the user before releasing** the patch. Releasing pushes and tags: it always needs the user's go-ahead, even inside the watch loop.
+3. Stop and report instead of releasing again when a second patch leaves the same finding: the local check does not match the store's.
+
+Disclosures (network calls, base64) and the "Other" items (vault enumeration, clipboard) are informational: 2.6.1 had both and still scored 4/4.
 
 ### Step 4: Merge to Main (when ready)
 
@@ -73,6 +97,21 @@ git merge standalone-conversion --no-edit
 git push origin main
 ```
 
+## Store Scan Gotchas
+
+What the store flags, and the fix that clears it:
+
+| Store finding | Cause | Fix |
+|---|---|---|
+| Avoid `:has` | any `:has(` selector in `styles.css` | toggle a class from code (`windrose-holds-expanded` in `useUILayout` is the pattern) |
+| "multicolumn" partially supported | `column-gap` (doiuse reads it as CSS multi-column) | `gap: 0 Npx` |
+| "text-decoration" partially supported | `text-decoration` with a style or color (`underline dotted`) | plain `underline` |
+| "css-display-contents" partially supported | `display: contents` | restructure the markup (Almanac facts list) or use flex/block |
+| Dependency has a potential vulnerability advisory | `bun audit` advisory in any installed package, dev tooling included | bump within range, or a scoped `overrides` entry; check the consumer still loads (see the `//overrides` note in `package.json`) |
+| Source lint warnings/errors | newer eslint-plugin-obsidianmd rules | bump the plugin, fix with `lint:scanner` |
+
+New advisories get published against versions already pinned, so a release can fail the dependency scan with an unchanged lockfile; the preflight's `bun audit` catches that.
+
 ## Available Flags
 
 | Flag | Effect |
@@ -82,6 +121,7 @@ git push origin main
 | `--skip-tests` | Skip the test step entirely |
 | `--skip-e2e` | Skip E2E tests (unit tests only) |
 | `--allow-branch` | Allow release from any branch (default: main or release/*) |
+| `--skip-preflight` | Skip the store preflight; only with the user's agreement and a stated reason |
 
 ## GitHub Actions Workflow
 
@@ -158,6 +198,12 @@ npx vitest run tests/unit/path.ts --config vitest.unit.config.ts  # Single file
 ```bash
 # Full release
 npm run release
+
+# Store preflight only
+bun run preflight:store
+
+# Store scorecard after a release
+bun run store:watch
 
 # Dry run
 npm run release:dry

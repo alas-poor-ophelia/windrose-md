@@ -6,6 +6,7 @@
  *   1. Verify prerequisites (clean git, no existing tag)
  *   2. Optionally bump version in manifest.json, package.json, versions.json
  *   3. Build production bundle (esbuild + SCSS)
+ *   3b. Store preflight: the Obsidian store scorecard's checks (storePreflight.ts)
  *   4. Run tests (unit required, E2E optional)
  *   5. Commit version bump, create tag, push (triggers GitHub Actions release)
  *   6. Verify GitHub release has correct assets
@@ -17,11 +18,13 @@
  *   npm run release -- --skip-tests           # Skip test step entirely
  *   npm run release -- --skip-e2e             # Skip E2E tests (unit only)
  *   npm run release -- --allow-branch         # Allow release from non-main branch
+ *   npm run release -- --skip-preflight       # Skip the store preflight (needs a stated reason)
  */
 
 import { execSync, spawnSync, spawn as spawnChild } from "child_process";
 import { readFileSync, writeFileSync, existsSync, openSync, closeSync } from "fs";
 import * as path from "path";
+import { runStorePreflight } from "./storePreflight";
 
 const DEV_ROOT = path.resolve(import.meta.dirname, "../..");
 const TEST_LOG_PATH = path.join(DEV_ROOT, "test-output.log");
@@ -33,6 +36,7 @@ interface ReleaseOptions {
   skipE2E: boolean;
   dryRun: boolean;
   allowBranch: boolean;
+  skipPreflight: boolean;
 }
 
 function parseArgs(): ReleaseOptions {
@@ -44,6 +48,7 @@ function parseArgs(): ReleaseOptions {
     skipE2E: args.includes("--skip-e2e"),
     dryRun: args.includes("--dry-run"),
     allowBranch: args.includes("--allow-branch"),
+    skipPreflight: args.includes("--skip-preflight"),
   };
 }
 
@@ -350,6 +355,13 @@ async function main(): Promise<void> {
 
   // Step 1: Build
   buildProduction();
+
+  // Step 1b: Store preflight, on the freshly built styles.css
+  if (options.skipPreflight) {
+    console.log("Step 1b: Skipping store preflight (--skip-preflight)\n");
+  } else if (!(await runStorePreflight())) {
+    throw new Error("Store preflight failed. Fix the findings above (or pass --skip-preflight with a reason).");
+  }
 
   // Step 2: Test
   if (options.skipTests) {

@@ -272,6 +272,7 @@ Never start an E2E run without the user's explicit go-ahead (see root `CLAUDE.md
 ```bash
 npm run check          # tsc --noEmit + eslint
 npm run lint:scanner   # store-scan replica lint; 0 problems required before release
+bun run preflight:store  # everything the store scorecard checks: lint:scanner + styles.css (doiuse, :has) + bun audit; the release script runs it
 ```
 
 **Always verify both grid AND hex maps** — geometry abstraction bugs often only appear on one type.
