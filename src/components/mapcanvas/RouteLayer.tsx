@@ -168,7 +168,9 @@ const RouteLayer = ({ currentTool, onSavedRoutesChange }: RouteLayerProps): VNod
     (distanceOverrides ?? null)
   );
 
-  const interactive = currentTool === 'measure';
+  // A measurement in progress owns clicks, so it can run along or across a
+  // saved route; the route menu opens only when nothing is being measured
+  const interactive = currentTool === 'measure' && (mapData.measurementRoute?.points.length ?? 0) === 0;
 
   const handleEditRoute = (route: SavedRoute): void => {
     void new SaveRouteModal(app, {
