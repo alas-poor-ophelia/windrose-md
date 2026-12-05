@@ -5,7 +5,8 @@
  * segment, anchored at the clicked segment's midpoint. Lists every terrain
  * from enabled travel packs, plus a Clear button (shown only when the
  * segment already has a terrain) that unassigns it back to plain mode
- * speed. Click-outside and Escape dismiss (AnchoredPopup).
+ * speed. Click-outside and Escape dismiss (AnchoredPopup); it stays inside
+ * the visible map area, clear of the edge rail and the tile drawer.
  */
 
 import type { VNode } from 'preact';
@@ -40,7 +41,7 @@ const TerrainPickerPopup = ({
   onClose
 }: TerrainPickerPopupProps): VNode => {
   return (
-    <AnchoredPopup x={x} y={y} className="windrose-terrain-picker" filterId="terrain-picker-bracket" onClose={onClose}>
+    <AnchoredPopup x={x} y={y} className="windrose-terrain-picker" filterId="terrain-picker-bracket" onClose={onClose} centered clampToVisibleArea>
       <div className="windrose-terrain-picker-title">Segment terrain</div>
       {options.map(option => (
         <button

@@ -17,9 +17,9 @@ import type { MeasurementRoute, SavedRoute } from '#types/core/map.types';
 import type { DiagonalRule } from '#types/settings/settings.types';
 import { closestPointOnSegment } from './segmentMath';
 
-/** Defaults for a freshly saved route */
+/** Defaults for a freshly saved route (not the default paint tan, so it reads on fresh paint) */
 const SAVED_ROUTE_DEFAULTS = {
-  color: '#c4a57b',
+  color: '#b5442f',
   width: 3,
   showLabel: true,
 };

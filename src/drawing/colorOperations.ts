@@ -106,8 +106,28 @@ function colorsMatch(a: string | null | undefined, b: string | null | undefined)
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
+const ROUTE_CASING_DARK = 'rgba(20, 20, 20, 0.85)';
+const ROUTE_CASING_LIGHT = 'rgba(255, 255, 255, 0.9)';
+
+/**
+ * The outline drawn under a route line so it reads on any paint: dark under
+ * a light line, light under a dark one (whichever contrasts more with the
+ * line). Non-hex colors get the dark casing.
+ */
+function routeCasingColor(color: string | null | undefined): string {
+  const hex = normalizeHexColor(color);
+  if (hex == null) return ROUTE_CASING_DARK;
+  const channel = (i: number): number => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+  // Contrast against black (L + 0.05) / 0.05 vs white 1.05 / (L + 0.05)
+  return (luminance + 0.05) ** 2 >= 0.0525 ? ROUTE_CASING_DARK : ROUTE_CASING_LIGHT;
+}
+
 // ===========================================
 // Exports
 // ===========================================
 
-export { DEFAULT_COLOR, getColorPalette, getCellColor, getColorByHex, isDefaultColor, colorsMatch };
+export { DEFAULT_COLOR, getColorPalette, getCellColor, getColorByHex, isDefaultColor, colorsMatch, routeCasingColor };

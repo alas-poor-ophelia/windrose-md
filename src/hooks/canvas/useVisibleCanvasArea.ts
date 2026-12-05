@@ -93,14 +93,15 @@ const sameArea = (a: AreaRect | null, b: AreaRect | null): boolean =>
 
 /**
  * The visible, unobstructed area of the positioned parent of `ref`'s element
- * (its offsetParent), in that parent's coordinates. Null while inactive or
- * before the element mounts.
+ * (its offsetParent; the parent element for an SVG overlay), in that parent's
+ * coordinates. Null while inactive or before the element mounts.
  */
-function useVisibleCanvasArea(ref: RefObject<HTMLElement>, active: boolean): AreaRect | null {
+function useVisibleCanvasArea(ref: RefObject<Element>, active: boolean): AreaRect | null {
   const [area, setArea] = useState<AreaRect | null>(null);
 
   useLayoutEffect(() => {
-    const container = active ? ref.current?.offsetParent : null;
+    const el = active ? ref.current : null;
+    const container = el instanceof HTMLElement ? el.offsetParent : el?.parentElement;
     if (!(container instanceof HTMLElement)) {
       setArea(null);
       return undefined;

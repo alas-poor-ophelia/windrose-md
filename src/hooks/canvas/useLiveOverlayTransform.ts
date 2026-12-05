@@ -93,6 +93,36 @@ function computeWorldTransform(
     `scale(${zoom})`;
 }
 
+/**
+ * A world point in container CSS px: the same pipeline as computeWorldTransform,
+ * for overlay nodes placed in screen space (labels kept upright and inside the
+ * visible area).
+ */
+function projectWorldPoint(
+  viewState: StoredViewState,
+  geometry: OverlayGeometry,
+  northDirection: number,
+  metrics: OverlayMetrics,
+  worldX: number,
+  worldY: number
+): { x: number; y: number } {
+  const { zoom, center } = viewState;
+  const { canvasWidth, canvasHeight, displayScale, canvasOffsetX, canvasOffsetY } = metrics;
+  const { offsetX, offsetY } = calculateViewportOffset(
+    geometry, center, { width: canvasWidth, height: canvasHeight }, zoom
+  );
+  let x = offsetX + worldX * zoom;
+  let y = offsetY + worldY * zoom;
+  if (northDirection !== 0) {
+    const rad = (northDirection * Math.PI) / 180;
+    const rx = x - canvasWidth / 2;
+    const ry = y - canvasHeight / 2;
+    x = rx * Math.cos(rad) - ry * Math.sin(rad) + canvasWidth / 2;
+    y = rx * Math.sin(rad) + ry * Math.cos(rad) + canvasHeight / 2;
+  }
+  return { x: canvasOffsetX + x * displayScale, y: canvasOffsetY + y * displayScale };
+}
+
 /** Inverse of the cumulative world scale — keeps a node at constant CSS px. */
 function computeCounterScale(zoom: number, displayScale: number): number {
   const total = zoom * displayScale;
@@ -197,6 +227,7 @@ export {
   computeWorldTransform,
   counterScaleTransform,
   findCanvasContainer,
+  projectWorldPoint,
   useLiveOverlayTransform,
   useLiveViewTick
 };

@@ -16,6 +16,7 @@ import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { CornerBrackets } from '../shared/CornerBrackets';
 import { popoverOpensAbove } from '../shared/popoverClamp';
 import { Z_INDEX } from '../../core/dmtConstants';
+import { useVisibleCanvasArea } from '../../hooks/canvas/useVisibleCanvasArea';
 
 interface AnchoredPopupProps {
   /** Anchor position, container-relative: opens below `y`. */
@@ -35,6 +36,9 @@ interface AnchoredPopupProps {
   ariaLabel?: string;
   /** Move focus to the first button when the popup opens. */
   focusFirst?: boolean;
+  /** Clamp into the visible map area (clear of the edge rail and the tile
+   *  drawer, useVisibleCanvasArea) instead of the whole container. */
+  clampToVisibleArea?: boolean;
   children: ComponentChildren;
 }
 
@@ -44,7 +48,7 @@ const ANCHOR_GAP = 10;
 
 const AnchoredPopup = ({
   x,
-  y,
+  y: anchorY,
   anchorTop,
   className,
   filterId,
@@ -52,9 +56,11 @@ const AnchoredPopup = ({
   centered = false,
   ariaLabel,
   focusFirst = false,
+  clampToVisibleArea = false,
   children
 }: AnchoredPopupProps): VNode => {
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const visibleArea = useVisibleCanvasArea(rootRef, clampToVisibleArea);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -95,18 +101,22 @@ const AnchoredPopup = ({
   useLayoutEffect(() => {
     const root = rootRef.current;
     const parent = root?.parentElement;
-    const parentWidth = parent?.clientWidth ?? 0;
-    if (root == null || parentWidth === 0 || root.offsetWidth === 0) return;
+    // The box the popup stays in, in the parent's coordinates; the math
+    // below works relative to its top-left corner
+    const bounds = visibleArea ?? { left: 0, top: 0, right: parent?.clientWidth ?? 0, bottom: parent?.clientHeight ?? 0 };
+    const parentWidth = bounds.right - bounds.left;
+    if (root == null || parentWidth <= 0 || root.offsetWidth === 0) return;
     const half = centered ? root.offsetWidth / 2 : 0;
     const max = Math.max(half + EDGE_MARGIN, parentWidth - root.offsetWidth + half - EDGE_MARGIN);
-    root.style.left = `${Math.min(Math.max(x, half + EDGE_MARGIN), max)}px`;
+    root.style.left = `${bounds.left + Math.min(Math.max(x - bounds.left, half + EDGE_MARGIN), max)}px`;
 
-    const parentHeight = parent?.clientHeight ?? 0;
-    if (parentHeight === 0) return;
+    const parentHeight = bounds.bottom - bounds.top;
+    if (parentHeight <= 0) return;
     const content = root.querySelector<HTMLElement>('.windrose-selection-card-content');
     root.classList.remove('is-capped');
     content?.style.removeProperty('max-height');
-    const top = anchorTop ?? y;
+    const y = anchorY - bounds.top;
+    const top = (anchorTop ?? anchorY) - bounds.top;
     const above = popoverOpensAbove(false, top, y, root.offsetHeight, ANCHOR_GAP, parentHeight);
     const room = above ? top - ANCHOR_GAP : parentHeight - y - ANCHOR_GAP;
     const fits = root.offsetHeight <= room;
@@ -119,8 +129,8 @@ const AnchoredPopup = ({
     const height = root.offsetHeight;
     const wanted = above ? top - ANCHOR_GAP - height : y + ANCHOR_GAP;
     const maxTop = Math.max(EDGE_MARGIN, parentHeight - height - EDGE_MARGIN);
-    root.style.top = `${fits ? wanted : Math.min(Math.max(wanted, EDGE_MARGIN), maxTop)}px`;
-  }, [x, y, anchorTop, centered]);
+    root.style.top = `${bounds.top + (fits ? wanted : Math.min(Math.max(wanted, EDGE_MARGIN), maxTop))}px`;
+  }, [x, anchorY, anchorTop, centered, visibleArea]);
 
   return (
     <div
@@ -130,7 +140,7 @@ const AnchoredPopup = ({
       aria-label={ariaLabel}
       style={{
         left: `${x}px`,
-        top: `${y + ANCHOR_GAP}px`,
+        top: `${anchorY + ANCHOR_GAP}px`,
         zIndex: Z_INDEX.DRAWING_LAYER + 2
       }}
     >

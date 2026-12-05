@@ -37,8 +37,13 @@ import {
   computeWorldTransform,
   counterScaleTransform,
   findCanvasContainer,
+  projectWorldPoint,
   useLiveOverlayTransform
 } from '../../hooks/canvas/useLiveOverlayTransform';
+import { useVisibleCanvasArea } from '../../hooks/canvas/useVisibleCanvasArea';
+import type { AreaRect } from '../../hooks/canvas/useVisibleCanvasArea';
+import { clampBoxToArea, measureLabel } from '../overlays/overlayPlacement';
+import { routeCasingColor } from '../../drawing/colorOperations';
 import { getSettings } from '../../core/settingsAccessor';
 import { ConfirmModal } from '../../settings/modals/ConfirmModal';
 import { Z_INDEX } from '../../core/dmtConstants';
@@ -54,6 +59,11 @@ interface RouteGeometry extends IGeometry {
 const REVEAL_HIT_PX = 12;
 /** How long a touch tap keeps a route's label revealed */
 const TOUCH_REVEAL_MS = 3000;
+const LABEL_FONT_PX = 12;
+const LABEL_HEIGHT = 18;
+const LABEL_PAD_X = 6;
+/** Label box centre above its anchor, in CSS px */
+const LABEL_RISE = 16;
 
 /** Props for RouteLayer component */
 export interface RouteLayerProps {
@@ -67,6 +77,14 @@ const RouteLayer = ({ currentTool, onSavedRoutesChange }: RouteLayerProps): VNod
   const app = useApp();
   const { mapData, geometry, canvasRef, screenToWorld, viewController, distanceOverrides } = useMapState();
 
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  // The svg mounts after the first render when the canvas is not ready yet;
+  // the visible-area hook re-measures once it exists
+  const [svgMounted, setSvgMounted] = useState(false);
+  const attachSvg = useCallback((el: SVGSVGElement | null): void => {
+    svgRef.current = el;
+    setSvgMounted(el != null);
+  }, []);
   const worldGroupRef = useRef<SVGGElement | null>(null);
   const [revealedRouteId, setRevealedRouteId] = useState<string | null>(null);
   const touchRevealTimerRef = useRef<number | null>(null);
@@ -92,6 +110,8 @@ const RouteLayer = ({ currentTool, onSavedRoutesChange }: RouteLayerProps): VNod
 
   // Mid-gesture pan/zoom ticks rewrite the group transform imperatively
   useLiveOverlayTransform({ groupRef: worldGroupRef, canvasRef, geometry: geo, northDirection, viewController });
+  // Routes are clipped to the visible map, and a revealed label kept inside it
+  const visibleArea = useVisibleCanvasArea(svgRef, routes.length > 0 && svgMounted);
 
   const toWorld = useCallback((point: Point): { x: number; y: number } => {
     if (geo == null) return { x: 0, y: 0 };
@@ -129,7 +149,10 @@ const RouteLayer = ({ currentTool, onSavedRoutesChange }: RouteLayerProps): VNod
       if (e.pointerType === 'touch') return;
       setRevealedRouteId(routeNear(e.clientX, e.clientY));
     };
-    const handleLeave = (): void => setRevealedRouteId(null);
+    // A touch pointer leaves when the finger lifts: the tap reveal keeps its timer
+    const handleLeave = (e: PointerEvent): void => {
+      if (e.pointerType !== 'touch') setRevealedRouteId(null);
+    };
     const handleDown = (e: PointerEvent): void => {
       if (e.pointerType !== 'touch') return;
       const id = routeNear(e.clientX, e.clientY);
@@ -154,13 +177,18 @@ const RouteLayer = ({ currentTool, onSavedRoutesChange }: RouteLayerProps): VNod
   }
 
   const metrics = computeOverlayMetrics(canvasRef.current);
-  if (!metrics) return null;
+  const container = findCanvasContainer(canvasRef.current);
+  if (!metrics || !container) return null;
 
   // Render from the LIVE viewState (matches the canvas mid-gesture; equals
   // the committed mapData.viewState otherwise)
   const viewState = viewController?.getLive() ?? mapData.viewState;
   const worldTransform = computeWorldTransform(viewState, geo, northDirection, metrics);
   const counterScale = computeCounterScale(viewState.zoom, metrics.displayScale);
+  const containerWidth = container.clientWidth;
+  const containerHeight = container.clientHeight;
+  const area: AreaRect = visibleArea ?? { left: 0, top: 0, right: containerWidth, bottom: containerHeight };
+  const fontFamily = getComputedStyle(container).getPropertyValue('--font-interface').trim() || 'sans-serif';
 
   const distanceSettings = getEffectiveDistanceSettings(
     mapData.mapType,
@@ -241,6 +269,7 @@ const RouteLayer = ({ currentTool, onSavedRoutesChange }: RouteLayerProps): VNod
 
   return (
     <svg
+      ref={attachSvg}
       className="windrose-route-layer"
       style={{
         position: 'absolute',
@@ -249,7 +278,9 @@ const RouteLayer = ({ currentTool, onSavedRoutesChange }: RouteLayerProps): VNod
         width: '100%',
         height: '100%',
         pointerEvents: 'none',
-        zIndex: Z_INDEX.CANVAS_OVERLAY
+        zIndex: Z_INDEX.CANVAS_OVERLAY,
+        overflow: 'hidden',
+        clipPath: `inset(${area.top}px ${containerWidth - area.right}px ${containerHeight - area.bottom}px ${area.left}px)`
       }}
     >
       <g ref={worldGroupRef} transform={worldTransform}>
@@ -273,6 +304,32 @@ const RouteLayer = ({ currentTool, onSavedRoutesChange }: RouteLayerProps): VNod
           const label = labelParts.join(' · ');
           const labelAnchor = worldPoints[Math.floor(worldPoints.length / 2)];
           const revealed = route.id === revealedRouteId;
+          // Saved routes are dashed (the in-progress measurement is solid)
+          // and cased in a contrasting outline so they read on any paint
+          const dash = `${route.width * 3} ${route.width * 2}`;
+          const casingWidth = route.width + 2;
+
+          // The label centres above its anchor, slid inside the visible area
+          // (an offset from the anchor, so it still follows a live pan).
+          // Too wide for the area (a narrow pane), it wraps name over distance.
+          let labelShift = { x: 0, y: 0 };
+          let labelWidth = 0;
+          let labelLines = [label];
+          if (revealed && label !== '' && labelAnchor != null) {
+            const widthOf = (text: string): number => measureLabel(text, LABEL_FONT_PX, fontFamily) + 2 * LABEL_PAD_X;
+            labelWidth = widthOf(label);
+            if (labelWidth > area.right - area.left - 8 && labelParts.length > 1) {
+              labelLines = labelParts;
+              labelWidth = Math.max(...labelParts.map(widthOf));
+            }
+            const height = labelLines.length * LABEL_HEIGHT;
+            const at = projectWorldPoint(viewState, geo, northDirection, metrics, labelAnchor.x, labelAnchor.y);
+            const wantX = at.x - labelWidth / 2;
+            const wantY = at.y - LABEL_RISE - height / 2;
+            const box = clampBoxToArea(wantX, wantY, labelWidth, height, area);
+            labelShift = { x: box.x - wantX, y: box.y - wantY };
+          }
+          const labelHeight = labelLines.length * LABEL_HEIGHT;
 
           return (
             <g key={route.id}>
@@ -294,32 +351,57 @@ const RouteLayer = ({ currentTool, onSavedRoutesChange }: RouteLayerProps): VNod
                 ? worldPoints.slice(0, -1).map((a, i) => {
                   const b = worldPoints[i + 1];
                   const terrain = findTerrainById(enabledPacks, route.segmentTerrains?.[i]);
+                  const color = terrain?.color ?? route.color;
                   return (
-                    <line
-                      key={`${route.id}-seg-${i}`}
-                      x1={a.x}
-                      y1={a.y}
-                      x2={b.x}
-                      y2={b.y}
-                      stroke={terrain?.color ?? route.color}
-                      strokeWidth={route.width}
-                      strokeLinecap="round"
-                      vector-effect="non-scaling-stroke"
-                      opacity={0.85}
-                    />
+                    <g key={`${route.id}-seg-${i}`} opacity={0.9}>
+                      <line
+                        x1={a.x}
+                        y1={a.y}
+                        x2={b.x}
+                        y2={b.y}
+                        stroke={routeCasingColor(color)}
+                        strokeWidth={casingWidth}
+                        strokeDasharray={dash}
+                        strokeLinecap="round"
+                        vector-effect="non-scaling-stroke"
+                      />
+                      <line
+                        x1={a.x}
+                        y1={a.y}
+                        x2={b.x}
+                        y2={b.y}
+                        stroke={color}
+                        strokeWidth={route.width}
+                        strokeDasharray={dash}
+                        strokeLinecap="round"
+                        vector-effect="non-scaling-stroke"
+                      />
+                    </g>
                   );
                 })
                 : (
-                  <polyline
-                    points={polylinePoints}
-                    fill="none"
-                    stroke={route.color}
-                    strokeWidth={route.width}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    vector-effect="non-scaling-stroke"
-                    opacity={0.85}
-                  />
+                  <g opacity={0.9}>
+                    <polyline
+                      points={polylinePoints}
+                      fill="none"
+                      stroke={routeCasingColor(route.color)}
+                      strokeWidth={casingWidth}
+                      strokeDasharray={dash}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      vector-effect="non-scaling-stroke"
+                    />
+                    <polyline
+                      points={polylinePoints}
+                      fill="none"
+                      stroke={route.color}
+                      strokeWidth={route.width}
+                      strokeDasharray={dash}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      vector-effect="non-scaling-stroke"
+                    />
+                  </g>
                 )}
               {revealed && label !== '' && labelAnchor != null && (
                 <g
@@ -327,20 +409,20 @@ const RouteLayer = ({ currentTool, onSavedRoutesChange }: RouteLayerProps): VNod
                   data-counter-scale-y={labelAnchor.y}
                   transform={counterScaleTransform(labelAnchor.x, labelAnchor.y, counterScale)}
                 >
-                  <text
-                    x={0}
-                    y={-12}
-                    textAnchor="middle"
-                    fill="#ffffff"
-                    stroke="rgba(26, 26, 26, 0.9)"
-                    strokeWidth={3}
-                    paintOrder="stroke"
-                    fontSize={12}
-                    fontFamily="var(--font-interface, -apple-system, BlinkMacSystemFont, sans-serif)"
-                    fontWeight="500"
-                  >
-                    {label}
-                  </text>
+                  <g transform={`translate(${labelShift.x - labelWidth / 2} ${labelShift.y - LABEL_RISE - labelHeight / 2})`}>
+                    <rect width={labelWidth} height={labelHeight} rx={LABEL_HEIGHT / 2} fill="rgba(26, 26, 26, 0.85)" />
+                    <text
+                      textAnchor="middle"
+                      fill="#ffffff"
+                      fontSize={LABEL_FONT_PX}
+                      fontFamily="var(--font-interface, -apple-system, BlinkMacSystemFont, sans-serif)"
+                      fontWeight="500"
+                    >
+                      {labelLines.map((line, i) => (
+                        <tspan key={i} x={labelWidth / 2} y={(i + 0.5) * LABEL_HEIGHT + LABEL_FONT_PX * 0.36}>{line}</tspan>
+                      ))}
+                    </text>
+                  </g>
                 </g>
               )}
             </g>
