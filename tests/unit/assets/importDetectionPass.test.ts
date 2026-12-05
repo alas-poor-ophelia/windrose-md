@@ -62,6 +62,27 @@ describe('runImportDetectionPass', () => {
     expect(scannedPaths).toEqual(['a/wall.png']);
   });
 
+  it('re-scans blank (zero-coverage) records and drops the footprint a blank scan let through on hex art', async () => {
+    // 2MT after an import scanned on a dead canvas: coverage 0, no hexArt, so
+    // the 795x691 hexes were predicted 3x3. One user-set 2x2 must survive.
+    const hexSignals = { alphaCoverage: 0.6, opaqueW: 410, opaqueH: 391, naturalW: 795, naturalH: 691, hexArt: 'flat' as const };
+    const tiles = [tile('p/Hex - Base.webp'), tile('p/Hex - Hills.webp'), tile('p/Banner.webp')];
+    const blank = { alphaCoverage: 0, opaqueW: 0, opaqueH: 0, srcW: 795, srcH: 691 };
+    const metadata: TileMetadataStore = {
+      'p/Hex - Base.webp': { ...blank, defaultSpanW: 3, defaultSpanH: 3 },
+      'p/Hex - Hills.webp': { ...blank, defaultSpanW: 2, defaultSpanH: 2 },
+      'p/Banner.webp': { alphaCoverage: 0.7, opaqueW: 119, opaqueH: 143, srcW: 119, srcH: 143 },
+    };
+    const { scanner, scannedPaths } = stubScanner({ 'p/Hex - Base.webp': hexSignals, 'p/Hex - Hills.webp': hexSignals });
+
+    const result = await runImportDetectionPass(app, tiles, metadata, { applyRenderMode: false, scanner });
+
+    expect(scannedPaths.sort()).toEqual(['p/Hex - Base.webp', 'p/Hex - Hills.webp']);
+    expect(result.metadata['p/Hex - Base.webp']?.hexArt).toBe('flat');
+    expect(result.metadata['p/Hex - Base.webp']?.defaultSpanW).toBeUndefined();
+    expect(result.metadata['p/Hex - Hills.webp']?.defaultSpanW).toBe(2);
+  });
+
   it('persists confident region render modes only when applyRenderMode is set', async () => {
     // "grass" head noun (ground) + near-opaque coverage → confident region.
     const tiles = [tile('a/grass.png')];

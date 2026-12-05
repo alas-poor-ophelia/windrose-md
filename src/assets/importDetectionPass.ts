@@ -22,6 +22,7 @@ import {
   bulkSetDepthAffinity,
   bulkSetRenderMode,
   bulkSetDefaultSpan,
+  bulkClearDefaultSpan,
 } from '../persistence/tileMetadata';
 import { predictDepthTier } from './depthPredictor';
 import { predictRenderMode } from './renderModePredictor';
@@ -91,6 +92,10 @@ export async function runImportDetectionPass(
     .filter(t => {
       const e = metadata[t.vaultPath];
       if (e?.alphaCoverage == null || e?.srcW == null) return true;
+      // Zero coverage is what a scan drawn on a dead canvas recorded (a scan
+      // canvas owned by a closed Settings window): re-scan it. A genuinely
+      // blank image just scans to 0 again.
+      if (e.alphaCoverage === 0) return true;
       return e.hexArt != null &&
         ((e.srcW ?? 0) < HEX_ART_MIN_SOURCE_PX || (e.srcH ?? 0) < HEX_ART_MIN_SOURCE_PX);
     })
@@ -167,6 +172,20 @@ export async function runImportDetectionPass(
   };
 
   const ppc = opts.pixelsPerCell ?? DEFAULT_PIXELS_PER_CELL;
+  // A re-scan that now finds hex art: drop a footprint equal to the one this
+  // rule predicts from the image size, written while a blank scan hid the
+  // hexagon. A footprint the user set to another size stays.
+  const rescanned = new Set(needsScan);
+  const staleSpans: string[] = [];
+  for (const tile of predictable) {
+    const e = metadata[tile.vaultPath];
+    if (!rescanned.has(tile.vaultPath) || e?.srcW == null || e.srcH == null) continue;
+    if (e.defaultSpanW == null && e.defaultSpanH == null) continue;
+    if (e.hexArt == null && !isHexFamily(`${e.srcW}x${e.srcH}`)) continue;
+    const predicted = predictSpan(e.srcW, e.srcH, ppc);
+    if ((e.defaultSpanW ?? 1) === predicted.spanW && (e.defaultSpanH ?? 1) === predicted.spanH) staleSpans.push(tile.vaultPath);
+  }
+  if (staleSpans.length > 0) metadata = bulkClearDefaultSpan(metadata, staleSpans);
   const spanEntries: Array<{ vaultPath: string; spanW: number; spanH: number }> = [];
   for (const tile of predictable) {
     const e = metadata[tile.vaultPath];
