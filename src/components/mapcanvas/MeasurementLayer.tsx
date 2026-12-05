@@ -96,10 +96,6 @@ const MeasurementLayer = ({
 
   const enabledTerrains = useMemo(() => collectEnabledTerrains(enabledPacks), [enabledPacks]);
 
-  // TM-21: the route's first segment defaults to the first terrain any
-  // enabled pack defines (later segments inherit their predecessor)
-  const firstSegmentTerrainId = enabledTerrains.length > 0 ? enabledTerrains[0].terrain.id : null;
-
   // x5l.4: every new segment is categorized from the map underneath it.
   // Parked unless the measure tool is active — the context assembly reads
   // the map's render layers, and an idle map has nothing to sample.
@@ -131,7 +127,6 @@ const MeasurementLayer = ({
     (mapDistanceOverrides ?? null),
     mapData?.measurementRoute,
     onMeasurementRouteChange,
-    firstSegmentTerrainId,
     terrainSampling
   );
 
@@ -246,7 +241,6 @@ const MeasurementLayer = ({
     enabledPacks,
     selectedModes,
     selectedAllowance,
-    firstSegmentTerrainId,
   });
 
   const modeOptions = useMemo((): TravelModeOption[] => {

@@ -67,8 +67,6 @@ const useDistanceMeasurement = (
   mapDistanceOverrides: MapDistanceOverrides | null,
   persistedRoute?: MeasurementRoute,
   onRouteChange?: (route: MeasurementRoute) => void,
-  /** Terrain the route's FIRST segment defaults to (TM-21); null = unassigned */
-  firstSegmentTerrainId: string | null = null,
   /** Automatic terrain categorization for new/recategorized segments */
   terrainSampling?: RouteTerrainSampling
 ): UseDistanceMeasurementResult => {
@@ -124,22 +122,22 @@ const useDistanceMeasurement = (
     if (terrainSampling == null || !terrainSampling.available) return next;
     const index = next.segmentTerrains.length - 1;
     if (index < 0) return next;
-    const previous = index > 0 ? next.segmentTerrains[index - 1] : firstSegmentTerrainId;
+    const previous = index > 0 ? next.segmentTerrains[index - 1] : null;
     const sampled = terrainSampling.sampleSegment(next.points[index], next.points[index + 1], previous);
     if (sampled == null) return setSegmentTerrain(next, index, next.segmentTerrains[index] ?? null);
     return setSegmentTerrainAuto(next, index, sampled);
-  }, [terrainSampling, firstSegmentTerrainId]);
+  }, [terrainSampling]);
 
   /**
    * Handle click/tap - append a waypoint (same-cell repeat is a no-op)
    */
   const handleMeasureClick = useCallback(
     (cellX: number, cellY: number, _isTouch: boolean = false): void => {
-      const next = appendRouteWaypoint(route, { x: cellX, y: cellY }, firstSegmentTerrainId);
+      const next = appendRouteWaypoint(route, { x: cellX, y: cellY }, null);
       if (next === route) return;
       commitRoute(sampleNewSegment(next));
     },
-    [route, firstSegmentTerrainId, commitRoute, sampleNewSegment]
+    [route, commitRoute, sampleNewSegment]
   );
 
   /**
@@ -184,9 +182,9 @@ const useDistanceMeasurement = (
    */
   const recategorizeRoute = useCallback((): void => {
     if (terrainSampling == null || !terrainSampling.available || route.points.length < 2) return;
-    const next = applyAutoTerrains(route, terrainSampling.sampleRoute(route.points, firstSegmentTerrainId), true);
+    const next = applyAutoTerrains(route, terrainSampling.sampleRoute(route.points), true);
     if (next !== route) commitRoute(next);
-  }, [terrainSampling, route, firstSegmentTerrainId, commitRoute]);
+  }, [terrainSampling, route, commitRoute]);
 
   /** Per-committed-segment distances in cells */
   const segmentDistances = useMemo((): number[] => {
