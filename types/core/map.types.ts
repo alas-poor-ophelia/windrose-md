@@ -16,6 +16,7 @@ import type { HexOrientation, FrameSettings } from '../settings/settings.types';
 import type { TilesetDef, TilesetOverrides, TileAssignment, TileLayerRole } from '../tiles/tile.types';
 import type { MapObject } from '../objects/object.types';
 import type { Edge } from './rendering.types';
+import type { MapMood } from './mood.types';
 
 // ===========================================
 // Map Types
@@ -439,6 +440,13 @@ export interface MapData {
 
   /** Animated weather (the "Sky") for this map; absent = on */
   weatherAnimate?: boolean;
+
+  /**
+   * Mood filter (colour step + vignette) for this map. Absent on a sub-hex
+   * level = inherit the parent's; absent at the root = None. Read through
+   * normalizeMood (src/mood/moodNormalize.ts), never as stored.
+   */
+  mood?: MapMood;
 
   // Regions (hex maps only, global not per-layer)
   regions?: Region[];
