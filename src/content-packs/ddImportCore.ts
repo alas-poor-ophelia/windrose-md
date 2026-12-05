@@ -14,7 +14,7 @@ import type { TileEntry, TileLayerRole } from '#types/tiles/tile.types';
 import type { PckArchive, PckFileEntry, PckSource } from './pckParser';
 import { extractFileData, md5Hex } from './pckParser';
 import type { DungeondraftPackMeta } from './pckMetadata';
-import { parseDungeondraftTags, parseWallSidecars } from './pckMetadata';
+import { parseDungeondraftTags, parsePackMetadata, parseWallSidecars } from './pckMetadata';
 import { CONTENT_PACKS_FOLDER } from './contentPackConstants';
 import {
 	ensureTileMetadataLoaded,
@@ -26,12 +26,14 @@ import {
 	bulkMarkWallEndCaps,
 } from '../persistence/tileMetadata';
 import { runImportDetectionPass } from '../assets/importDetectionPass';
+import type { ImportDetectionStats } from '../assets/importDetectionPass';
+import { aggregateFolderTiers } from '../assets/importPlanner';
 import { ensureFolder } from '../persistence/vaultFolders';
 import { mintTileId } from '../assets/tileIds';
 import { BundleWriter } from '../assets/bundles/bundleWriter';
 import { sha256Hex, sniffImageMime } from '../assets/bundles/bundleFormat';
 import {
-	beginBundleWrite, endBundleWrite, mountBundleFolder,
+	beginBundleWrite, endBundleWrite, ensureMounted, entriesFor, getBundleMarker, isBundleWriteInProgress, mountBundleFolder,
 } from '../assets/bundles/bundleRegistry';
 import {
 	indexLooseByContent, listLooseImages, retireLooseImages, trashOptionOf,
@@ -412,6 +414,28 @@ interface TexturePlan {
 	destPath: string;
 }
 
+/**
+ * Default routing of every texture into the pack folder at basePath:
+ * strips under their source type, cell tiles under their first pack tag
+ * (destFolderOf). An import may still move a plan onto an earlier loose
+ * file's key (preferLooseKeys).
+ */
+function planTextures(
+	textures: PckFileEntry[],
+	pathToFirstTag: ReadonlyMap<string, string>,
+	basePath: string,
+): TexturePlan[] {
+	return textures.map(entry => {
+		const relativePath = toRelativeTexturePath(entry.path);
+		const filename = entry.path.split('/').pop() ?? 'unknown';
+		const sourceType = sourceTypeOf(relativePath);
+		const isStrip = sourceType != null && STRIP_SOURCE_TYPES.has(sourceType);
+		const folder = destFolderOf(relativePath, sourceType, pathToFirstTag.get(relativePath));
+		const key = folder + '/' + filename;
+		return { entry, relativePath, filename, sourceType, isStrip, folder, key, destPath: basePath + '/' + key };
+	});
+}
+
 const BUNDLE_TARGET_SHARD_BYTES = 4 * 1024 * 1024;
 
 /** Folder part of a bundle key ("" at the root). */
@@ -657,6 +681,158 @@ async function readShippedThumb(
  */
 const importsInFlight = new Map<string, Promise<DdImportResult>>();
 
+/** What classifyLandedTextures wrote. */
+interface DdClassifyStats {
+	/** Tiles given their pack tags (importTags). */
+	tagged: number;
+	/** Tiles given their Dungeondraft source type (ddSourceType). */
+	sourceTypes: number;
+	/** Wall/path strips given their sidecar default colour. */
+	wallColors: number;
+	/** Strips linked to their `_end` cap. */
+	endCapLinks: number;
+	/** `_end` cap textures marked as caps. */
+	endCaps: number;
+	/** Tiles given a tier from tierByRel. */
+	tiers: number;
+	detection: ImportDetectionStats;
+}
+
+/**
+ * The import's classification steps over textures that are in the vault
+ * (loose files or bundle entries; plan.destPath is the tile's vault path):
+ * pack tags, source types, wall sidecar colours and end-cap links, the
+ * detection pass, then tierByRel (outranking the pass's tier predictions).
+ * Merges only the changed fields into the shared store and saves; throws
+ * when the save is refused. Reads only the pack's tags and wall sidecars.
+ */
+async function classifyLandedTextures(
+	app: App,
+	source: PckSource,
+	archive: PckArchive,
+	textures: readonly PckFileEntry[],
+	landed: readonly TexturePlan[],
+	pathToAllTags: ReadonlyMap<string, string[]>,
+	opts: {
+		/** Persist 'region' render-mode predictions: only at a genuine import moment (importDetectionPass RCA guard). */
+		applyRenderMode: boolean;
+		tierByRel?: ReadonlyMap<string, TileLayerRole>;
+		onStage?: (stage: 'metadata' | 'scan') => void;
+	},
+): Promise<DdClassifyStats> {
+	const stats: DdClassifyStats = {
+		tagged: 0, sourceTypes: 0, wallColors: 0, endCapLinks: 0, endCaps: 0, tiers: 0,
+		detection: { scanned: 0, depth: 0, region: 0, spans: 0 },
+	};
+	const importTagEntries: Array<{ vaultPath: string; tags: string[] }> = [];
+	const ddSourceEntries: Array<{ vaultPath: string; sourceType: string }> = [];
+	// relativePath -> vault path, for resolving end-cap pairs and tiers
+	const relToDest = new Map<string, string>();
+	for (const p of landed) {
+		relToDest.set(p.relativePath, p.destPath);
+		const allTags = pathToAllTags.get(p.relativePath);
+		if (allTags != null && allTags.length > 0) {
+			importTagEntries.push({ vaultPath: p.destPath, tags: allTags });
+		}
+		if (p.sourceType != null) {
+			ddSourceEntries.push({ vaultPath: p.destPath, sourceType: p.sourceType });
+		}
+	}
+	if (importTagEntries.length === 0 && ddSourceEntries.length === 0) return stats;
+
+	const wallSidecars = await parseWallSidecars(source, archive);
+	const endCapByStrip = pairWallEndCaps(
+		textures
+			.map(t => toRelativeTexturePath(t.path))
+			.filter(rel => {
+				const src = sourceTypeOf(rel);
+				return src != null && STRIP_SOURCE_TYPES.has(src);
+			}),
+	);
+
+	opts.onStage?.('metadata');
+	// Snapshot of the shared store: the passes below run against it and
+	// only the fields they change are merged back after the scan's await.
+	const base = await ensureTileMetadataLoaded(app);
+	let metadata = base;
+	if (importTagEntries.length > 0) {
+		metadata = bulkSetImportTags(metadata, importTagEntries);
+		stats.tagged = importTagEntries.length;
+	}
+	if (ddSourceEntries.length > 0) {
+		metadata = bulkSetDdSourceType(metadata, ddSourceEntries);
+		stats.sourceTypes = ddSourceEntries.length;
+	}
+
+	// Wall strip pairing: end caps + sidecar default colors.
+	const wallStripEntries: Array<{ vaultPath: string; endCapPath?: string; defaultColor?: string }> = [];
+	const endCapVaultPaths: string[] = [];
+	for (const p of landed) {
+		if (!p.isStrip) continue;
+		if (isEndCapFilename(p.filename)) {
+			endCapVaultPaths.push(p.destPath);
+			continue;
+		}
+		const capRel = endCapByStrip.get(p.relativePath);
+		const endCapPath = capRel != null ? relToDest.get(capRel) : undefined;
+		const defaultColor = wallSidecars.get(stemOf(p.filename))?.color;
+		if (endCapPath != null) stats.endCapLinks++;
+		if (defaultColor != null) stats.wallColors++;
+		if (endCapPath != null || defaultColor != null) {
+			wallStripEntries.push({ vaultPath: p.destPath, endCapPath, defaultColor });
+		}
+	}
+	if (wallStripEntries.length > 0) {
+		metadata = bulkSetWallStripInfo(metadata, wallStripEntries);
+	}
+	if (endCapVaultPaths.length > 0) {
+		metadata = bulkMarkWallEndCaps(metadata, endCapVaultPaths);
+		stats.endCaps = endCapVaultPaths.length;
+	}
+
+	// Detection scan + predictions — the guaranteed trigger, shared with the
+	// settings folder-add path (importDetectionPass). Strips are scanned too
+	// (srcH = native strip height feeds the wall renderer) but never get
+	// depth/render-mode/span predictions.
+	const stripPaths = new Set(
+		ddSourceEntries.filter(e => STRIP_SOURCE_TYPES.has(e.sourceType)).map(e => e.vaultPath),
+	);
+	const writtenTiles = ddSourceEntries.map(({ vaultPath }) => ({
+		id: '',
+		filename: vaultPath.split('/').pop() ?? '',
+		vaultPath,
+		tags: [],
+	}));
+	if (writtenTiles.length > 0) {
+		opts.onStage?.('scan');
+		const passResult = await runImportDetectionPass(app, writtenTiles, metadata, {
+			applyRenderMode: opts.applyRenderMode,
+			skipPredictions: stripPaths,
+		});
+		metadata = passResult.metadata;
+		stats.detection = passResult.stats;
+	}
+
+	// Wizard step-② tiers outrank the automatic predictions above.
+	if (opts.tierByRel != null && opts.tierByRel.size > 0) {
+		const tierEntries: Array<{ vaultPath: string; depth: TileLayerRole }> = [];
+		for (const [rel, tier] of opts.tierByRel) {
+			const vaultPath = relToDest.get(rel);
+			if (vaultPath != null) tierEntries.push({ vaultPath, depth: tier });
+		}
+		if (tierEntries.length > 0) {
+			metadata = bulkSetDepthAffinity(metadata, tierEntries);
+			stats.tiers = tierEntries.length;
+		}
+	}
+
+	// Merges into the shared store (which notifies the renderer, so open
+	// maps resolve the new per-tile render modes without a reload) and saves.
+	const saved = await commitTileMetadataDelta(app, base, metadata);
+	if (!saved) throw new Error('tile metadata save was refused or failed');
+	return stats;
+}
+
 /** Vault folder a Dungeondraft pack imports into. */
 function packBasePath(meta: DungeondraftPackMeta): string {
 	return CONTENT_PACKS_FOLDER + '/dungeondraft-packs/' + meta.id;
@@ -705,43 +881,15 @@ async function runDdImportUnlocked(
 		}
 	}
 
-	const wallSidecars = await parseWallSidecars(source, archive);
-	const endCapByStrip = pairWallEndCaps(
-		textures
-			.map(t => toRelativeTexturePath(t.path))
-			.filter(rel => {
-				const src = sourceTypeOf(rel);
-				return src != null && STRIP_SOURCE_TYPES.has(src);
-			}),
-	);
-
-	const importTagEntries: Array<{ vaultPath: string; tags: string[] }> = [];
-	const ddSourceEntries: Array<{ vaultPath: string; sourceType: string }> = [];
-	// relativePath -> vault destPath, for resolving end-cap pairs after extraction
-	const relToDest = new Map<string, string>();
+	const landed: TexturePlan[] = [];
 	let failedCount = 0;
 	let cancelled = false;
 
-	const plans: TexturePlan[] = textures.map(entry => {
-		const relativePath = toRelativeTexturePath(entry.path);
-		const filename = entry.path.split('/').pop() ?? 'unknown';
-		const sourceType = sourceTypeOf(relativePath);
-		const isStrip = sourceType != null && STRIP_SOURCE_TYPES.has(sourceType);
-		const folder = destFolderOf(relativePath, sourceType, pathToFirstTag.get(relativePath));
-		const key = folder + '/' + filename;
-		return { entry, relativePath, filename, sourceType, isStrip, folder, key, destPath: basePath + '/' + key };
-	});
+	const plans = planTextures(textures, pathToFirstTag, basePath);
 
-	/** Record metadata for a texture that actually landed (loose file or bundle entry). */
+	/** Record a texture that actually landed (loose file or bundle entry). */
 	const recordLanded = (p: TexturePlan): void => {
-		relToDest.set(p.relativePath, p.destPath);
-		const allTags = pathToAllTags.get(p.relativePath);
-		if (allTags != null && allTags.length > 0) {
-			importTagEntries.push({ vaultPath: p.destPath, tags: allTags });
-		}
-		if (p.sourceType != null) {
-			ddSourceEntries.push({ vaultPath: p.destPath, sourceType: p.sourceType });
-		}
+		landed.push(p);
 	};
 
 	let skipped: Array<{ key: string; reason: string }> = [];
@@ -859,84 +1007,11 @@ async function runDdImportUnlocked(
 	// the files are already in the vault, and an unregistered half-import is
 	// invisible until an app reload — worse than an unclassified-but-visible one.
 	try {
-	if (importTagEntries.length > 0 || ddSourceEntries.length > 0) {
-		onProgress?.(textures.length, textures.length, 'metadata');
-		// Snapshot of the shared store: the passes below run against it and
-		// only the fields they change are merged back after the scan's await.
-		const base = await ensureTileMetadataLoaded(app);
-		let metadata = base;
-		if (importTagEntries.length > 0) {
-			metadata = bulkSetImportTags(metadata, importTagEntries);
-		}
-		if (ddSourceEntries.length > 0) {
-			metadata = bulkSetDdSourceType(metadata, ddSourceEntries);
-		}
-
-		// Wall strip pairing: end caps + sidecar default colors.
-		const wallStripEntries: Array<{ vaultPath: string; endCapPath?: string; defaultColor?: string }> = [];
-		const endCapVaultPaths: string[] = [];
-		for (const { vaultPath, sourceType } of ddSourceEntries) {
-			if (!STRIP_SOURCE_TYPES.has(sourceType)) continue;
-			const filename = vaultPath.split('/').pop() ?? '';
-			if (isEndCapFilename(filename)) {
-				endCapVaultPaths.push(vaultPath);
-				continue;
-			}
-			const rel = 'textures/' + sourceType + '/' + filename;
-			const capRel = endCapByStrip.get(rel);
-			const endCapPath = capRel != null ? relToDest.get(capRel) : undefined;
-			const defaultColor = wallSidecars.get(stemOf(filename))?.color;
-			if (endCapPath != null || defaultColor != null) {
-				wallStripEntries.push({ vaultPath, endCapPath, defaultColor });
-			}
-		}
-		if (wallStripEntries.length > 0) {
-			metadata = bulkSetWallStripInfo(metadata, wallStripEntries);
-		}
-		if (endCapVaultPaths.length > 0) {
-			metadata = bulkMarkWallEndCaps(metadata, endCapVaultPaths);
-		}
-
-		// Detection scan + predictions at import — the guaranteed trigger,
-		// shared with the settings folder-add path (importDetectionPass).
-		// Strips are scanned too (srcH = native strip height feeds the wall
-		// renderer) but never get depth/render-mode/span predictions.
-		const stripPaths = new Set(
-			ddSourceEntries.filter(e => STRIP_SOURCE_TYPES.has(e.sourceType)).map(e => e.vaultPath),
-		);
-		const writtenTiles = ddSourceEntries.map(({ vaultPath }) => ({
-			id: '',
-			filename: vaultPath.split('/').pop() ?? '',
-			vaultPath,
-			tags: [],
-		}));
-		if (writtenTiles.length > 0) {
-			onProgress?.(textures.length, textures.length, 'scan');
-			const passResult = await runImportDetectionPass(app, writtenTiles, metadata, {
-				applyRenderMode: true,
-				skipPredictions: stripPaths,
-			});
-			metadata = passResult.metadata;
-		}
-
-		// Wizard step-② confirmations outrank the automatic predictions above —
-		// the user explicitly reviewed each row's tier.
-		if (wizard?.tierByRel != null && wizard.tierByRel.size > 0) {
-			const tierEntries: Array<{ vaultPath: string; depth: TileLayerRole }> = [];
-			for (const [rel, tier] of wizard.tierByRel) {
-				const vaultPath = relToDest.get(rel);
-				if (vaultPath != null) tierEntries.push({ vaultPath, depth: tier });
-			}
-			if (tierEntries.length > 0) {
-				metadata = bulkSetDepthAffinity(metadata, tierEntries);
-			}
-		}
-
-		// Merges into the shared store (which notifies the renderer, so open
-		// maps resolve the new per-tile render modes without a reload) and saves.
-		const saved = await commitTileMetadataDelta(app, base, metadata);
-		if (!saved) throw new Error('tile metadata save was refused or failed');
-	}
+		await classifyLandedTextures(app, source, archive, textures, landed, pathToAllTags, {
+			applyRenderMode: true,
+			tierByRel: wizard?.tierByRel,
+			onStage: stage => onProgress?.(textures.length, textures.length, stage),
+		});
 	} catch (e) {
 		console.error('[Windrose] Pack classification phase failed:', e);
 		new Notice(
@@ -975,7 +1050,7 @@ async function runDdImportUnlocked(
 	window.dispatchEvent(new Event('windrose-settings-changed'));
 
 	return {
-		imported: relToDest.size,
+		imported: new Set(landed.map(p => p.relativePath)).size,
 		failed: failedCount + skipped.length,
 		skipped,
 		total: textures.length,
@@ -1023,8 +1098,141 @@ async function runDdImport(
 	}
 }
 
+/** Outcome of restoreDdClassification. */
+interface DdRestoreResult {
+	/** Why nothing was written (wrong pack, bundle not loaded, save refused). */
+	error?: string;
+	/** True when the confirm callback declined: nothing was written. */
+	declined?: boolean;
+	/** Name of the pack file that was read. */
+	packName: string;
+	/** Pack textures found in the bundle. */
+	matched: number;
+	/** Pack textures (relative paths) with no tile in the bundle. */
+	unmatched: string[];
+	/** Set when classification was written. */
+	stats?: DdClassifyStats;
+}
+
+/** One restore per folder at a time. */
+const restoresInFlight = new Set<string>();
+
+/**
+ * True when the pack file is the pack the bundle was imported from: same
+ * pack.json id as the marker's packId, or, when either id is empty, the
+ * same name.
+ */
+function isSameDdPack(marker: { packId: string; name: string }, meta: DungeondraftPackMeta): boolean {
+	if (marker.packId !== '' && meta.id !== '') return marker.packId === meta.id;
+	return marker.name === meta.name;
+}
+
+/**
+ * Restore the classification of a bundled Dungeondraft pack from its pack
+ * file after the tile metadata was lost: pack tags, source types, wall
+ * sidecar colours and end-cap links, the detection pass, and tiers. Runs
+ * the import's classification steps (classifyLandedTextures) over the
+ * bundle's existing tiles; nothing is extracted and the bundle is not
+ * written. The pack is read only for its directory, pack.json, tags file
+ * and wall sidecars.
+ *
+ * Textures map to bundle keys by the import's default routing; a texture
+ * whose default key is absent falls back to the one unclaimed bundle key
+ * with the same filename (an earlier loose layout the import kept).
+ * Tiers are the import's per-tile suggestions (the wizard's step-②
+ * defaults): the tiers chosen in the wizard were never stored. Render-mode
+ * predictions stay off: tiles here may already be placed (importDetectionPass
+ * RCA guard). `confirm` runs after the pack is checked and mapped, before any
+ * write; returning false leaves everything untouched.
+ */
+async function restoreDdClassification(
+	app: App,
+	folderIn: string,
+	source: PckSource,
+	archive: PckArchive,
+	opts: {
+		confirm?: (info: { packName: string; matched: number; total: number }) => Promise<boolean>;
+		onStage?: (stage: 'metadata' | 'scan') => void;
+	} = {},
+): Promise<DdRestoreResult> {
+	const folder = folderIn.replace(/\/+$/, '');
+	const metaResult = await parsePackMetadata(source, archive);
+	if (!metaResult.ok) return { error: metaResult.error, packName: '', matched: 0, unmatched: [] };
+	const meta = metaResult.meta;
+	const refuse = (error: string): DdRestoreResult => ({ error, packName: meta.name, matched: 0, unmatched: [] });
+
+	const state = await ensureMounted(app, folder);
+	const marker = getBundleMarker(folder);
+	if ((state !== 'mounted' && state !== 'partial') || marker == null) {
+		return refuse(`the tile bundle in ${folder} is not loaded`);
+	}
+	if (!isSameDdPack(marker, meta)) {
+		return refuse(`the pack file is "${meta.name}" (${meta.id}), but this folder holds "${marker.name}" (${marker.packId})`);
+	}
+	if (restoresInFlight.has(folder) || importsInFlight.has(folder) || isBundleWriteInProgress(folder)) {
+		return refuse('an import or another restore of this pack is still running');
+	}
+	restoresInFlight.add(folder);
+	try {
+		const textures = listTextureEntries(archive);
+		const { pathToFirstTag, pathToAllTags, tagsError } = await buildPackTagIndex(source, archive);
+		// The import went on without the tags too, so its routing had none either.
+		if (tagsError != null) console.warn(`[Windrose] Restoring ${meta.name} without its pack tags: ${tagsError}`);
+
+		const keyToPath = new Map(entriesFor(folder).entries.map(e => [e.key, e.vaultPath]));
+		const plans = planTextures(textures, pathToFirstTag, folder);
+		const claimed = new Set<string>();
+		const chosen = new Map<number, string>();
+		plans.forEach((p, i) => {
+			if (keyToPath.has(p.key) && !claimed.has(p.key)) { claimed.add(p.key); chosen.set(i, p.key); }
+		});
+		plans.forEach((p, i) => {
+			if (chosen.has(i)) return;
+			const same = [...keyToPath.keys()].filter(k => !claimed.has(k) && keyBaseOf(k) === p.filename);
+			if (same.length === 1) { claimed.add(same[0]); chosen.set(i, same[0]); }
+		});
+		const landed: TexturePlan[] = [];
+		const unmatched: string[] = [];
+		plans.forEach((p, i) => {
+			const key = chosen.get(i);
+			if (key == null) unmatched.push(p.relativePath);
+			else landed.push({ ...p, key, destPath: keyToPath.get(key) ?? p.destPath });
+		});
+		if (landed.length === 0) return { ...refuse('none of the pack\'s textures are in this bundle'), unmatched };
+
+		const confirmed = await (opts.confirm?.({ packName: meta.name, matched: landed.length, total: plans.length })
+			?? Promise.resolve(true));
+		if (!confirmed) return { declined: true, packName: meta.name, matched: landed.length, unmatched };
+
+		// The wizard's tier step defaults, per texture.
+		const tierByRel = new Map<string, TileLayerRole>();
+		for (const row of aggregateFolderTiers((await analyzePckForWizard(source, archive)).cellTiles)) {
+			for (const rel of row.paths) tierByRel.set(rel, row.tier);
+		}
+		let stats: DdClassifyStats;
+		try {
+			stats = await classifyLandedTextures(app, source, archive, textures, landed, pathToAllTags, {
+				applyRenderMode: false,
+				tierByRel,
+				onStage: opts.onStage,
+			});
+		} catch (e) {
+			console.error('[Windrose] Restoring the classification of', folder, 'failed:', e);
+			return { ...refuse(e instanceof Error ? e.message : String(e)), matched: landed.length, unmatched };
+		}
+		if (unmatched.length > 0) {
+			console.warn(`[Windrose] ${unmatched.length} texture(s) of ${meta.name} have no tile in ${folder}:\n  ${unmatched.join('\n  ')}`);
+		}
+		window.dispatchEvent(new Event('windrose-settings-changed'));
+		return { packName: meta.name, matched: landed.length, unmatched, stats };
+	} finally {
+		restoresInFlight.delete(folder);
+	}
+}
+
 export {
 	runDdImport,
+	restoreDdClassification,
 	countAssets,
 	toRelativeTexturePath,
 	pairWallEndCaps,
@@ -1035,4 +1243,6 @@ export {
 	analyzePckForWizard,
 	listTextureEntries,
 };
-export type { PluginLike, PckWizardAnalysis, DdWizardDecisions, DdImportOptions, DdImportResult, DdStorage };
+export type {
+	PluginLike, PckWizardAnalysis, DdWizardDecisions, DdImportOptions, DdImportResult, DdStorage, DdRestoreResult, DdClassifyStats,
+};

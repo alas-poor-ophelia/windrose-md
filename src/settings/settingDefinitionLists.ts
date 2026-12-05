@@ -1,4 +1,4 @@
-import type { SettingDefinitionItem, SettingGroupItem } from 'obsidian';
+import type { ExtraButtonComponent, SettingDefinitionItem, SettingGroupItem } from 'obsidian';
 import { Notice, Platform } from 'obsidian';
 import type { TravelPack } from '#types/settings/travelPack.types';
 import { BUILT_IN_COLORS } from '../core/settingsAccessor';
@@ -19,6 +19,8 @@ import { ColorEditModal } from './modals/ColorEditModal';
 import { ConfirmModal } from './modals/ConfirmModal';
 import { TravelPackEditModal } from './modals/TravelPackEditModal';
 import { AddTilesModal } from './modals/AddTilesModal';
+import { FilePckSource, parsePck } from '../content-packs/pckParser';
+import { restoreDdClassification } from '../content-packs/ddImportCore';
 import type { SettingsTabThis } from './tabs/settingsTabContext';
 import { scanTilesetFolder, isBundleFailureState, bundleFailureLabel } from '../assets/tilesetScan';
 import type { BundleState } from '../assets/bundles/bundleRegistry';
@@ -623,6 +625,63 @@ async function runCleanupAction(tab: SettingsTabThis, folder: string, onDone: ()
   }
 }
 
+/** A Dungeondraft pack folder (where the importer writes a pack's bundle). */
+function isDdPackFolder(folder: string): boolean {
+  return folder.includes('/dungeondraft-packs/');
+}
+
+/**
+ * "Restore classification": read the picked .dungeondraft_pack (directory,
+ * pack.json, tags, wall sidecars only), refuse a different pack, confirm,
+ * then rerun the import's classification steps over the bundle's tiles.
+ */
+async function runRestoreClassificationAction(tab: SettingsTabThis, folder: string, file: File): Promise<void> {
+  let progress: Notice | null = new Notice(`Reading ${file.name}…`, 0);
+  try {
+    const source = new FilePckSource(file);
+    const archive = await parsePck(source);
+    const result = await restoreDdClassification(tab.app, folder, source, archive, {
+      confirm: async ({ packName, matched, total }) => {
+        progress?.hide();
+        progress = null;
+        const ok = await new ConfirmModal(tab.app, {
+          message: `Restore the classification of ${matched} of ${total} tiles in ${folder} from "${packName}"?\n` +
+            'Tags, source types, wall colours and end caps come from the pack file. ' +
+            'Tiers are set to the import\'s suggestions and replace the current tiers: ' +
+            'the tiers picked in the import wizard were not saved, so they cannot be recovered.',
+          confirmText: 'Restore',
+          cancelText: 'Cancel',
+        }).openAndGetValue();
+        if (ok) progress = new Notice(`Restoring the classification of ${folder}…`, 0);
+        return ok;
+      },
+      onStage: stage => progress?.setMessage(stage === 'scan'
+        ? `Restoring the classification of ${folder}: scanning tiles…`
+        : `Restoring the classification of ${folder}…`),
+    });
+    progress?.hide();
+    if (result.declined === true) return;
+    if (result.error != null || result.stats == null) {
+      new Notice(`Restore refused: ${result.error ?? 'nothing to restore'}. Nothing was changed.`, 10_000);
+      return;
+    }
+    const s = result.stats;
+    const missing = result.unmatched.length > 0
+      ? `\n${result.unmatched.length} texture(s) of the pack have no tile in this folder (listed in the console).`
+      : '';
+    new Notice(
+      `Restored the classification of ${result.matched} tiles from "${result.packName}": ` +
+      `${s.tagged} tagged, ${s.sourceTypes} source types, ${s.tiers} tiers (import suggestions), ` +
+      `${s.wallColors} wall colours, ${s.endCapLinks} end caps, ${s.detection.scanned} scanned.${missing}`,
+      12_000,
+    );
+  } catch (err) {
+    progress?.hide();
+    console.error('[Windrose] Restoring the tile classification failed:', folder, err);
+    new Notice(`Restoring the classification of ${folder} failed: ${(err as Error)?.message ?? String(err)}`);
+  }
+}
+
 function tilesetFolderRow(tab: SettingsTabThis, folderPath: string, index: number): SettingGroupItem {
   return {
     name: `Tile folder ${index + 1}`,
@@ -640,7 +699,14 @@ function tilesetFolderRow(tab: SettingsTabThis, folderPath: string, index: numbe
       let unbundling = false;
       let cleanupBtn: HTMLButtonElement | null = null;
       let cleaning = false;
+      let restoreBtn: ExtraButtonComponent | null = null;
+      let restoring = false;
       const syncBundleButton = (): void => {
+        if (restoreBtn != null) {
+          const bundled = view.state === 'mounted' || view.state === 'partial';
+          restoreBtn.extraSettingsEl.toggle((view.folder !== '' && bundled && isDdPackFolder(view.folder)) || restoring);
+          restoreBtn.setDisabled(restoring || isBundleWriteInProgress(view.folder));
+        }
         const anyRun = compacting || running || unbundling || cleaning || isBundleWriteInProgress(view.folder);
         const mounted = view.folder !== '' && view.state === 'mounted';
         if (unbundleBtn != null) {
@@ -734,6 +800,31 @@ function tilesetFolderRow(tab: SettingsTabThis, folderPath: string, index: numbe
         });
         syncBundleButton();
       }
+      // Every platform: reads byte ranges of the picked file and writes only
+      // tile metadata. An icon: the row's folder field is already narrow.
+      setting.addExtraButton(btn => {
+        restoreBtn = btn;
+        btn.setIcon('archive-restore')
+          .setTooltip('Restore classification from pack file: tags, tiers and wall settings from the original .dungeondraft_pack')
+          .onClick(() => {
+            if (restoring || view.folder === '') return;
+            const folder = view.folder;
+            const input = createEl('input', { type: 'file' });
+            input.accept = '.dungeondraft_pack';
+            input.addEventListener('change', () => {
+              const file = input.files?.[0];
+              if (!file) return;
+              restoring = true;
+              syncBundleButton();
+              void runRestoreClassificationAction(tab, folder, file).finally(() => {
+                restoring = false;
+                syncBundleButton();
+              });
+            });
+            input.click();
+          });
+      });
+      syncBundleButton();
       setting.addSearch(search => {
         new FolderSuggest(tab.app, search.inputEl);
         search

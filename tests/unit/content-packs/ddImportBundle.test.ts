@@ -676,3 +676,62 @@ describe('runDdImport with compact storage', () => {
 		expect(segment(fv).mode).toBe('exact');
 	});
 });
+
+const { restoreDdClassification, analyzePckForWizard } = await import('../../../src/content-packs/ddImportCore');
+const { aggregateFolderTiers } = await import('../../../src/assets/importPlanner');
+
+describe('restoreDdClassification', () => {
+	const enc = (s: string): Uint8Array => new TextEncoder().encode(s);
+	const restorePack = (id: string): Array<{ path: string; data: Uint8Array }> => [
+		{ path: `${PACK}/pack.json`, data: enc(`{"id":"${id}","name":"Pack X"}`) },
+		{ path: `${PACK}/textures/objects/Barrel.webp`, data: barrel },
+		{ path: `${PACK}/textures/objects/Rock Hex Base.webp`, data: rockWebp },
+		{ path: `${PACK}/textures/walls/Stone.png`, data: fakeImage('png', 220, 4) },
+		{ path: `${PACK}/textures/walls/Stone_end.png`, data: fakeImage('png', 210, 5) },
+		{ path: `${PACK}/data/walls/Stone.dungeondraft_wall`, data: enc('{"color":"#aabbcc"}') },
+		{
+			path: `${PACK}/data/default.dungeondraft_tags`,
+			data: enc('{"tags":{"Furniture":["textures/objects/Barrel.webp"],"Walls":["textures/walls/Stone.png"]}}'),
+		},
+	];
+	const FIELDS = ['importTags', 'ddSourceType', 'depthAffinity', 'wallDefaultColor', 'wallEndCapPath', 'isWallEndCap'] as const;
+	const pick = (store: TileMetadataStore): Record<string, unknown> => Object.fromEntries(Object.entries(store).map(
+		([path, e]) => [path, Object.fromEntries(FIELDS.filter(f => e[f] != null).map(f => [f, e[f]]))]));
+
+	beforeEach(() => {
+		_resetBundleRegistryForTests();
+		committed.length = 0;
+		vi.stubGlobal('window', { setTimeout: globalThis.setTimeout, dispatchEvent: () => true });
+		vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+	});
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
+	});
+
+	it('restores what a default wizard import wrote, and refuses another pack', async () => {
+		const fv = makeFakeVault();
+		const source = buildPckSource(restorePack('packX'));
+		const archive = await parsePck(source);
+		// The wizard's untouched tier step: every row keeps its suggested tier.
+		const tierByRel = new Map(aggregateFolderTiers((await analyzePckForWizard(source, archive)).cellTiles)
+			.flatMap(r => r.paths.map(p => [p, r.tier] as const)));
+		await runDdImport(fv.app, makePlugin(fv), source, archive, META, undefined, { tierByRel });
+		const imported = pick(committed[0]);
+		expect(imported[`${BASE}/Furniture/Barrel.webp`]).toMatchObject({ importTags: ['Furniture'], depthAffinity: expect.any(String) });
+		expect(imported[`${BASE}/walls/Stone_end.png`]).toMatchObject({ isWallEndCap: true });
+		expect(imported[`${BASE}/walls/Stone.png`]).toMatchObject({ wallDefaultColor: 'aabbcc', wallEndCapPath: `${BASE}/walls/Stone_end.png` });
+
+		const wrong = buildPckSource(restorePack('packY'));
+		const refused = await restoreDdClassification(fv.app, BASE, wrong, await parsePck(wrong));
+		expect(refused.error).toContain('packY');
+		expect(committed).toHaveLength(1);
+
+		// The store was lost (ensureTileMetadataLoaded yields {}): restore from the right pack.
+		const result = await restoreDdClassification(fv.app, BASE, source, archive);
+		expect(result.error).toBeUndefined();
+		expect(result).toMatchObject({ matched: 4, unmatched: [] });
+		expect(committed).toHaveLength(2);
+		expect(pick(committed[1])).toEqual(imported);
+	});
+});
