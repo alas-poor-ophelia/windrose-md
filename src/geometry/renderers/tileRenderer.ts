@@ -146,8 +146,9 @@ function renderTiles(
     regionByDepth.set(d, new Map());
   }
 
-  // Region fills only apply to grid maps with a transformable pattern.
-  const canRegion = CAN_SET_PATTERN_TRANSFORM && isGrid;
+  // Region fills need a transformable pattern; on hex the mask is the union
+  // of the painted hexagons (see renderRegionFills).
+  const canRegion = CAN_SET_PATTERN_TRANSFORM;
   const hiddenLayers = options?.hiddenLayers;
   for (const t of tiles) {
     const depth = t.depth ?? 'ground';
@@ -190,9 +191,8 @@ function renderTiles(
     else bucket.fill.push(t);
   }
 
-  // Terrain brush strokes join the region pass. They have no cell dependency,
-  // so unlike cell region fills they are NOT gated on isGrid — world-anchored
-  // pattern transforms work identically on hex (worldToScreen is affine).
+  // Terrain brush strokes join the region pass. World-anchored pattern
+  // transforms work identically on hex (worldToScreen is affine).
   if (CAN_SET_PATTERN_TRANSFORM) {
     for (const s of terrainStrokes) {
       if (s.points.length < 2) continue;

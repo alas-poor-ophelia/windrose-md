@@ -12,6 +12,7 @@ import type { TerrainStroke } from '#types/core/terrainstroke.types';
 import { strokeBoundsWorld } from '../strokes/terrainStrokeGeometry';
 import { getFeatherCanvas, getMaskCanvas, regionBlurStrategy, shadowBlurImage, pyramidBlurImage } from './canvasBlur';
 import type { TileGeometry, TileViewState } from './computeTileDrawPlan';
+import { hexClipPathString } from './tileClipRegion';
 
 /** Pattern scale below which the next mip level is used. */
 const PATTERN_MIP_SCALE_CUTOFF = 0.5;
@@ -189,6 +190,7 @@ function renderRegionFills(
 
   const cellPx = cs * screenPerWorld;
   const half = cs / 2;
+  const isHex = geometry.orientation === 'flat' || geometry.orientation === 'pointy';
 
   for (const grp of groups.values()) {
     const img = getCachedImage(grp.vaultPath);
@@ -203,17 +205,33 @@ function renderRegionFills(
       origin.screenY
     );
 
-    // Build clip path from the union of cell rects; track screen bbox.
-    const path = new Path2D();
+    // Build clip path from the union of cell shapes (squares on grid, hexagons
+    // of circumradius hexSize on hex); track screen bbox. Same-winding
+    // hexagons union under nonzero, so shared edges leave no seam.
+    let path = new Path2D();
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const t of grp.cells) {
-      const center = geometry.hexToWorld(t.col, t.row);
-      const tl = geometry.worldToScreen(center.worldX - half, center.worldY - half, viewState.x, viewState.y, viewState.zoom);
-      path.rect(tl.screenX, tl.screenY, cellPx, cellPx);
-      if (tl.screenX < minX) minX = tl.screenX;
-      if (tl.screenY < minY) minY = tl.screenY;
-      if (tl.screenX + cellPx > maxX) maxX = tl.screenX + cellPx;
-      if (tl.screenY + cellPx > maxY) maxY = tl.screenY + cellPx;
+    if (isHex) {
+      let d = '';
+      for (const t of grp.cells) {
+        const center = geometry.hexToWorld(t.col, t.row);
+        const c = geometry.worldToScreen(center.worldX, center.worldY, viewState.x, viewState.y, viewState.zoom);
+        d += hexClipPathString(c.screenX, c.screenY, cellPx, geometry.orientation);
+        if (c.screenX - cellPx < minX) minX = c.screenX - cellPx;
+        if (c.screenY - cellPx < minY) minY = c.screenY - cellPx;
+        if (c.screenX + cellPx > maxX) maxX = c.screenX + cellPx;
+        if (c.screenY + cellPx > maxY) maxY = c.screenY + cellPx;
+      }
+      if (d !== '') path = new Path2D(d);
+    } else {
+      for (const t of grp.cells) {
+        const center = geometry.hexToWorld(t.col, t.row);
+        const tl = geometry.worldToScreen(center.worldX - half, center.worldY - half, viewState.x, viewState.y, viewState.zoom);
+        path.rect(tl.screenX, tl.screenY, cellPx, cellPx);
+        if (tl.screenX < minX) minX = tl.screenX;
+        if (tl.screenY < minY) minY = tl.screenY;
+        if (tl.screenX + cellPx > maxX) maxX = tl.screenX + cellPx;
+        if (tl.screenY + cellPx > maxY) maxY = tl.screenY + cellPx;
+      }
     }
     // Extend the bbox by each stroke's capsule bounds.
     const hasStrokes = grp.strokes.length > 0;

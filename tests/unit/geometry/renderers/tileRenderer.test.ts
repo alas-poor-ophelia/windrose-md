@@ -1429,6 +1429,63 @@ describe('tiles at depth: hexagon clip (kgc.6)', () => {
     });
   });
 
+  describe('renderTiles region tiles on hex', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    });
+
+    it('fills painted hexes with the world-anchored pattern clipped to their hexagons, not an art rect', async () => {
+      // CAN_SET_PATTERN_TRANSFORM is read at module load: stub, then import fresh.
+      class CanvasPatternStub { setTransform(): void {} }
+      const paths: string[] = [];
+      const rects: number[][] = [];
+      class Path2DStub {
+        constructor(d?: string) { if (d != null) paths.push(d); }
+        rect(...a: number[]): void { rects.push(a); }
+      }
+      vi.stubGlobal('CanvasPattern', CanvasPatternStub);
+      vi.stubGlobal('Path2D', Path2DStub);
+      vi.stubGlobal('DOMMatrix', class { constructor(public m: number[]) {} });
+      vi.resetModules();
+      const mod = await import('../../../../src/geometry/renderers/tileRenderer');
+
+      const ts = {
+        source: 'folder', id: 'ts1', name: 'Test', folderPath: '/test',
+        tileWidth: 64, tileHeight: 64, hexHeight: 64, overflowTop: 0, overflowBottom: 0,
+        tiles: [{ id: 'pat', filename: 'pat.png', vaultPath: '/test/pat.png' }],
+      } as TilesetDef;
+      const geom = {
+        hexToWorld: (q: number, r: number) => ({ worldX: q * 100, worldY: r * 100 }),
+        worldToScreen: (wx: number, wy: number, ox: number, oy: number, zoom: number) => ({
+          screenX: (wx + ox) * zoom, screenY: (wy + oy) * zoom,
+        }),
+        hexSize: 32,
+        orientation: 'pointy',
+      };
+      const ctx = {
+        drawImage: vi.fn(), save: vi.fn(), restore: vi.fn(), clip: vi.fn(), fillRect: vi.fn(),
+        createPattern: vi.fn(() => new CanvasPatternStub()), translate: vi.fn(), rotate: vi.fn(), scale: vi.fn(),
+        globalAlpha: 1, fillStyle: '',
+      };
+      const img = { naturalWidth: 2560, naturalHeight: 2560 } as HTMLImageElement;
+      const tiles: TileAssignment[] = [
+        { col: 0, row: 0, tilesetId: 'ts1', tileId: 'pat' },
+        { col: 1, row: 0, tilesetId: 'ts1', tileId: 'pat' },
+      ];
+      mod.renderTiles(ctx as unknown as CanvasRenderingContext2D, tiles, [ts], geom, { x: 0, y: 0, zoom: 2 }, {
+        getCachedImage: () => img, canvasWidth: 800, canvasHeight: 600,
+        tileMetadata: { '/test/pat.png': { renderMode: 'region' } },
+      });
+
+      expect(ctx.drawImage).not.toHaveBeenCalled();
+      expect(rects).toEqual([]);
+      expect(ctx.clip).toHaveBeenCalledTimes(1);
+      expect(paths).toEqual([hexClipPathString(0, 0, 64, 'pointy') + hexClipPathString(200, 0, 64, 'pointy')]);
+      expect(ctx.fillRect).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('renderTiles missing-tile placeholder', () => {
     class Path2DStub { rect(): void {} addPath(): void {} }
     afterEach(() => { vi.unstubAllGlobals(); });
