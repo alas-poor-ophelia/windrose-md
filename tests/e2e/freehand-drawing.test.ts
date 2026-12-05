@@ -22,7 +22,7 @@ test("Freehand tool can be selected via sub-tool menu", async ({ page }) => {
   await waitForToolPalette(page);
 
   // Select freehand from the Draw tool group's sub-tool flyout
-  await selectSubTool(page, "Draw", "Freehand Draw");
+  await selectSubTool(page, "Draw", "Freehand draw");
 
   // After selecting freehand, the draw group button should be active
   // and its title should now reflect the freehand sub-tool
@@ -42,7 +42,7 @@ test("Freehand draw completes without errors", async ({ page }) => {
   await waitForToolPalette(page);
 
   // Select freehand tool
-  await selectSubTool(page, "Draw", "Freehand Draw");
+  await selectSubTool(page, "Draw", "Freehand draw");
   await page.waitForTimeout(200);
 
   // Get canvas center, offset to avoid sidebar overlap

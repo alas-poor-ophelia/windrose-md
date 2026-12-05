@@ -57,7 +57,7 @@ class SaveRouteModal extends Modal {
 
     new Setting(contentEl)
       .setName('Name')
-      .setDesc('Optional label for the route')
+      .setDesc('Optional label for the route.')
       .addText(text => {
         text.setPlaceholder('Route name');
         text.setValue(this.result.name);
@@ -82,7 +82,7 @@ class SaveRouteModal extends Modal {
 
     new Setting(contentEl)
       .setName('Show distance label')
-      .setDesc('Display the route’s total distance on the map')
+      .setDesc('Display the route’s total distance on the map.')
       .addToggle(toggle => {
         toggle.setValue(this.result.showLabel);
         toggle.onChange(value => { this.result.showLabel = value; });

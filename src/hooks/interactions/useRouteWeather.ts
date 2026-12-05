@@ -103,8 +103,6 @@ interface RouteWeatherInput {
   enabledPacks: TravelPack[];
   selectedModes: { mode: TravelMode; pack: TravelPack }[];
   selectedAllowance: TravelAllowance | null;
-  /** Terrain of a route's first segment (later ones inherit their predecessor's) */
-  firstSegmentTerrainId: string | null;
 }
 
 interface RouteWeatherResult {
@@ -126,7 +124,7 @@ interface RouteWeatherResult {
 function useRouteWeather(input: RouteWeatherInput): RouteWeatherResult {
   const {
     active, geometry, waypoints, segmentDistances, segmentTerrains, previewTarget, previewDistance,
-    distanceUnit, distancePerCell, enabledPacks, selectedModes, selectedAllowance, firstSegmentTerrainId,
+    distanceUnit, distancePerCell, enabledPacks, selectedModes, selectedAllowance,
   } = input;
   const weather = useWeatherStore();
   const fog = useWeatherFog();
@@ -264,7 +262,7 @@ function useRouteWeather(input: RouteWeatherInput): RouteWeatherResult {
 
   // The live preview segment continues each committed walk from its arrival
   // (exactly what walking the whole route would give)
-  const previewTerrainId = segmentTerrains[segmentTerrains.length - 1] ?? firstSegmentTerrainId;
+  const previewTerrainId = segmentTerrains[segmentTerrains.length - 1] ?? null;
   const walks = useMemo((): (WalkResult | null)[] => {
     if (routeWeather == null || hoursPerDay == null || departDay == null || geometry == null) return committedWalks;
     if (lastWaypoint == null || previewX == null || previewY == null || previewDistance <= 0) return committedWalks;
@@ -357,7 +355,7 @@ function useRouteWeather(input: RouteWeatherInput): RouteWeatherResult {
         if (speed != null && !speed.ok) return { modeId: mode.id, name: mode.name, text: speed.reason, isError: true };
         const walk = walks[i];
         if (walk == null) return { modeId: mode.id, name: mode.name, text: '', isError: false };
-        if (!walk.ok) return { modeId: mode.id, name: mode.name, text: walk.reason ?? 'Too long to cost', isError: false };
+        if (!walk.ok) return { modeId: mode.id, name: mode.name, text: walk.reason ?? 'Too long to estimate', isError: false };
         const added = walk.totalHours - walk.fairHours;
         return {
           modeId: mode.id,
@@ -380,7 +378,7 @@ function useRouteWeather(input: RouteWeatherInput): RouteWeatherResult {
     }
 
     // Distances in map units, preview segment included live (TM-18); the
-    // preview's terrain-to-be is its predecessor's (TM-21), so its speed
+    // preview's terrain-to-be is its predecessor's, so its speed
     // factor previews honestly too
     const distances = segmentDistances.map(d => d * distancePerCell);
     const terrainIds: (string | null)[] = [...segmentTerrains];

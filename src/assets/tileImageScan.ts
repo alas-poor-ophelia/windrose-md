@@ -85,10 +85,13 @@ export function analyzeAlphaPixels(
 }
 
 // Reusable offscreen canvas — matches the thumbnailCache pattern (one canvas,
-// resized per scan) to avoid per-call allocation.
+// resized per scan) to avoid per-call allocation. It belongs to the main
+// window: imports run from the Settings window, and a canvas owned by a
+// window that has since closed draws nothing, so every later scan read zero
+// alpha (coverage 0, no hex art) for the whole pack.
 let scanCanvas: HTMLCanvasElement | null = null;
 function getScanCtx(w: number, h: number): CanvasRenderingContext2D | null {
-  scanCanvas ??= activeWindow.createEl('canvas');
+  scanCanvas ??= createEl('canvas');
   scanCanvas.width = w;
   scanCanvas.height = h;
   return scanCanvas.getContext('2d', { willReadFrequently: true });

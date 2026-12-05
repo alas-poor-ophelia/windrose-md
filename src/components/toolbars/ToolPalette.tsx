@@ -327,8 +327,8 @@ const toolGroups: ToolGroup[] = [
     shortcut: 's',
     actionId: 'selectTool',
     subTools: [
-      { id: 'select', label: 'Click Select', title: 'Select/Move', icon: 'lucide-hand' },
-      { id: 'areaSelect', label: 'Area Select', title: 'Area Select (click two corners)', icon: 'lucide-box-select' }
+      { id: 'select', label: 'Select', title: 'Select and move', icon: 'lucide-hand' },
+      { id: 'areaSelect', label: 'Select area', title: 'Select area: click two corners', icon: 'lucide-box-select' }
     ]
   },
   {
@@ -336,19 +336,19 @@ const toolGroups: ToolGroup[] = [
     shortcut: 'd',
     actionId: 'drawTool',
     subTools: [
-      { id: 'draw', label: 'Paint Cells', title: 'Draw (fill cells)', icon: 'lucide-paintbrush' },
-      { id: 'segmentDraw', label: 'Paint Segments', title: 'Paint Segments (partial cells)', icon: 'lucide-triangle', gridOnly: true },
-      { id: 'edgeDraw', label: 'Paint Edges', title: 'Paint Edges (grid lines)', icon: 'lucide-pencil-ruler', gridOnly: true },
-      { id: 'freehand', label: 'Freehand Draw', title: 'Freehand Draw', icon: 'lucide-pen-tool', shortcut: 'f', actionId: 'freehandTool' }
+      { id: 'draw', label: 'Paint cells', title: 'Paint cells', icon: 'lucide-paintbrush' },
+      { id: 'segmentDraw', label: 'Paint segments', title: 'Paint segments: fill part of a cell', icon: 'lucide-triangle', gridOnly: true },
+      { id: 'edgeDraw', label: 'Paint edges', title: 'Paint edges: color the lines between cells', icon: 'lucide-pencil-ruler', gridOnly: true },
+      { id: 'freehand', label: 'Freehand draw', title: 'Freehand draw', icon: 'lucide-pen-tool', shortcut: 'f', actionId: 'freehandTool' }
     ]
   },
   {
     id: 'fill',
     gridOnly: true,
     subTools: [
-      { id: 'rectangle', label: 'Fill Rectangle', title: 'Rectangle (click two corners)', icon: 'lucide-square', gridOnly: true },
-      { id: 'circle', label: 'Fill Circle', title: 'Circle (click center, then edge)', icon: 'lucide-circle', gridOnly: true },
-      { id: 'diagonalFill', label: 'Diagonal Fill', title: 'Fill diagonal gaps (click two corners)', icon: 'lucide-slash', gridOnly: true }
+      { id: 'rectangle', label: 'Fill rectangle', title: 'Fill rectangle: click two corners', icon: 'lucide-square', gridOnly: true },
+      { id: 'circle', label: 'Fill circle', title: 'Fill circle: click the center, then the edge', icon: 'lucide-circle', gridOnly: true },
+      { id: 'diagonalFill', label: 'Diagonal fill', title: 'Diagonal fill: click two corners of a stair-step edge to smooth it', icon: 'lucide-slash', gridOnly: true }
     ]
   },
   {
@@ -356,8 +356,8 @@ const toolGroups: ToolGroup[] = [
     shortcut: 'e',
     actionId: 'eraseTool',
     subTools: [
-      { id: 'erase', label: 'Erase', title: 'Erase (remove text/objects/tiles/cells/edges)', icon: 'lucide-eraser' },
-      { id: 'clearArea', label: 'Clear Area', title: 'Clear Area (click two corners to erase)', icon: 'lucide-square-x', gridOnly: true }
+      { id: 'erase', label: 'Erase', title: 'Erase text, objects, tiles, walls, cells, and edges', icon: 'lucide-eraser' },
+      { id: 'clearArea', label: 'Clear area', title: 'Clear area: click two corners to erase everything between them', icon: 'lucide-square-x', gridOnly: true }
     ]
   },
   {
@@ -365,27 +365,27 @@ const toolGroups: ToolGroup[] = [
     hexOnly: true,
     feature: 'regions',
     subTools: [
-      { id: 'regionPaint', label: 'Paint Region', title: 'Paint hexes into a region', icon: 'lucide-map' },
-      { id: 'regionBoundary', label: 'Draw Boundary', title: 'Draw region boundary polygon', icon: 'lucide-pentagon' }
+      { id: 'regionPaint', label: 'Paint region', title: 'Paint region: click or drag across hexes', icon: 'lucide-map' },
+      { id: 'regionBoundary', label: 'Draw boundary', title: 'Draw region boundary: click points around the hexes, then double-click to close', icon: 'lucide-pentagon' }
     ]
   },
   {
     id: 'pin',
     subTools: [
-      { id: 'addNote', label: 'Note Pin', title: 'Place Note Pin', icon: 'lucide-pin', shortcut: 'n', actionId: 'notePinTool', feature: 'notePins' },
-      { id: 'partyPin', label: 'Beacon', title: 'Place Beacon', icon: 'lucide-users', feature: 'partyPin' }
+      { id: 'addNote', label: 'Note pin', title: 'Place note pin', icon: 'lucide-pin', shortcut: 'n', actionId: 'notePinTool', feature: 'notePins' },
+      { id: 'partyPin', label: 'Beacon', title: 'Place beacon', icon: 'lucide-users', feature: 'partyPin' }
     ]
   },
 ];
 
 const simpleTools: SimpleTool[] = [
-  { id: 'edgeLine', title: 'Paint Line (click two points)', icon: 'lucide-git-commit-horizontal', gridOnly: true },
-  { id: 'addObject', title: 'Add Object (select from sidebar)', icon: 'lucide-map-pin-plus' },
-  { id: 'addText', title: 'Add Text Label', icon: 'lucide-type' },
-  { id: 'outline', title: 'Draw Outline', icon: 'lucide-spline', hexOnly: true, feature: 'outlines' },
-  { id: 'shape', title: 'Place Shape Overlay', icon: 'lucide-shapes', feature: 'shapeOverlays' },
-  { id: 'measure', title: 'Measure Distance', icon: 'lucide-ruler', shortcut: 'm', actionId: 'measureTool', feature: 'measurement' },
-  { id: 'tilePaint', title: 'Place Tile (select from tile browser)', icon: 'lucide-image-plus', feature: 'tiles' }
+  { id: 'edgeLine', title: 'Paint edge line: click two points', icon: 'lucide-git-commit-horizontal', gridOnly: true },
+  { id: 'addObject', title: 'Add object: choose one in the objects panel', icon: 'lucide-map-pin-plus' },
+  { id: 'addText', title: 'Add text label', icon: 'lucide-type' },
+  { id: 'outline', title: 'Draw outline', icon: 'lucide-spline', hexOnly: true, feature: 'outlines' },
+  { id: 'shape', title: 'Place shape overlay', icon: 'lucide-shapes', feature: 'shapeOverlays' },
+  { id: 'measure', title: 'Measure distance', icon: 'lucide-ruler', shortcut: 'm', actionId: 'measureTool', feature: 'measurement' },
+  { id: 'tilePaint', title: 'Place tile: choose one in the tiles panel', icon: 'lucide-image-plus', feature: 'tiles' }
 ];
 
 // ToolId → gating feature, derived from the tool config (used to guard

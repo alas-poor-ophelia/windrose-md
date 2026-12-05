@@ -171,17 +171,17 @@ function buildPartyNoteContent(
   }
 
   if (results.unlinked.length > 0) {
-    lines.push('## Unlinked');
+    lines.push('## Objects without a note');
     lines.push('');
     if (travel != null) {
-      lines.push('| Marker | Distance | Travel |');
+      lines.push('| Object | Distance | Travel |');
       lines.push('| --- | --- | --- |');
       for (const result of results.unlinked) {
         const label = travel.unlinked.get(result.objectId) ?? '—';
         lines.push(`| ${escapeTableCell(result.label)} | ${escapeTableCell(result.distanceLabel)} | ${escapeTableCell(label)} |`);
       }
     } else {
-      lines.push('| Marker | Distance |');
+      lines.push('| Object | Distance |');
       lines.push('| --- | --- |');
       for (const result of results.unlinked) {
         lines.push(`| ${escapeTableCell(result.label)} | ${escapeTableCell(result.distanceLabel)} |`);

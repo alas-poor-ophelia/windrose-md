@@ -91,7 +91,7 @@ const TilesetConfigPanel = ({
     <div className="windrose-tb-config">
       {tilesets.length > 1 && (
         <div className="windrose-tile-config-row">
-          <label>Tileset</label>
+          <label>Tile set</label>
           <select
             value={configTileset.id}
             onChange={(e: Event) => setConfigTilesetId((e.target as HTMLSelectElement).value)}
@@ -105,7 +105,7 @@ const TilesetConfigPanel = ({
       )}
       {isGrid && (
         <div className="windrose-tile-config-row">
-          <label>Terrain fill</label>
+          <label>Draw tiles as</label>
           <select
             value={renderMode}
             onChange={(e: Event) => {
@@ -114,8 +114,8 @@ const TilesetConfigPanel = ({
             }}
             className="windrose-tile-config-select"
           >
-            <option value="cell">Per-cell</option>
-            <option value="region">Tiled (seamless)</option>
+            <option value="cell">One image per cell</option>
+            <option value="region">Seamless texture</option>
           </select>
         </div>
       )}
@@ -136,7 +136,7 @@ const TilesetConfigPanel = ({
       )}
       {isGrid && renderMode === 'region' && (
         <div className="windrose-tile-config-row">
-          <label>Edge feather</label>
+          <label>Edge softness</label>
           <input
             type="range"
             min="0"
@@ -150,7 +150,7 @@ const TilesetConfigPanel = ({
         </div>
       )}
       <div className="windrose-tile-config-row">
-        <label>Fit Mode</label>
+        <label>Fit in cell</label>
         <select
           value={fitMode ?? 'auto'}
           onChange={(e: Event) => {
@@ -160,12 +160,12 @@ const TilesetConfigPanel = ({
           className="windrose-tile-config-select"
         >
           <option value="auto">Auto</option>
-          <option value="fill">Fill</option>
-          <option value="contain">Contain</option>
+          <option value="fill">Stretch to fill</option>
+          <option value="contain">Keep proportions</option>
         </select>
       </div>
       <div className="windrose-tile-config-row">
-        <label>Stamp threshold</label>
+        <label>Small tile cutoff</label>
         <input
           type="range"
           min="0.1"
@@ -178,7 +178,7 @@ const TilesetConfigPanel = ({
         <span className="windrose-tile-config-value">{(threshold * 100).toFixed(0)}%</span>
       </div>
       <div className="windrose-tile-config-row">
-        <label>Min stamp size</label>
+        <label>Small tile minimum size</label>
         <input
           type="range"
           min="0.05"
@@ -192,7 +192,7 @@ const TilesetConfigPanel = ({
       </div>
       {onArtOffsetChange != null && (
         <div className="windrose-tile-config-row">
-          <label>Art nudge</label>
+          <label>Vertical shift</label>
           <input
             type="range"
             min="-8"
@@ -231,7 +231,7 @@ const TilesetConfigPanel = ({
         </div>
       )}
       <div className="windrose-tile-config-row">
-        <label>Px / cell</label>
+        <label>Image pixels per cell</label>
         <input
           type="number"
           min="16"
@@ -245,7 +245,7 @@ const TilesetConfigPanel = ({
           }}
           className="windrose-tile-config-select"
         />
-        <span className="windrose-tile-config-value">footprint scale</span>
+        <span className="windrose-tile-config-value">sets tile size</span>
       </div>
     </div>
   );

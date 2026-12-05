@@ -249,19 +249,21 @@ function useWallTools({
 
   // Click commits a single gap insert (one undo entry via suppress=false, G-F2).
   // Alt-click omits the art: a bare capped threshold (spec 5.3 secondary trigger).
-  const commitOpeningInsert = useCallback((wx: number, wy: number, bare: boolean) => {
+  // `widthOverride` (cells) replaces the derived width: the edit-mode Alt-click
+  // cut, where the armed asset is a strip, not door art.
+  const commitOpeningInsert = useCallback((wx: number, wy: number, bare: boolean, widthOverride?: number) => {
     const corridor = wallHitCorridor(cellSize, getLiveZoom());
     const wall = nearestWallInCorridor(getWalls(), wx, wy, corridor, isOpenableWall);
-    if (wall == null) { new Notice('Click on a wall to place a door'); return; }
+    if (wall == null) { new Notice('Click a wall to place a door or opening.'); return; }
     // Bare threshold (ribbon entry OR Alt-click) omits the art. The ribbon entry
     // uses a default 1-cell width; Alt-click keeps the armed asset's derived width.
     const bareEffective = bare || isBareThreshold;
     const tile = bareEffective || selectedTilesetId == null || selectedTileId == null
       ? undefined
       : { tilesetId: selectedTilesetId, tileId: selectedTileId };
-    const widthCells = isBareThreshold ? BARE_THRESHOLD_WIDTH_CELLS : deriveOpeningWidthCells();
+    const widthCells = widthOverride ?? (isBareThreshold ? BARE_THRESHOLD_WIDTH_CELLS : deriveOpeningWidthCells());
     const plan = planGapInsert(wall, wx, wy, widthCells, cellSize, tile);
-    if (plan == null) { new Notice('Not enough room on this wall segment for a door'); return; }
+    if (plan == null) { new Notice('This part of the wall is too short for a door or opening.'); return; }
     // suppress=false: exactly one history entry; the wall stays in the static
     // raster (passing true would drop it AND write no undo entry, G-F2).
     updateWall(wall.id, w => ({ ...w, gaps: [...(w.gaps ?? []), plan.gap] }), false);
@@ -390,6 +392,25 @@ function useWallTools({
       if (selWall != null) {
         const hit = hitTestWallHandles(selWall, coords.worldX, coords.worldY, zoom, cellSize);
         if (hit != null) { startHandleDrag(hit, selWall); return; }
+      }
+
+      // Alt-click on a wall cuts a bare threshold (no art) without a door or
+      // window armed, so packs with no portals can still have openings. An
+      // existing opening under the click is selected instead.
+      if ((e as MouseEvent).altKey === true) {
+        const corridor = wallHitCorridor(cellSize, zoom);
+        const openable = nearestWallInCorridor(walls, coords.worldX, coords.worldY, corridor, isOpenableWall);
+        if (openable != null) {
+          const gapId = findGapOnWallAtPoint(openable, coords.worldX, coords.worldY, cellSize, corridor);
+          if (gapId != null) {
+            setSelectedWallId(openable.id);
+            setSelectedGapId(gapId);
+            setSelectedVertexIndex(null);
+          } else {
+            commitOpeningInsert(coords.worldX, coords.worldY, true, BARE_THRESHOLD_WIDTH_CELLS);
+          }
+          return;
+        }
       }
 
       // Centerline hit-test across all walls (nearest within corridor wins).
@@ -679,6 +700,25 @@ function useWallTools({
       removeOverlay();
     }
   }, [isWallTool, cancelDrawing, removeOverlay]);
+
+  // Restyle: picking a strip in the browser while a wall/path is selected (and
+  // nothing is being drawn) swaps the selected strip's art, wall to wall and
+  // path to path, as one undo entry. Fires only on a CHANGE of the armed
+  // asset, so selecting a wall never restyles it; the brush stays armed too.
+  const prevArmedRef = useRef(`${selectedTilesetId ?? ''}\u0000${selectedTileId ?? ''}`);
+  useEffect(() => {
+    const armed = `${selectedTilesetId ?? ''}\u0000${selectedTileId ?? ''}`;
+    if (prevArmedRef.current === armed) return;
+    prevArmedRef.current = armed;
+    const selId = selectedWallIdRef.current;
+    if (!isWallTool || selId == null || verticesRef.current.length > 0) return;
+    if (!isStripAsset || selectedTilesetId == null || selectedTileId == null) return;
+    const kind = selectedMeta?.ddSourceType === 'paths' ? 'path' : 'wall';
+    const wall = getWalls().find(w => w.id === selId);
+    if (wall == null || wall.kind !== kind) return;
+    if (wall.tilesetId === selectedTilesetId && wall.tileId === selectedTileId) return;
+    updateWall(selId, w => ({ ...w, tilesetId: selectedTilesetId, tileId: selectedTileId }), false);
+  }, [selectedTilesetId, selectedTileId, isWallTool, isStripAsset, selectedMeta?.ddSourceType, getWalls, updateWall]);
 
   // Opening-mode boundary: crossing into or out of portal placement clears any
   // wall/gap selection. A gap auto-selected at placement must not survive an

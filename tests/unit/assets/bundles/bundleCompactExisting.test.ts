@@ -154,7 +154,7 @@ describe('compactExistingBundle', () => {
     indexOnFinish(fv);
     const result = await compactExistingBundle(fv.app, FOLDER, { codec });
     expect(result).toMatchObject({ status: 'done', reencoded: 0, keptExact: 2, retired: false, orphaned: 0 });
-    if (result.status === 'done') expect(result.keptReason).toBe('nothing to compact (all images stayed exact)');
+    if (result.status === 'done') expect(result.keptReason).toBe('no image came out smaller, so the compact copy was removed again');
     // Only the new (unreferenced) index went; its shards equal the exact ones, so they stay.
     expect(fv.trashed).toHaveLength(1);
     expect(fv.trashed[0]).not.toBe(exact.file);
@@ -227,7 +227,7 @@ describe('compactExistingBundle', () => {
     };
     const result = await compactExistingBundle(fv.app, FOLDER, { codec });
     expect(result).toMatchObject({ status: 'done', retired: false });
-    if (result.status === 'done') expect(result.keptReason).toContain('did not read back');
+    if (result.status === 'done') expect(result.keptReason).toContain('read back from the compact copy');
     expect(corrupted).toBe(true);
     expect(fv.trashed).toEqual([]);
     expect(reg.getBundleModes(FOLDER)).toEqual(['exact']);
@@ -244,7 +244,7 @@ describe('compactExistingBundle', () => {
     });
     const result = await compactExistingBundle(fv.app, FOLDER, { codec });
     expect(result).toMatchObject({ status: 'done', retired: false });
-    if (result.status === 'done') expect(result.keptReason).toContain('different id or size');
+    if (result.status === 'done') expect(result.keptReason).toContain('different ID or image size');
     expect(fv.trashed).toEqual([]);
     expect(reg.getBundleModes(FOLDER)).toEqual(['exact']);
     expect(reg.entriesFor(FOLDER).entries.find(e => e.key === BIG_A.key)?.id).toBe(`id:${BIG_A.key}`);
@@ -266,7 +266,7 @@ describe('compactExistingBundle', () => {
     };
     const result = await compactExistingBundle(fv.app, FOLDER, { codec });
     expect(result).toMatchObject({ status: 'done', retired: false });
-    if (result.status === 'done') expect(result.keptReason).toBe('an exact segment still serves this bundle; run Compact again');
+    if (result.status === 'done') expect(result.keptReason).toBe('part of the bundle is still stored exact (run Compact bundle again)');
     expect(fv.trashed).toEqual([exact.file]);
     for (const s of oldShards) expect(fv.files.has(s)).toBe(true);
     expect(reg.getBundleModes(FOLDER)).toContain('exact');
@@ -316,7 +316,7 @@ describe('compactExistingBundle', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const result = await compactExistingBundle(fv.app, FOLDER, { codec });
     expect(result).toMatchObject({ status: 'done', retired: false });
-    if (result.status === 'done') expect(result.keptReason).toBe('an exact index file could not be moved to the trash');
+    if (result.status === 'done') expect(result.keptReason).toBe('an index file of the exact copy could not be moved to the trash');
     expect(fv.trashed).toEqual([second.file]);
   });
 
@@ -328,7 +328,7 @@ describe('compactExistingBundle', () => {
     const result = await compactExistingBundle(fv.app, FOLDER, { codec });
     expect(result).toMatchObject({ status: 'done', retired: true, orphaned: 1 });
     if (result.status === 'done') {
-      expect(result.message).toBe('1 shard file could not be moved to the trash (see developer console).');
+      expect(result.message).toBe('1 bundle file could not be moved to the trash. See the developer console for details.');
     }
     expect(warn.mock.calls.some(c => c.includes(shard))).toBe(true);
     expect(fv.files.has(shard)).toBe(true);

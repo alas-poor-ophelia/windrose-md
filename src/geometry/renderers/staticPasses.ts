@@ -171,7 +171,8 @@ function renderLadderTiles(
   scene: StaticScene,
   layer: MapLayer,
   opacity: number,
-  hiddenLayers: Set<string> | undefined
+  hiddenLayers: Set<string> | undefined,
+  missingPlaceholderColor?: string
 ): void {
   const { ladder, level, mapData } = scene;
   if (ladder === null) return;
@@ -190,7 +191,7 @@ function renderLadderTiles(
       homeShim,
       rendererViewState,
       { opacity, getCachedImage, canvasWidth: width, canvasHeight: height, hiddenLayers, terrainStrokes: strokes,
-        clipToHex: tileClipMode === 'hex', deepRoots: home === 0 ? deepRoots : undefined }
+        clipToHex: tileClipMode === 'hex', deepRoots: home === 0 ? deepRoots : undefined, missingPlaceholderColor }
     );
   }
 }
@@ -538,18 +539,21 @@ function renderLayerComposite(frame: RenderFrame, scene: StaticScene, kit: Stati
     // overflow occlusion). A layer holding only strokes must still render.
     const hasTiles = drawLayer.tiles != null && drawLayer.tiles.length > 0;
     const hasStrokes = drawLayer.terrainStrokes != null && drawLayer.terrainStrokes.length > 0;
-    if ((hasTiles || hasStrokes) && mapData.tilesets != null && mapData.tilesets.length > 0) {
+    // Placed tiles whose art is not registered (folder removed, bundle not on
+    // this device) draw a placeholder on screen, never in the image export.
+    const missingPlaceholderColor = exportOpacityById == null ? THEME.grid.lines : undefined;
+    if ((hasTiles || hasStrokes) && ((mapData.tilesets?.length ?? 0) > 0 || (hasTiles && missingPlaceholderColor != null))) {
       if (ladder !== null) {
         // Tiles at depth, every rung including 0, each on its home rung: see renderLadderTiles.
-        renderLadderTiles(frame, scene, drawLayer, layerOpacity, hiddenTileLayers);
+        renderLadderTiles(frame, scene, drawLayer, layerOpacity, hiddenTileLayers, missingPlaceholderColor);
       } else {
         renderTiles(
           ctx,
           drawLayer.tiles ?? [],
-          mapData.tilesets,
+          mapData.tilesets ?? [],
           tileGeomShim,
           rendererViewState,
-          { opacity: layerOpacity, getCachedImage, canvasWidth: width, canvasHeight: height, hiddenLayers: hiddenTileLayers, terrainStrokes: drawLayer.terrainStrokes }
+          { opacity: layerOpacity, getCachedImage, canvasWidth: width, canvasHeight: height, hiddenLayers: hiddenTileLayers, terrainStrokes: drawLayer.terrainStrokes, missingPlaceholderColor }
         );
       }
     }

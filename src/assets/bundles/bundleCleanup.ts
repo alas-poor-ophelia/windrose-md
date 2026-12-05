@@ -87,7 +87,7 @@ function notReadable(folder: string): string {
 
 function upFrontRefusal(folder: string): string | null {
   if (Platform.isMobile) return 'Cleaning up a bundle is only available on desktop.';
-  if (isBundleWriteInProgress(folder)) return `${folder} is being written to; wait for it to finish.`;
+  if (isBundleWriteInProgress(folder)) return `${folder} is being written to. Wait for it to finish.`;
   return null;
 }
 
@@ -146,8 +146,8 @@ async function scanIndexes(app: App, folder: string): Promise<IndexScan | 'unrea
 
 function scanRefusal(folder: string, scan: 'unreadable' | 'newer'): string {
   return scan === 'newer'
-    ? `Clean up skipped: ${folder} has bundle files from a newer version of the plugin.`
-    : `${folder} has an index file that could not be read; nothing was moved.`;
+    ? `Clean up skipped: ${folder} has bundle files from a newer version of Windrose. Update Windrose, then try again.`
+    : `${folder} has an index file that could not be read. Nothing was moved.`;
 }
 
 /**

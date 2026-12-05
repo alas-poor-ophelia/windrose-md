@@ -164,7 +164,7 @@ function buildFeaturesGroup(): SettingDefinitionItem {
     type: 'group',
     heading: 'Features',
     items: [
-      infoItem('Show or hide entire feature groups. Disabling a feature hides its tools and panels — existing map content always stays visible.'),
+      infoItem('Turn off a feature to hide its tools and panels. Nothing on your maps is removed, and content made with a hidden feature stays visible.'),
       ...FEATURE_DEFINITIONS.map((def): SettingGroupItem => ({
         name: def.label,
         desc: def.desc,
@@ -178,7 +178,7 @@ function buildFeaturesGroup(): SettingDefinitionItem {
       // key (read by lodFlags), not under `features`. Absent reads as on.
       {
         name: 'Detail levels',
-        desc: 'Show the controls for adding detail levels to hex maps (finer hexes as you zoom in). Turning this off hides those controls only; maps that already have detail levels are unaffected.',
+        desc: 'Add detail levels to hex maps: finer hexes that appear as you zoom in. When this is off, the controls for adding detail levels are hidden. Maps that already have detail levels keep working.',
         control: { type: 'toggle', key: 'lodLadder', defaultValue: true }
       }
     ]
@@ -188,12 +188,12 @@ function buildFeaturesGroup(): SettingDefinitionItem {
 function buildHexGroup(): SettingDefinitionItem {
   return {
     type: 'group',
-    heading: 'Hex map settings',
+    heading: 'Hex maps',
     visible: () => isFeatureEnabled('hexMaps'),
     items: [
       {
-        name: 'Hex grid orientation',
-        desc: 'Default orientation for hex grids (flat-top or pointy-top)',
+        name: 'Hex orientation',
+        desc: 'Orientation of the hexes on a new hex map. Flat-top hexes have a flat edge at the top. Pointy-top hexes have a corner at the top.',
         control: {
           type: 'dropdown',
           key: 'hexOrientation',
@@ -202,18 +202,18 @@ function buildHexGroup(): SettingDefinitionItem {
         }
       },
       {
-        name: 'Coordinate overlay mode',
-        desc: 'How the coordinate key activates labels: hold to show temporarily, or toggle on and off',
+        name: 'Coordinate key behavior',
+        desc: 'How the C key shows coordinates on a hex map: only while you hold it, or on and off with each press.',
         control: {
           type: 'dropdown',
           key: 'coordinateKeyMode',
-          options: { hold: 'Hold to show', toggle: 'Toggle on/off' },
+          options: { hold: 'Show while held', toggle: 'Press to turn on or off' },
           defaultValue: 'hold'
         }
       },
-      colorItem('Coordinate text color', 'Primary color for hex coordinate overlay text',
+      colorItem('Coordinate text color', 'Color of the coordinate labels on hex maps.',
         'coordinateTextColor', SETTING_DEFAULTS.DEFAULT_COORDINATE_TEXT_COLOR),
-      colorItem('Coordinate text shadow', 'Shadow/outline color for hex coordinate overlay text',
+      colorItem('Coordinate text shadow', 'Color of the outline around the coordinate labels, which keeps them readable over the map.',
         'coordinateTextShadow', SETTING_DEFAULTS.DEFAULT_COORDINATE_TEXT_SHADOW)
     ]
   };
@@ -222,19 +222,19 @@ function buildHexGroup(): SettingDefinitionItem {
 function buildColorGroup(): SettingDefinitionItem {
   return {
     type: 'group',
-    heading: 'Color settings',
+    heading: 'Default colors',
     items: [
-      infoItem('These settings control default colors and behavior for all Windrose maps in this vault.'),
-      colorItem('Grid line color', 'Color for grid lines',
+      infoItem('Defaults for every map in this vault. A map can override them in its own settings.'),
+      colorItem('Grid line color', 'Color of the lines between cells and between hexes.',
         'gridLineColor', SETTING_DEFAULTS.DEFAULT_GRID_LINE_COLOR),
       {
         name: 'Grid line width',
-        desc: 'Thickness of grid lines in pixels (1-5). Applies to grid and hex outlines.',
+        desc: 'Thickness of the grid lines, from 1 to 5 pixels, on grid maps and hex maps.',
         control: { type: 'slider', key: 'gridLineWidth', min: 1, max: 5, step: 1, defaultValue: 1 }
       },
-      colorItem('Background color', 'Canvas background color',
+      colorItem('Background color', 'Color behind the map, where nothing is drawn.',
         'backgroundColor', SETTING_DEFAULTS.DEFAULT_BACKGROUND_COLOR),
-      colorItem('Border color', 'Color for painted cell borders',
+      colorItem('Border color', 'Color of the border drawn around painted cells.',
         'borderColor', SETTING_DEFAULTS.DEFAULT_BORDER_COLOR),
       colorItem('Coordinate key color', 'Background color for coordinate key indicator',
         'coordinateKeyColor', SETTING_DEFAULTS.DEFAULT_COORDINATE_KEY_COLOR)
@@ -277,7 +277,7 @@ function addDungeonStyleColorPickers(
   }
   setting.addExtraButton(btn => btn
     .setIcon('rotate-ccw')
-    .setTooltip('Reset to defaults')
+    .setTooltip('Reset to default colors')
     .onClick(async () => {
       if (tab.plugin.settings.dungeonStyleColors) {
         delete tab.plugin.settings.dungeonStyleColors[style];
@@ -294,7 +294,7 @@ function buildDungeonGenerationGroup(tab: SettingsTabThis): SettingDefinitionIte
     heading: 'Dungeon generation',
     visible: () => isFeatureEnabled('dungeonGenerator'),
     items: [
-      infoItem('Default colors the random dungeon generator uses for each style. Pickers set the floor, wall, and water colors in that order.'),
+      infoItem('Colors the dungeon generator uses for each style. The three pickers set the floor, wall, and water colors, in that order.'),
       ...DUNGEON_STYLE_NAMES.map((style): SettingGroupItem => ({
         name: DUNGEON_STYLE_LABELS[style],
         desc: 'Floor, wall, and water colors',
@@ -310,12 +310,12 @@ function fogPackRow(tab: SettingsTabThis, pack: InstalledPack): SettingGroupItem
   const imagePath = fogPackImagePath(pack);
   const isActive = tab.plugin.settings.fogOfWarImage === imagePath;
   return {
-    name: pack.name + (isActive ? ' (active)' : ''),
+    name: pack.name + (isActive ? ' (in use)' : ''),
     desc: 'v' + pack.version,
     render: (setting) => {
       if (!isActive) {
         setting.addButton(btn => btn
-          .setButtonText('Set as default')
+          .setButtonText('Use this texture')
           .onClick(async () => {
             tab.plugin.settings.fogOfWarImage = imagePath;
             tab.settingsChanged = true;
@@ -325,7 +325,7 @@ function fogPackRow(tab: SettingsTabThis, pack: InstalledPack): SettingGroupItem
       }
       setting.addExtraButton(btn => btn
         .setIcon('trash-2')
-        .setTooltip('Remove')
+        .setTooltip('Remove texture')
         .onClick(async () => {
           const packs = tab.plugin.settings.installedContentPacks ?? [];
           tab.plugin.settings.installedContentPacks = packs.filter(p => p.id !== pack.id);
@@ -347,15 +347,15 @@ function buildFogGroup(tab: SettingsTabThis): SettingDefinitionItem {
     heading: 'Fog of war',
     visible: () => isFeatureEnabled('fogOfWar'),
     items: [
-      infoItem('Default fog of war appearance settings for new maps. Individual maps can override these in their settings.'),
+      infoItem('How fog of war looks on every map. A map can override this in its own settings.'),
       {
         name: 'Soft edges',
-        desc: 'Enable a blur effect at fog boundaries for a softer, more atmospheric look',
+        desc: 'Blur the edge of the fog instead of drawing a hard line.',
         control: { type: 'toggle', key: 'fogOfWarBlurEnabled' }
       },
       {
-        name: 'Blur intensity',
-        desc: 'Size of blur effect as percentage of cell size',
+        name: 'Blur width',
+        desc: 'Width of the blurred edge, as a percentage of one cell.',
         visible: () => tab.plugin.settings.fogOfWarBlurEnabled,
         control: {
           type: 'slider',
@@ -370,7 +370,7 @@ function buildFogGroup(tab: SettingsTabThis): SettingDefinitionItem {
       ...fogPacks.map(pack => fogPackRow(tab, pack)),
       {
         name: 'Browse fog textures',
-        desc: 'Download tileable fog of war textures from the content library',
+        desc: 'Download fog textures that repeat without visible seams from the content library.',
         render: (setting) => {
           setting.addButton(btn => btn
             .setButtonText('Browse')
@@ -389,34 +389,34 @@ function buildFogGroup(tab: SettingsTabThis): SettingDefinitionItem {
 function buildBehaviorGroup(): SettingDefinitionItem {
   return {
     type: 'group',
-    heading: 'Map behavior',
+    heading: 'Map size and behavior',
     items: [
       {
         name: 'Start maps expanded',
-        desc: 'When enabled, maps will start in expanded (fullscreen) mode by default',
+        desc: 'Open embedded maps at the full width of the pane instead of the width of the note text.',
         control: { type: 'toggle', key: 'expandedByDefault' }
       },
       {
-        name: 'Always show controls',
-        desc: 'Keep map controls visible at all times instead of auto-hiding',
+        name: 'Always show map controls',
+        desc: 'Keep the zoom, layer, and settings buttons on an embedded map visible. When this is off, they appear when you hover or tap the compass.',
         control: { type: 'toggle', key: 'alwaysShowControls' }
       },
       {
         name: 'Show parent map behind sub-maps',
-        desc: 'Render a still of the parent map behind sub-hex maps as a backdrop',
+        desc: 'Draw a still image of the parent map behind each sub-map.',
         control: { type: 'toggle', key: 'showSubHexBackdrop', defaultValue: true }
       },
       {
-        name: 'Canvas height (desktop)',
-        desc: 'Default height in pixels for map canvas on desktop devices',
+        name: 'Map height (desktop)',
+        desc: 'Height of an embedded map on desktop, in pixels.',
         control: {
           type: 'number', key: 'canvasHeight', placeholder: '600', step: 1,
           validate: (value: number) => heightSettingError(value, MIN_CANVAS_HEIGHT)
         }
       },
       {
-        name: 'Canvas height (mobile/touch)',
-        desc: 'Default height in pixels for map canvas on mobile and touch devices',
+        name: 'Map height (mobile)',
+        desc: 'Height of an embedded map on phones, tablets, and other touch devices, in pixels.',
         control: {
           type: 'number', key: 'canvasHeightMobile', placeholder: '400', step: 1,
           validate: (value: number) => heightSettingError(value, MIN_CANVAS_HEIGHT)
@@ -424,15 +424,15 @@ function buildBehaviorGroup(): SettingDefinitionItem {
       },
       {
         name: 'Picture frame height (desktop)',
-        desc: 'Height in pixels for embedded maps in picture frame mode on desktop devices',
+        desc: 'Height of an embedded map in picture frame mode on desktop, in pixels. Picture frame mode shows a map with every control hidden.',
         control: {
           type: 'number', key: 'pictureFrameHeight', placeholder: '400', step: 1,
           validate: (value: number) => heightSettingError(value, MIN_PICTURE_FRAME_HEIGHT)
         }
       },
       {
-        name: 'Picture frame height (mobile/touch)',
-        desc: 'Height in pixels for embedded maps in picture frame mode on mobile and touch devices',
+        name: 'Picture frame height (mobile)',
+        desc: 'Height of an embedded map in picture frame mode on touch devices, in pixels.',
         control: {
           type: 'number', key: 'pictureFrameHeightMobile', placeholder: '300', step: 1,
           validate: (value: number) => heightSettingError(value, MIN_PICTURE_FRAME_HEIGHT)
@@ -440,15 +440,15 @@ function buildBehaviorGroup(): SettingDefinitionItem {
       },
       {
         name: 'Picture frame width (desktop)',
-        desc: 'Width in pixels for picture frame mode on desktop. Leave blank to span the note.',
+        desc: 'Width of an embedded map in picture frame mode on desktop, in pixels. Leave blank to use the full width of the note.',
         control: {
           type: 'number', key: 'pictureFrameWidth', placeholder: 'Full width', step: 1,
           validate: frameWidthSettingError
         }
       },
       {
-        name: 'Picture frame width (mobile/touch)',
-        desc: 'Width in pixels for picture frame mode on mobile and touch devices. Leave blank to span the note.',
+        name: 'Picture frame width (mobile)',
+        desc: 'Width of an embedded map in picture frame mode on touch devices, in pixels. Leave blank to use the full width of the note.',
         control: {
           type: 'number', key: 'pictureFrameWidthMobile', placeholder: 'Full width', step: 1,
           validate: frameWidthSettingError
@@ -456,7 +456,7 @@ function buildBehaviorGroup(): SettingDefinitionItem {
       },
       {
         name: 'Link preview size',
-        desc: 'Scale of the hover preview panel',
+        desc: 'Size of the map preview that appears when you hover a link to a map.',
         control: {
           type: 'slider', key: 'hoverPreviewScalePercent',
           min: 50, max: 200, step: 10, defaultValue: 100,
@@ -465,7 +465,7 @@ function buildBehaviorGroup(): SettingDefinitionItem {
       },
       {
         name: 'Link preview zoom',
-        desc: 'How zoomed in the preview map appears',
+        desc: 'How far the map is zoomed in inside that preview.',
         control: {
           type: 'slider', key: 'hoverPreviewZoomPercent',
           min: 10, max: 200, step: 10, defaultValue: 50,
@@ -500,7 +500,7 @@ function buildUnitOptions(
   // silently switches the setting
   const current = tab.plugin.settings[unitKey];
   if (current !== '' && !(current in options)) {
-    options[current] = `${current} (pack disabled)`;
+    options[current] = `${current} (travel pack turned off)`;
   }
   return options;
 }
@@ -512,54 +512,54 @@ function buildMeasurementGroup(tab: SettingsTabThis): SettingDefinitionItem {
     visible: () => isFeatureEnabled('measurement'),
     items: [
       {
-        name: 'Grid map: Distance per cell',
-        desc: 'Distance each cell represents on grid maps (default: 5 ft for D&D)',
+        name: 'Grid maps: distance per cell',
+        desc: 'Distance one cell stands for on a grid map. The default is 5, for the 5 ft squares of D&D.',
         control: {
           type: 'number', key: 'distancePerCellGrid', placeholder: '5', step: 'any',
           validate: (value: number) => (value > 0 ? undefined : 'Enter a distance greater than 0')
         }
       },
       {
-        name: 'Grid map: Distance unit',
-        desc: 'Unit for distances on grid maps',
+        name: 'Grid maps: distance unit',
+        desc: 'Unit shown with distances on grid maps.',
         control: { type: 'dropdown', key: 'distanceUnitGrid', options: buildUnitOptions(tab, GRID_UNITS, 'distanceUnitGrid') }
       },
       {
-        name: 'Hex map: Distance per hex',
-        desc: 'Distance each hex represents on hex maps (default: 6 miles for world maps)',
+        name: 'Hex maps: distance per hex',
+        desc: 'Distance one hex stands for on a hex map. The default is 6, for the 6-mile hexes common on world maps.',
         control: {
           type: 'number', key: 'distancePerCellHex', placeholder: '6', step: 'any',
           validate: (value: number) => (value > 0 ? undefined : 'Enter a distance greater than 0')
         }
       },
       {
-        name: 'Hex map: Distance unit',
-        desc: 'Unit for distances on hex maps',
+        name: 'Hex maps: distance unit',
+        desc: 'Unit shown with distances on hex maps.',
         control: { type: 'dropdown', key: 'distanceUnitHex', options: buildUnitOptions(tab, HEX_UNITS, 'distanceUnitHex') }
       },
       {
-        name: 'Grid diagonal movement',
-        desc: 'How to calculate diagonal distance on grid maps',
+        name: 'Grid maps: diagonal distance',
+        desc: 'How far a diagonal step counts on a grid map. Alternating counts every second diagonal as two cells. True distance measures the straight line.',
         control: {
           type: 'dropdown',
           key: 'gridDiagonalRule',
           options: {
-            alternating: 'Alternating (5-10-5-10, D&D 5e)',
-            equal: 'Equal (Chebyshev, all moves = 1)',
-            euclidean: 'True distance (Euclidean)'
+            alternating: 'Alternating (5-10-5-10)',
+            equal: 'Same as a straight step',
+            euclidean: 'True distance'
           }
         }
       },
       {
-        name: 'Distance display format',
-        desc: 'How to display measured distances',
+        name: 'Distance display',
+        desc: 'What the measure tool shows for a distance.',
         control: {
           type: 'dropdown',
           key: 'distanceDisplayFormat',
           options: {
-            both: 'Cells and units (e.g., "3 cells (15 ft)")',
-            cells: 'Cells only (e.g., "3 cells")',
-            units: 'Units only (e.g., "15 ft")'
+            both: 'Cells and units: 3 cells (15 ft)',
+            cells: 'Cells only: 3 cells',
+            units: 'Units only: 15 ft'
           }
         }
       }
@@ -584,7 +584,7 @@ function buildWeatherTravelOptions(tab: SettingsTabThis): Record<string, string>
   }
   const current = tab.plugin.settings.weatherTravelInterpreter;
   if (typeof current === 'string' && current !== '' && !(current in options)) {
-    options[current] = `${current} (not loaded)`;
+    options[current] = `${current} (not available)`;
   }
   return options;
 }
@@ -597,7 +597,7 @@ function buildWeatherGroup(tab: SettingsTabThis): SettingDefinitionItem {
     items: [
       {
         name: 'Weather travel rules',
-        desc: 'How weather slows travel on measured routes. Other plugins can add their own rules.',
+        desc: 'The rules that decide how much weather slows travel along a measured route. Other plugins can add their own rules.',
         control: { type: 'dropdown', key: 'weatherTravelInterpreter', options: buildWeatherTravelOptions(tab) }
       }
     ]
@@ -608,8 +608,8 @@ function buildWeatherGroup(tab: SettingsTabThis): SettingDefinitionItem {
 
 function buildImportBannerItem(tab: SettingsTabThis): SettingDefinitionItem {
   return {
-    name: 'Import settings from previous installation',
-    desc: 'Found settings from the previous installation. Import object sets, custom objects, and overrides.',
+    name: 'Import settings from the previous plugin',
+    desc: 'This vault has settings from the older settings plugin. Import its object sets, custom objects, and changes to built-in objects.',
     searchable: false,
     visible: () => tab.cachedHasOldData && tab.plugin.settings.oldImportBannerDismissed !== true,
     render: (setting) => {
@@ -619,13 +619,13 @@ function buildImportBannerItem(tab: SettingsTabThis): SettingDefinitionItem {
         .onClick(async () => {
           const { imported } = await tab.plugin.mergeFromOldPlugin();
           if (imported.length > 0) {
-            new Notice(`Windrose: Imported ${imported.join(', ')}`, 10000);
+            new Notice(`Windrose: imported ${imported.join(', ')}.`, 10000);
             tab.plugin.settings.oldImportBannerDismissed = true;
             await tab.plugin.saveSettings();
             tab.settingsChanged = true;
             tab.update();
           } else {
-            new Notice('Windrose: Nothing new to import — all settings already present.', 5000);
+            new Notice('Windrose: nothing to import. These settings are already here.', 5000);
           }
         }));
       setting.addButton(btn => btn
@@ -648,21 +648,21 @@ interface ShortcutAction {
 }
 
 const SHORTCUT_ACTIONS: ShortcutAction[] = [
-  { id: 'selectTool', label: 'Select Tool', scope: 'Map hover' },
-  { id: 'drawTool', label: 'Draw Tool', scope: 'Map hover' },
-  { id: 'freehandTool', label: 'Freehand Draw', scope: 'Map hover' },
-  { id: 'eraseTool', label: 'Erase Tool', scope: 'Map hover' },
-  { id: 'notePinTool', label: 'Place Note Pin', scope: 'Map hover' },
-  { id: 'measureTool', label: 'Measure Distance', scope: 'Map hover' },
+  { id: 'selectTool', label: 'Select and move', scope: 'Map hover' },
+  { id: 'drawTool', label: 'Paint cells', scope: 'Map hover' },
+  { id: 'freehandTool', label: 'Freehand draw', scope: 'Map hover' },
+  { id: 'eraseTool', label: 'Erase', scope: 'Map hover' },
+  { id: 'notePinTool', label: 'Place note pin', scope: 'Map hover' },
+  { id: 'measureTool', label: 'Measure distance', scope: 'Map hover' },
   { id: 'panMode', label: 'Pan (hold)', scope: 'Map hover' },
-  { id: 'showCoordinates', label: 'Show Coordinates', scope: 'Map hover' },
-  { id: 'rotate', label: 'Rotate Selected', scope: 'Object selected' },
-  { id: 'layerPrev', label: 'Previous Layer', scope: 'Map hover' },
-  { id: 'layerNext', label: 'Next Layer', scope: 'Map hover' },
+  { id: 'showCoordinates', label: 'Show coordinates', scope: 'Map hover' },
+  { id: 'rotate', label: 'Rotate selection', scope: 'Object selected' },
+  { id: 'layerPrev', label: 'Previous layer', scope: 'Map hover' },
+  { id: 'layerNext', label: 'Next layer', scope: 'Map hover' },
   { id: 'undo', label: 'Undo', scope: 'Map hover' },
   { id: 'redo', label: 'Redo', scope: 'Map hover' },
-  { id: 'pictureFrame', label: 'Picture Frame Mode', scope: 'Map hover (embedded maps)' },
-  { id: 'recenter', label: 'Recenter View', scope: 'Map hover' }
+  { id: 'pictureFrame', label: 'Picture frame mode', scope: 'Map hover (embedded maps)' },
+  { id: 'recenter', label: 'Recenter view', scope: 'Map hover' }
 ];
 
 const DEFAULT_SHORTCUTS: Record<string, string> = {
@@ -719,7 +719,7 @@ function shortcutRow(tab: SettingsTabThis, action: ShortcutAction): SettingGroup
       kbdEl.addEventListener('click', () => {
         if (isCapturing) return;
         isCapturing = true;
-        kbdEl.textContent = 'Press a key...';
+        kbdEl.textContent = 'Press a key…';
         kbdEl.setCssStyles({ color: 'var(--text-accent)', borderColor: 'var(--text-accent)' });
 
         const stopCapture = (shownKey: string): void => {
@@ -804,11 +804,11 @@ function buildKeyboardShortcutsGroup(tab: SettingsTabThis): SettingDefinitionIte
     type: 'group',
     heading: 'Keyboard shortcuts',
     items: [
-      infoItem('Keyboard shortcuts activate when the mouse is over the map canvas. Click a shortcut to rebind it.'),
+      infoItem('Shortcuts work while the pointer is over a map. To change a shortcut, select its key, then press the new key.'),
       ...SHORTCUT_ACTIONS.map(action => shortcutRow(tab, action)),
       {
         name: 'Reset all shortcuts',
-        desc: 'Restore all keyboard shortcuts to their default values',
+        desc: 'Set every shortcut back to its default key.',
         action: () => {
           void (async () => {
             tab.plugin.settings.keyboardShortcuts = Object.assign({}, DEFAULT_SHORTCUTS);
@@ -848,7 +848,7 @@ function buildAdvancedGroup(): SettingDefinitionItem {
     items: [
       {
         name: 'Developer mode',
-        desc: 'Show debug and diagnostic commands in the command palette.',
+        desc: 'Add diagnostic commands to the command palette.',
         control: { type: 'toggle', key: 'developerMode' }
       }
     ]
@@ -868,8 +868,8 @@ function buildSettingDefinitions(tab: SettingsTabThis): SettingDefinitionItem[] 
     buildFeaturesGroup(),
     {
       type: 'page',
-      name: 'Display & behavior',
-      desc: 'Map sizing, controls, default colors, and hex map options',
+      name: 'Display and behavior',
+      desc: 'Map size, map controls, default colors, and hex map options',
       items: [
         buildBehaviorGroup(),
         buildColorGroup(),
@@ -879,35 +879,35 @@ function buildSettingDefinitions(tab: SettingsTabThis): SettingDefinitionItem[] 
     {
       type: 'page',
       name: 'Color palette',
-      desc: 'Edit, add, or hide drawing palette colors',
+      desc: 'Add, edit, or hide the colors you draw with',
       items: buildColorPaletteSections(tab)
     },
     {
       type: 'page',
       name: 'Dungeon generation',
-      desc: 'Default colors for generated dungeon styles',
+      desc: 'Default colors for each generated dungeon style',
       visible: () => isFeatureEnabled('dungeonGenerator'),
       items: [buildDungeonGenerationGroup(tab)]
     },
     {
       type: 'page',
       name: 'Fog of war',
-      desc: 'Default fog appearance and fog textures',
+      desc: 'Default fog appearance and installed fog textures',
       visible: () => isFeatureEnabled('fogOfWar'),
       // displayValue is honored from 1.13.1; older renderers ignore the field
       displayValue: () => {
         const active = tab.plugin.settings.fogOfWarImage;
-        if (active == null || active === '') return 'Default';
+        if (active == null || active === '') return 'Solid color';
         const pack = getInstalledPacks(tab.plugin)
           .find(p => p.type === 'fog-pack' && fogPackImagePath(p) === active);
-        return pack?.name ?? 'Custom';
+        return pack?.name ?? 'Custom image';
       },
       items: [buildFogGroup(tab)]
     },
     {
       type: 'page',
-      name: 'Measurement & travel',
-      desc: 'Distances, units, diagonal rules, and travel packs',
+      name: 'Measurement and travel',
+      desc: 'Map scale, units, diagonal distance, and travel packs',
       visible: () => isFeatureEnabled('measurement'),
       items: [
         buildMeasurementGroup(tab),
@@ -918,7 +918,7 @@ function buildSettingDefinitions(tab: SettingsTabThis): SettingDefinitionItem[] 
     {
       type: 'page',
       name: 'Tile sets',
-      desc: 'Vault folders providing tile images',
+      desc: 'Folders in your vault that hold tile images',
       visible: () => isFeatureEnabled('tiles'),
       displayValue: () => {
         const count = (tab.plugin.settings.tilesetFolders ?? []).filter(f => f.trim() !== '').length;
@@ -929,14 +929,14 @@ function buildSettingDefinitions(tab: SettingsTabThis): SettingDefinitionItem[] 
     {
       type: 'page',
       name: 'Objects',
-      desc: 'Object sets, custom objects, and per-category customization',
+      desc: 'Object sets, custom objects, and categories',
       displayValue: () => objectsPageDisplayValue(tab),
       items: buildObjectTypesSections(tab)
     },
     {
       type: 'page',
       name: 'Keyboard shortcuts',
-      desc: 'Rebind map tool shortcuts',
+      desc: 'Change the keys for map tools',
       items: [buildKeyboardShortcutsGroup(tab)]
     },
     buildBackupsGroup(),

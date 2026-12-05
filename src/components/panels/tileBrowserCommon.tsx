@@ -8,7 +8,7 @@ import type { VNode } from 'preact';
 import type { App } from 'obsidian';
 
 import { memo } from 'preact/compat';
-import { THUMB_SIZE } from '../../assets/thumbnailCache';
+import { THUMB_SIZE, stripThumbCrop } from '../../assets/thumbnailCache';
 import { readTileBlob } from '../../assets/tileBytes';
 import { predictSpan } from '../../assets/spanPredictor';
 
@@ -126,7 +126,7 @@ function drawTileToCanvas(
   if (!ctx) return;
   ctx.clearRect(0, 0, size, size);
   try {
-    const bounds = getContentBounds(img, cacheKey);
+    const bounds = stripThumbCrop(getContentBounds(img, cacheKey), cacheKey);
     const scale = Math.min(size / bounds.w, size / bounds.h);
     const dw = bounds.w * scale;
     const dh = bounds.h * scale;

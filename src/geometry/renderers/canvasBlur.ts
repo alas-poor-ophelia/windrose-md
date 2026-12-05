@@ -36,12 +36,16 @@ function releaseTileScratchCanvases(): void {
   }
 }
 
+// The scratch canvases below belong to the main window, which outlives the
+// plugin's maps: one created in a popout window draws nothing once that
+// window closes, and every feathered region fill after it vanished.
+
 /** Reusable offscreen canvas for feathered region fills (avoids per-frame allocs). */
 let _featherCanvas: HTMLCanvasElement | null = null;
 function getFeatherCanvas(w: number, h: number): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
   scheduleScratchRelease();
-  _featherCanvas ??= activeWindow.createEl('canvas');
+  _featherCanvas ??= createEl('canvas');
   if (_featherCanvas.width !== w) _featherCanvas.width = w;
   if (_featherCanvas.height !== h) _featherCanvas.height = h;
   return _featherCanvas;
@@ -54,7 +58,7 @@ let _maskCanvas: HTMLCanvasElement | null = null;
 function getMaskCanvas(w: number, h: number): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
   scheduleScratchRelease();
-  _maskCanvas ??= activeWindow.createEl('canvas');
+  _maskCanvas ??= createEl('canvas');
   if (_maskCanvas.width !== w) _maskCanvas.width = w;
   if (_maskCanvas.height !== h) _maskCanvas.height = h;
   return _maskCanvas;
@@ -148,8 +152,8 @@ let _pyrCanvasB: HTMLCanvasElement | null = null;
 function getPyrPair(w: number, h: number): { a: HTMLCanvasElement; b: HTMLCanvasElement } | null {
   if (typeof document === 'undefined') return null;
   scheduleScratchRelease();
-  _pyrCanvasA ??= activeWindow.createEl('canvas');
-  _pyrCanvasB ??= activeWindow.createEl('canvas');
+  _pyrCanvasA ??= createEl('canvas');
+  _pyrCanvasB ??= createEl('canvas');
   for (const c of [_pyrCanvasA, _pyrCanvasB]) {
     if (c.width !== w) c.width = w;
     if (c.height !== h) c.height = h;

@@ -169,13 +169,14 @@ describe('mount: state rules', () => {
     expect(await mountBundleFolder(fv.app, FOLDER)).toBe('loose');
   });
 
-  it('index synced before its shards -> partial with every entry pending at mount, no shard reads', async () => {
+  it('index synced before its shards -> not-on-device (shards-missing), no shard reads', async () => {
     const res = await writeBundle(fv, [{ key: 'a.png', bytes: fakeImage('png', 50, 1) }, { key: 'b.png', bytes: fakeImage('png', 50, 2) }]);
     for (const s of res.shards) fv.files.delete(s);
     fv.reads.length = 0;
-    expect(await mountBundleFolder(fv.app, FOLDER)).toBe('partial');
-    expect(entriesFor(FOLDER).entries.map(e => e.pending)).toEqual([true, true]);
-    expect(await readEntryBytes(fv.app, `${FOLDER}/a.png`)).toMatchObject({ ok: false, kind: 'shard-missing' });
+    expect(await mountBundleFolder(fv.app, FOLDER)).toBe('not-on-device');
+    expect(getBundleStateInfo(FOLDER)?.reason).toBe('shards-missing');
+    expect(entriesFor(FOLDER).entries).toEqual([]);
+    expect(await readEntryBytes(fv.app, `${FOLDER}/a.png`)).toMatchObject({ ok: false, kind: 'not-mounted' });
     expect(fv.reads.some(r => r.includes('/shards/'))).toBe(false);
   });
 
@@ -185,7 +186,7 @@ describe('mount: state rules', () => {
     fv.files.delete(res.indexFile);
     putFile(fv, `${FOLDER}/index/ffffffffffffffff.wridx`, bytes);
     expect(await mountBundleFolder(fv.app, FOLDER)).toBe('unmounted-corrupt');
-    expect(getBundleStateInfo(FOLDER)?.reason).toBe('index-hash-mismatch');
+    expect(getBundleStateInfo(FOLDER)?.reason).toBe('its index files are damaged');
   });
 });
 

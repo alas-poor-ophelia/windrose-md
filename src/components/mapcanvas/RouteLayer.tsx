@@ -88,7 +88,6 @@ const RouteLayer = ({ currentTool, onSavedRoutesChange }: RouteLayerProps): VNod
     () => collectEnabledTerrains(enabledPacks).map(e => e.terrain),
     [enabledPacks]
   );
-  const firstSegmentTerrainId = samplerTerrains.length > 0 ? samplerTerrains[0].id : null;
   const terrainSampling = useTerrainSampling(samplerTerrains, currentTool === 'measure');
 
   // Mid-gesture pan/zoom ticks rewrite the group transform imperatively
@@ -180,7 +179,7 @@ const RouteLayer = ({ currentTool, onSavedRoutesChange }: RouteLayerProps): VNod
         showLabel: route.showLabel
       },
       title: 'Edit route',
-      submitText: 'Save changes'
+      submitText: 'Save'
     }).openAndGetValue().then(options => {
       if (options == null) return;
       onSavedRoutesChange?.(updateSavedRoute(mapData.savedRoutes ?? [], route.id, options));
@@ -212,7 +211,7 @@ const RouteLayer = ({ currentTool, onSavedRoutesChange }: RouteLayerProps): VNod
       : { ...route, segmentTerrains: Array.from({ length: segmentCount }, (_, i) => route.segmentTerrains?.[i] ?? null) };
     const next = applyAutoTerrains(
       seeded,
-      terrainSampling.sampleRoute(route.points, firstSegmentTerrainId),
+      terrainSampling.sampleRoute(route.points),
       true
     );
     if (next === route) return;
@@ -227,7 +226,7 @@ const RouteLayer = ({ currentTool, onSavedRoutesChange }: RouteLayerProps): VNod
       .onClick(() => handleEditRoute(route)));
     if (terrainSampling.available && route.points.length >= 2) {
       menu.addItem(item => item
-        .setTitle('Recategorize terrain')
+        .setTitle('Reset terrain from map')
         .setIcon('wand-2')
         .onClick(() => handleRecategorizeRoute(route)));
     }

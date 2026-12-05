@@ -20,10 +20,10 @@ Design: `.claude/TILE-BUNDLES-DESIGN.md` sections 4-6.
 
 **States** (reason in `getBundleStateInfo`):
 - `loose` — no marker AND no `.wridx`/`.wrshard` files under index/, shards/, thumbs/.
-- `mounted` | `partial` (bad segments, a referenced shard missing/wrong size at mount, or a failed shard read; good entries still served).
+- `mounted` | `partial` (bad segments, a referenced shard missing/wrong size at mount, or a failed shard read; good entries still served). Reason `shards-missing` when the only problem is absent (not damaged) shards: Sync has not delivered them; the scan leaves `pending` entries out of the drawer (ids stay reserved) and the browser names the pack.
 - `unmounted-corrupt` — marker unreadable, or every index segment unreadable (`index-hash-mismatch` when every segment's file stem differs from `contentName(bytes)`).
 - `unsupported-version` — marker.major !== 1.
-- `not-on-device` — `folder-absent`, `marker-missing` (index/shards present before the marker: Sync order), `index-missing`, `no-index-no-shards`.
+- `not-on-device` — `folder-absent`, `marker-missing` (index/shards present before the marker: Sync order), `index-missing` ("incomplete, Resume bundling" only while loose images remain; bare shards read as not synced), `no-index-no-shards`, `shards-missing` (index loaded, every served key on an absent shard).
 
 **Read failure kinds**: `shard-missing`, `shard-size-mismatch`, `shard-table-mismatch` (bad WRSH magic/major, or the shard's entry table disagrees with the index), `slice-out-of-range`, `bad-magic`, `shard-too-large`, `not-mounted`.
 
@@ -38,4 +38,4 @@ Design: `.claude/TILE-BUNDLES-DESIGN.md` sections 4-6.
 - tileBytes caches "a loose file shadows this bundle entry" per path in the registry (cleared when the folder remounts) and "no loose file here" in a capped negative set (cleared by `clearTileBytesNegativeCache`).
 - `encodeShard` throws past the u32 limit. Mobile: shard cache 2 / 8 MiB, one shard read in flight globally, shards above `MAX_MOBILE_SHARD_BYTES` (one 16 MiB tile + worst-case header) refused.
 - Forced remount (`mountBundleFolder`) keeps cached shard buffers the new union still references at the same size, on a shard not marked bad, whose header table re-checks against the new refs; everything else (and every in-flight load) is dropped. Unmount and rename drop all.
-- Mobile memory: thumbnail decode batch 4 (desktop 20), detection-scan concurrency 2 (desktop 4), compact tile browser requests thumbs in 60-tile windows; tileset probes are shared across mounts per settings generation (`shareProbe` in `../tileArtAnalysis`, invalidated by `windrose-settings-changed` and registry bumps).
+- Mobile memory: thumbnail decode batch 4 (desktop 20), detection-scan concurrency 2 (desktop 4), compact tile browser requests thumbs only for a window around the cells in view (30 on each side); tileset probes are shared across mounts per settings generation (`shareProbe` in `../tileArtAnalysis`, invalidated by `windrose-settings-changed` and registry bumps).

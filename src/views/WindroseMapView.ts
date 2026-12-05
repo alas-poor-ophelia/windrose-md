@@ -25,7 +25,7 @@ class WindroseMapView extends ItemView {
   }
 
   getDisplayText(): string {
-    return this.mapName || 'Windrose Map';
+    return this.mapName || 'Windrose map';
   }
 
   override getIcon(): string {
@@ -42,9 +42,9 @@ class WindroseMapView extends ItemView {
       if (e.key === 'Escape') e.preventDefault();
     });
 
-    this.addAction('copy', 'Copy as map block', () => {
+    this.addAction('copy', 'Copy map block', () => {
       if (!this.mapId) {
-        new Notice('No map selected');
+        new Notice('Open a map first.');
         return;
       }
       const block = [
@@ -55,7 +55,7 @@ class WindroseMapView extends ItemView {
         '```'
       ].join('\n');
       void navigator.clipboard.writeText(block);
-      new Notice('Map block copied to clipboard');
+      new Notice('Map block copied. Paste it into a note to show this map there.');
     });
 
     if (this.mapId) {
@@ -199,11 +199,11 @@ function FullPaneMapPicker({ maps, unreadablePath, onSelect }: PickerProps): h.J
     // A corrupt store is not "no maps": say so, so nobody creates a fresh
     // map on top of it. The in-map recovery panel offers the backup restore.
     return h('div', { className: 'windrose-fullpane-picker' },
-      h('div', { className: 'windrose-fullpane-picker-title' }, 'Map data file could not be read'),
+      h('div', { className: 'windrose-fullpane-picker-title' }, 'The map data file could not be read'),
       h('div', { className: 'windrose-fullpane-picker-hint' },
-        'Your maps are not shown because this file is unreadable: ',
+        'Your maps are not listed because this file could not be read: ',
         h('code', null, unreadablePath),
-        '. Open any map block in a note to restore it from a backup.'
+        '. To restore it from a backup, open a note that contains a map.'
       )
     );
   }
@@ -211,11 +211,11 @@ function FullPaneMapPicker({ maps, unreadablePath, onSelect }: PickerProps): h.J
   if (maps.length === 0) {
     return h('div', { className: 'windrose-fullpane-picker' },
       h('div', { className: 'windrose-fullpane-picker-icon' }, '🧭'),
-      h('div', { className: 'windrose-fullpane-picker-title' }, 'No maps found'),
+      h('div', { className: 'windrose-fullpane-picker-title' }, 'No maps yet'),
       h('div', { className: 'windrose-fullpane-picker-hint' },
-        'Create a map using the ',
-        h('code', null, '```windrose-map```'),
-        ' code block in any note.'
+        'To create one, run the "Insert map" command in a note. It adds a ',
+        h('code', null, 'windrose-map'),
+        ' code block that holds the map.'
       )
     );
   }

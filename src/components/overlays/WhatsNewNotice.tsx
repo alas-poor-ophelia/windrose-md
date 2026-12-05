@@ -51,8 +51,8 @@ const WhatsNewNotice = (): VNode => {
     <div className="windrose-whatsnew">
       <Icon icon="lucide-sparkles" size={15} />
       <span className="windrose-whatsnew-text">
-        <b>Windrose 2.0</b> — every major feature is now individually toggleable.
-        Trim the UI to your workflow in Settings → Windrose → Features.
+        <b>Windrose 2.0:</b> you can now turn each major feature on or off.
+        To hide the tools you do not use, go to Settings → Windrose → Features.
       </span>
       <button className="windrose-whatsnew-btn" onClick={openSettings}>
         Open settings

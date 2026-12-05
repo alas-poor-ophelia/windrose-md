@@ -19,6 +19,7 @@ import {
   pyramidBlurImage,
   tileOrientationAdaptation,
 } from "../../../../src/geometry/renderers/tileRenderer";
+import { planTileArtRect } from "../../../../src/geometry/renderers/computeTileDrawPlan";
 
 import type { TileAssignment, TilesetDef } from '#types/tiles/tile.types';
 
@@ -1425,6 +1426,163 @@ describe('tiles at depth: hexagon clip (kgc.6)', () => {
         getCachedImage: () => img, canvasWidth: 800, canvasHeight: 600, clipToHex: true, deepRoots: new Set(['-1,0']),
       });
       expect(paths).toEqual([hexClipPathString(0, 0, 32, 'flat'), hexClipPathString(100, 100, 32, 'flat')]);
+    });
+  });
+
+  describe('renderTiles region tiles on hex', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    });
+
+    it('fills painted hexes with the world-anchored pattern clipped to their hexagons, not an art rect', async () => {
+      // CAN_SET_PATTERN_TRANSFORM is read at module load: stub, then import fresh.
+      class CanvasPatternStub { setTransform(): void {} }
+      const paths: string[] = [];
+      const rects: number[][] = [];
+      class Path2DStub {
+        constructor(d?: string) { if (d != null) paths.push(d); }
+        rect(...a: number[]): void { rects.push(a); }
+      }
+      vi.stubGlobal('CanvasPattern', CanvasPatternStub);
+      vi.stubGlobal('Path2D', Path2DStub);
+      vi.stubGlobal('DOMMatrix', class { constructor(public m: number[]) {} });
+      vi.resetModules();
+      const mod = await import('../../../../src/geometry/renderers/tileRenderer');
+
+      const ts = {
+        source: 'folder', id: 'ts1', name: 'Test', folderPath: '/test',
+        tileWidth: 64, tileHeight: 64, hexHeight: 64, overflowTop: 0, overflowBottom: 0,
+        tiles: [{ id: 'pat', filename: 'pat.png', vaultPath: '/test/pat.png' }],
+      } as TilesetDef;
+      const geom = {
+        hexToWorld: (q: number, r: number) => ({ worldX: q * 100, worldY: r * 100 }),
+        worldToScreen: (wx: number, wy: number, ox: number, oy: number, zoom: number) => ({
+          screenX: (wx + ox) * zoom, screenY: (wy + oy) * zoom,
+        }),
+        hexSize: 32,
+        orientation: 'pointy',
+      };
+      const ctx = {
+        drawImage: vi.fn(), save: vi.fn(), restore: vi.fn(), clip: vi.fn(), fillRect: vi.fn(),
+        createPattern: vi.fn(() => new CanvasPatternStub()), translate: vi.fn(), rotate: vi.fn(), scale: vi.fn(),
+        globalAlpha: 1, fillStyle: '',
+      };
+      const img = { naturalWidth: 2560, naturalHeight: 2560 } as HTMLImageElement;
+      const tiles: TileAssignment[] = [
+        { col: 0, row: 0, tilesetId: 'ts1', tileId: 'pat' },
+        { col: 1, row: 0, tilesetId: 'ts1', tileId: 'pat' },
+      ];
+      mod.renderTiles(ctx as unknown as CanvasRenderingContext2D, tiles, [ts], geom, { x: 0, y: 0, zoom: 2 }, {
+        getCachedImage: () => img, canvasWidth: 800, canvasHeight: 600,
+        tileMetadata: { '/test/pat.png': { renderMode: 'region' } },
+      });
+
+      expect(ctx.drawImage).not.toHaveBeenCalled();
+      expect(rects).toEqual([]);
+      expect(ctx.clip).toHaveBeenCalledTimes(1);
+      expect(paths).toEqual([hexClipPathString(0, 0, 64, 'pointy') + hexClipPathString(200, 0, 64, 'pointy')]);
+      expect(ctx.fillRect).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('renderTiles missing-tile placeholder', () => {
+    class Path2DStub { rect(): void {} addPath(): void {} }
+    afterEach(() => { vi.unstubAllGlobals(); });
+    const ts = {
+      source: 'folder', id: 'ts1', name: 'Test', folderPath: '/test',
+      tileWidth: 64, tileHeight: 64, hexHeight: 64, overflowTop: 0, overflowBottom: 0,
+      tiles: [{ id: 'base1', filename: 'base1.png', vaultPath: '/test/base1.png' }],
+    } as TilesetDef;
+    const geom = (orientation: string) => ({
+      hexToWorld: (q: number, r: number) => ({ worldX: q * 100, worldY: r * 100 }),
+      worldToScreen: (wx: number, wy: number, ox: number, oy: number, zoom: number) => ({
+        screenX: (wx + ox) * zoom, screenY: (wy + oy) * zoom,
+      }),
+      hexSize: 32,
+      orientation,
+    });
+    const makeCtx = () => ({
+      drawImage: vi.fn(), save: vi.fn(), restore: vi.fn(), clip: vi.fn(), translate: vi.fn(), rotate: vi.fn(), scale: vi.fn(),
+      beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn(), strokeRect: vi.fn(), setLineDash: vi.fn(),
+      globalAlpha: 1, strokeStyle: '', lineWidth: 1,
+    });
+    const img = { naturalWidth: 64, naturalHeight: 64 } as HTMLImageElement;
+    const tiles: TileAssignment[] = [
+      { col: 0, row: 0, tilesetId: 'ts1', tileId: 'base1' },
+      { col: 1, row: 0, tilesetId: 'ts1', tileId: 'gone' }, // dropped from a scanned set
+      { col: 2, row: 0, tilesetId: 'removed', tileId: 'x' }, // set no longer registered
+      { col: 3, row: 0, tilesetId: 'unscanned', tileId: 'y' }, // registered, list not scanned yet
+    ];
+    const unscanned = { ...ts, id: 'unscanned', tiles: [] } as TilesetDef;
+
+    for (const orientation of ['grid', 'flat']) {
+      it(`marks tiles whose art is not registered (${orientation}), only when asked`, () => {
+        vi.stubGlobal('Path2D', Path2DStub);
+        const ctx = makeCtx();
+        renderTiles(ctx as unknown as CanvasRenderingContext2D, tiles, [ts, unscanned], geom(orientation), { x: 0, y: 0, zoom: 1 }, {
+          getCachedImage: () => img, canvasWidth: 800, canvasHeight: 600, missingPlaceholderColor: '#666666',
+        });
+        expect(ctx.drawImage).toHaveBeenCalledTimes(1);
+        expect(ctx.strokeRect).toHaveBeenCalledTimes(2);
+        expect(ctx.save.mock.calls.length).toBe(ctx.restore.mock.calls.length);
+
+        const exportCtx = makeCtx();
+        renderTiles(exportCtx as unknown as CanvasRenderingContext2D, tiles, [ts, unscanned], geom(orientation), { x: 0, y: 0, zoom: 1 }, {
+          getCachedImage: () => img, canvasWidth: 800, canvasHeight: 600,
+        });
+        expect(exportCtx.drawImage).toHaveBeenCalledTimes(1);
+        expect(exportCtx.strokeRect).not.toHaveBeenCalled();
+      });
+    }
+  });
+  describe('planTileArtRect (per-tile sizing)', () => {
+    const tile = (): TileAssignment => ({ col: 0, row: 0, tilesetId: 'ts', tileId: 't' });
+
+    it('draws Dungeondraft objects at 256 px per cell with their own aspect, not the tileset box', () => {
+      // EA Sea & Sky: the tileset box came from Cannon_01_a (246x467); a
+      // 214x2539 bow sprit must still be ~10 cells long and keep its aspect.
+      const ts = { source: 'folder', id: 'ts', name: 'EA', folderPath: '/ea', origin: 'dungeondraft',
+        tileWidth: 246, tileHeight: 467, hexHeight: 246, overflowTop: 221, overflowBottom: 0, tiles: [] } as TilesetDef;
+      const sprit = planTileArtRect(tile(), ts, undefined, 214, 2539, 'grid', 32, 1, 100, 100);
+      expect(sprit.drawHeight).toBeCloseTo(2539 / 256 * 32, 3);
+      expect(sprit.drawWidth / sprit.drawHeight).toBeCloseTo(214 / 2539, 5);
+      const capstan = planTileArtRect(tile(), ts, { defaultSpanW: 3, defaultSpanH: 3 }, 657, 657, 'grid', 32, 1, 0, 0);
+      expect(capstan.drawWidth).toBeCloseTo(capstan.drawHeight, 5);
+      // Centered on its 3x3 footprint.
+      expect(capstan.drawX + capstan.drawWidth / 2).toBeCloseTo(32, 5);
+      // The pack's px-per-cell override rescales.
+      const halfRes = planTileArtRect(tile(), { ...ts, pixelsPerCell: 128 }, undefined, 214, 2539, 'grid', 32, 1, 0, 0);
+      expect(halfRes.drawHeight).toBeCloseTo(sprit.drawHeight * 2, 3);
+      // A footprint set by hand (6x6, not the predicted 3x3) sizes the art to it.
+      const bigger = planTileArtRect({ ...tile(), spanW: 6, spanH: 6 }, ts, undefined, 657, 657, 'grid', 32, 1, 0, 0);
+      expect(bigger.drawWidth).toBeCloseTo(6 * 32, 3);
+      expect(bigger.drawHeight).toBeCloseTo(6 * 32, 3);
+    });
+
+    it('fits the padded hex family to the cell and draws the pack\'s other art at the same scale', () => {
+      const ts = { source: 'folder', id: 'ts', name: '2MT', folderPath: '/2mt', origin: 'dungeondraft',
+        tileWidth: 795, tileHeight: 691, hexWidth: 402, hexHeight: 402 * SQRT3 / 2, overflowTop: 120, overflowBottom: 0,
+        artOrientation: 'flat', tiles: [] } as TilesetDef;
+      const hex = planTileArtRect(tile(), ts, undefined, 795, 691, 'flat', 80, 1, 400, 300);
+      expect(hex.drawWidth * 402 / 795).toBeCloseTo(160, 3);
+      // On a square grid the hexagon is not squashed: uniform scale, face = cell width.
+      const onGrid = planTileArtRect(tile(), ts, undefined, 795, 691, 'grid', 32, 1, 0, 0);
+      expect(onGrid.drawWidth / onGrid.drawHeight).toBeCloseTo(795 / 691, 5);
+      expect(onGrid.drawWidth * 402 / 795).toBeCloseTo(32, 3);
+      // A 119x143 banner keeps its aspect at the hexagon's px-per-cell scale.
+      const banner = planTileArtRect(tile(), ts, undefined, 119, 143, 'flat', 80, 1, 400, 300);
+      expect(banner.drawWidth).toBeCloseTo(119 * 160 / 402, 3);
+      expect(banner.drawHeight).toBeCloseTo(143 * 160 / 402, 3);
+      // The tileset's art scale moves the pack's other art with the family.
+      const scaled = planTileArtRect(tile(), { ...ts, artScale: 1.1 }, undefined, 119, 143, 'flat', 80, 1, 400, 300);
+      expect(scaled.drawWidth).toBeCloseTo(banner.drawWidth * 1.1, 3);
+      // A taller hex variant keeps the family's padding under its face, so the
+      // face seats on the cell center instead of the image center.
+      const unit = 160 / 402;
+      const faceToBottom = 691 - 120 - (402 * SQRT3 / 2) / 2;
+      const tall = planTileArtRect(tile(), ts, { hexArt: 'flat' }, 795, 900, 'flat', 80, 1, 400, 300);
+      expect(tall.drawY + tall.drawHeight).toBeCloseTo(300 + faceToBottom * unit, 3);
     });
   });
 });

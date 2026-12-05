@@ -70,7 +70,7 @@ function LadderSection(): VNode | null {
     }
     const next = Math.max(MIN_CELL_PX_FLOOR, n);
     input.value = String(next);
-    setClampHint(next !== n ? `Minimum cell size cannot go below ${MIN_CELL_PX_FLOOR} pixels, so ${n} was raised to ${next}.` : null);
+    setClampHint(next !== n ? `Minimum hex size cannot go below ${MIN_CELL_PX_FLOOR} pixels, so ${n} was raised to ${next}.` : null);
     setLadderConfig({ minCellPx: next });
   };
 
@@ -102,9 +102,9 @@ function LadderSection(): VNode | null {
   };
 
   const toggleReason = sectionDisabled
-    ? ' (unavailable while this map has sub-maps)'
-    : depth ? ' (stays on while this map has content above level 0; remove that content to turn it off)' : '';
-  const opensAtText = ladderEnabled ? `. Opens at level ${opensAt}` : '';
+    ? ' Unavailable while this map has sub-maps.'
+    : depth ? ' Stays on while this map has content on deeper levels. Remove that content to turn it off.' : '';
+  const opensAtText = ladderEnabled ? ` At its current zoom, this map opens on level ${opensAt}.` : '';
 
   return (
     <div style={{ opacity: sectionDisabled ? 0.6 : 1 }}>
@@ -117,7 +117,7 @@ function LadderSection(): VNode | null {
       <SettingItem
         key={toggleKey}
         name="Enable detail levels"
-        description={`Lets this map add finer hexes as you zoom in${opensAtText}${toggleReason}`}
+        description={`Adds finer hexes to this map as you zoom in.${opensAtText}${toggleReason}`}
         className="mod-toggle windrose-ladder-enable"
       >
         <NativeToggle
@@ -130,8 +130,8 @@ function LadderSection(): VNode | null {
       {ladderEnabled && (
         <>
           <SettingItem
-            name="Child hexes per parent edge"
-            description={`How many child hexes each hex splits into per edge on each deeper level${mLocked && !sectionDisabled ? '. This cannot change once the map has content above level 0' : ''}`}
+            name="Subdivision per level"
+            description={`How many hexes of the next level fit across one hex. At 4, each deeper level's hexes are a quarter as wide.${mLocked && !sectionDisabled ? ' This cannot change once the map has content on deeper levels.' : ''}`}
           >
             <NativeDropdown
               value={String(effective.m)}
@@ -142,8 +142,8 @@ function LadderSection(): VNode | null {
           </SettingItem>
 
           <SettingItem
-            name="Minimum cell size"
-            description={`On-screen width in pixels at which the map steps down a level (at least ${MIN_CELL_PX_FLOOR})`}
+            name="Minimum hex size"
+            description={`As you zoom in, the map switches to the next level once that level's hexes are at least this many pixels across on screen, corner to corner. A smaller number switches sooner. The minimum is ${MIN_CELL_PX_FLOOR}.`}
           >
             <input
               type="number"
@@ -159,7 +159,7 @@ function LadderSection(): VNode | null {
 
           <SettingItem
             name="Deepest level"
-            description={`Deepest level that can be painted${deepest > 0 ? ` (at least ${deepest}, which holds content)` : ''}`}
+            description={`The last level you can zoom in to and edit. Level 0 is the base map.${deepest > 0 ? ` Cannot go below ${deepest} while that level has content.` : ''}`}
           >
             <input
               type="number"

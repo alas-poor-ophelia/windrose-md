@@ -185,7 +185,7 @@ describe('pckMetadata', () => {
 
 			expect(result.ok).toBe(false);
 			if (result.ok) return;
-			expect(result.error).toContain('does not allow third-party');
+			expect(result.error).toContain('has not allowed other mapping software');
 		});
 
 		it('accepts packs whose allow_3rd_party field is missing (pre-flag packers)', async () => {
@@ -214,7 +214,7 @@ describe('pckMetadata', () => {
 
 			expect(result.ok).toBe(false);
 			if (result.ok) return;
-			expect(result.error).toContain('No pack.json');
+			expect(result.error).toContain('has no pack.json');
 		});
 
 		it('returns error for invalid JSON', async () => {
@@ -226,7 +226,7 @@ describe('pckMetadata', () => {
 
 			expect(result.ok).toBe(false);
 			if (result.ok) return;
-			expect(result.error).toContain('Invalid JSON');
+			expect(result.error).toContain('not valid JSON');
 		});
 
 		it('handles missing optional fields gracefully', async () => {
@@ -284,13 +284,29 @@ describe('pckMetadata', () => {
 			expect(await parseDungeondraftTags(source, archive)).toBeNull();
 		});
 
-		it('returns null for invalid JSON', async () => {
+		it('reports an unreadable tags file instead of dropping it silently', async () => {
 			const source = buildPckSource([
 				{ path: 'res://packs/ABC/data/default.dungeondraft_tags', data: textBytes('broken') },
 			]);
 			const archive = await parsePck(source);
+			const tags = await parseDungeondraftTags(source, archive);
 
-			expect(await parseDungeondraftTags(source, archive)).toBeNull();
+			expect(tags?.tags).toEqual({});
+			expect(tags?.error).toMatch(/could not be read/);
+		});
+
+		it('parses Godot-style JSON with trailing commas (commas inside strings kept)', async () => {
+			const godot = '{\r\n  "tags": {\r\n    "Hex, Base": [\r\n      "textures/objects/a,].webp",\r\n' +
+				'      "textures/objects/b.webp",\r\n    ],\r\n\r\n},\r\n  "sets": { "S": ["Hex, Base",] },\r\n}';
+			const source = buildPckSource([
+				{ path: 'res://packs/ABC/data/default.dungeondraft_tags', data: textBytes(godot) },
+			]);
+			const archive = await parsePck(source);
+			const tags = await parseDungeondraftTags(source, archive);
+
+			expect(tags?.error).toBeUndefined();
+			expect(tags?.tags['Hex, Base']).toEqual(['textures/objects/a,].webp', 'textures/objects/b.webp']);
+			expect(tags?.sets).toEqual({ S: ['Hex, Base'] });
 		});
 
 		it('handles tags without sets', async () => {

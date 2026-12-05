@@ -44,20 +44,20 @@ async function runFolderDetection(app: App, rawPath: string): Promise<void> {
     }).length;
 
     const progress = scanCount > 0
-      ? new Notice(`Windrose: scanning ${scanCount} tile(s) in "${folder}"…`, 0)
+      ? new Notice(`Windrose: scanning ${scanCount} ${scanCount === 1 ? 'tile' : 'tiles'} in "${folder}"…`, 0)
       : null;
     try {
       const { metadata: next, stats } = await runImportDetectionPass(app, tiles, metadata, {
         applyRenderMode: !hasPrior,
         onScanProgress: (done, total) => {
-          progress?.setMessage(`Windrose: scanning tiles ${done}/${total}…`);
+          progress?.setMessage(`Windrose: scanning tiles, ${done} of ${total}…`);
         },
       });
       if (stats.scanned + stats.depth + stats.region + stats.spans === 0) return;
       if (!await commitTileMetadataDelta(app, metadata, next)) return;
       new Notice(
-        `Tile detection ("${folder}"): ${stats.scanned} scanned · ` +
-        `${stats.depth} tiered · ${stats.region} terrain · ${stats.spans} multi-cell`,
+        `Tile set "${folder}" scanned. Images read: ${stats.scanned}. Tiles given a stratum: ${stats.depth}. ` +
+        `Tiles set to draw as a seamless texture: ${stats.region}. Tiles given a size in cells: ${stats.spans}.`,
       );
     } finally {
       progress?.hide();

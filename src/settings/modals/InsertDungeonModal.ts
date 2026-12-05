@@ -249,7 +249,7 @@ class InsertDungeonModal extends Modal {
       this.close();
     } catch (err: unknown) {
       console.error('[Windrose] Dungeon generation failed:', err);
-      new Notice('Failed to generate dungeon: ' + (err as Error).message);
+      new Notice('Could not generate the dungeon: ' + (err as Error).message);
     }
   }
 
@@ -300,11 +300,11 @@ class InsertDungeonModal extends Modal {
 
     new Setting(contentEl)
       .setName('Map name')
-      .setDesc('A display name for this dungeon map (can be left blank)')
+      .setDesc('Optional. The name of the new map.')
       .addText(text => {
         this.nameInput = text;
         text
-          .setPlaceholder('E.g., goblin cave level 1')
+          .setPlaceholder('Goblin cave, level 1')
           .onChange((value: string) => {
             this.mapName = value;
           });
@@ -314,17 +314,17 @@ class InsertDungeonModal extends Modal {
     const styleContainer = contentEl.createDiv({ cls: 'windrose-dungeon-style-selection' });
     styleContainer.createDiv({ text: 'Style', cls: 'setting-item-name' });
     styleContainer.createDiv({
-      text: 'Choose the architectural style of the dungeon',
+      text: 'Sets the room shapes, corridors, doors, and water, plus the floor, wall, and water colors. Choosing a style resets the layout sliders in the advanced options.',
       cls: 'setting-item-description'
     });
 
     const styleRow = styleContainer.createDiv({ cls: 'windrose-dungeon-style-buttons' });
 
     const styleInfo: Record<DungeonStyleName, { label: string; desc: string }> = {
-      classic: { label: 'Classic', desc: 'Balanced mix of rooms and corridors' },
-      cavern: { label: 'Cavern', desc: 'Natural caves with organic passages' },
-      fortress: { label: 'Fortress', desc: 'Military structure, wide corridors' },
-      crypt: { label: 'Crypt', desc: 'Tight passages, hidden chambers' }
+      classic: { label: 'Classic', desc: 'A mix of rectangular and round rooms, with doors on most entrances' },
+      cavern: { label: 'Cavern', desc: 'Round caves joined by winding passages, with no doors and more water' },
+      fortress: { label: 'Fortress', desc: 'Rectangular rooms, wide corridors, and a door on almost every entrance' },
+      crypt: { label: 'Crypt', desc: 'Small rooms, narrow corridors, and more secret doors' }
     };
 
     const styleButtons: Record<string, HTMLButtonElement> = {};
@@ -359,16 +359,16 @@ class InsertDungeonModal extends Modal {
     const sizeContainer = contentEl.createDiv({ cls: 'windrose-dungeon-size-selection' });
     sizeContainer.createDiv({ text: 'Dungeon size', cls: 'setting-item-name' });
     sizeContainer.createDiv({
-      text: 'Choose the overall size of the generated dungeon',
+      text: 'Sets how many rooms the dungeon has and how large an area it covers.',
       cls: 'setting-item-description'
     });
 
     const buttonRow = sizeContainer.createDiv({ cls: 'windrose-dungeon-size-buttons' });
 
     const presetInfo: Record<DungeonSize, { label: string; desc: string }> = {
-      small: { label: 'Small', desc: '3-5 rooms, tight layout' },
-      medium: { label: 'Medium', desc: '8-12 rooms, multiple paths' },
-      large: { label: 'Large', desc: '10-15 rooms, grand scale' }
+      small: { label: 'Small', desc: '3 to 5 rooms in an area of 20 by 20 cells' },
+      medium: { label: 'Medium', desc: '8 to 12 rooms in an area of 40 by 40 cells' },
+      large: { label: 'Large', desc: '10 to 15 rooms in an area of 60 by 60 cells' }
     };
 
     const buttons: Record<string, HTMLButtonElement> = {};
@@ -392,9 +392,9 @@ class InsertDungeonModal extends Modal {
     }
 
     const distContainer = contentEl.createDiv({ cls: 'windrose-dungeon-size-selection' });
-    distContainer.createDiv({ text: 'Distance measurement', cls: 'setting-item-name' });
+    distContainer.createDiv({ text: 'Map scale', cls: 'setting-item-name' });
     distContainer.createDiv({
-      text: 'Set the scale for distance measurement on this map',
+      text: 'The distance one cell covers. The measure tool uses it.',
       cls: 'setting-item-description'
     });
 
@@ -409,7 +409,7 @@ class InsertDungeonModal extends Modal {
       this.distancePerCell = parseInt((e.target as HTMLInputElement).value) || 5;
     });
 
-    distRow.createSpan({ text: 'Per cell, unit:' });
+    distRow.createSpan({ text: 'per cell. Unit:' });
 
     const unitInput = distRow.createEl('input', {
       type: 'text',
@@ -464,17 +464,17 @@ class InsertDungeonModal extends Modal {
 
     const pct = (v: number): string => `${Math.round(v * 100)}%`;
     const biasLabel = (v: number): string => {
-      if (v < -0.3) return 'Compact';
-      if (v > 0.3) return 'Spacious';
+      if (v < -0.3) return 'Smaller';
+      if (v > 0.3) return 'Larger';
       return 'Normal';
     };
 
     createSlider(advancedContent, 'Circular rooms', 'circleChance', 0, 1, 0.05, 0.3, pct);
-    createSlider(advancedContent, 'Extra connections', 'loopChance', 0, 0.5, 0.05, 0.15, pct);
+    createSlider(advancedContent, 'Extra corridors', 'loopChance', 0, 0.5, 0.05, 0.15, pct);
     createSlider(advancedContent, 'Door frequency', 'doorChance', 0, 1, 0.05, 0.7, pct);
     createSlider(advancedContent, 'Secret doors', 'secretDoorChance', 0, 1, 0.05, 0.05, pct);
     createSlider(advancedContent, 'Wide corridors', 'wideCorridorChance', 0, 1, 0.05, 0.25, pct);
-    createSlider(advancedContent, 'Room size bias', 'roomSizeBias', -1, 1, 0.1, 0, biasLabel);
+    createSlider(advancedContent, 'Room size', 'roomSizeBias', -1, 1, 0.1, 0, biasLabel);
 
     const corridorRow = advancedContent.createDiv({ cls: 'windrose-dungeon-slider-row' });
     corridorRow.createEl('label', { text: 'Corridor style' });
@@ -482,7 +482,7 @@ class InsertDungeonModal extends Modal {
 
     const corridorSelect = corridorToggleContainer.createEl('select', { cls: 'windrose-dungeon-select' });
     corridorSelect.createEl('option', { value: 'straight', text: 'Straight' });
-    corridorSelect.createEl('option', { value: 'organic', text: 'Organic' });
+    corridorSelect.createEl('option', { value: 'organic', text: 'Winding' });
     corridorSelect.createEl('option', { value: 'diagonal', text: 'Diagonal' });
     corridorSelect.value = 'straight';
     this.corridorSelect = corridorSelect;
@@ -498,7 +498,7 @@ class InsertDungeonModal extends Modal {
     advancedContent.createDiv({ cls: 'windrose-dungeon-section-header', text: 'Environment' });
 
     const waterLabel = (v: number): string => v === 0 ? 'None' : `${Math.round(v * 100)}%`;
-    createSlider(advancedContent, 'Water features', 'waterChance', 0, 0.5, 0.05, 0.15, waterLabel);
+    createSlider(advancedContent, 'Rooms with water', 'waterChance', 0, 0.5, 0.05, 0.15, waterLabel);
 
     advancedContent.createDiv({ cls: 'windrose-dungeon-section-header', text: 'Object placement' });
 
@@ -506,7 +506,7 @@ class InsertDungeonModal extends Modal {
     createSlider(advancedContent, 'Object density', 'objectDensity', 0.5, 2, 0.1, 1.0, densityLabel);
 
     const templateRow = advancedContent.createDiv({ cls: 'windrose-dungeon-slider-row' });
-    templateRow.createEl('label', { text: 'Room templates' });
+    templateRow.createEl('label', { text: 'Themed rooms' });
     const templateToggleContainer = templateRow.createDiv({ cls: 'windrose-dungeon-toggle-container' });
     const templateCheckbox = templateToggleContainer.createEl('input', {
       type: 'checkbox',
@@ -523,19 +523,19 @@ class InsertDungeonModal extends Modal {
     });
     advancedContent.createDiv({
       cls: 'windrose-checkbox-hint',
-      text: 'Generates themed rooms (library, shrine, barracks) with appropriate objects'
+      text: 'Furnishes some larger rooms as a library, storage room, shrine, barracks, treasury, or guard room.'
     });
 
-    advancedContent.createDiv({ cls: 'windrose-dungeon-subsection', text: 'Room categories' });
-    createSlider(advancedContent, 'Monsters', 'monsterWeight', 0, 1, 0.05, 0.33, pct);
+    advancedContent.createDiv({ cls: 'windrose-dungeon-subsection', text: 'Room contents' });
+    createSlider(advancedContent, 'Monster rooms', 'monsterWeight', 0, 1, 0.05, 0.33, pct);
     createSlider(advancedContent, 'Empty rooms', 'emptyWeight', 0, 1, 0.05, 0.33, pct);
-    createSlider(advancedContent, 'Features', 'featureWeight', 0, 1, 0.05, 0.17, pct);
-    createSlider(advancedContent, 'Traps', 'trapWeight', 0, 1, 0.05, 0.17, pct);
+    createSlider(advancedContent, 'Furnished rooms', 'featureWeight', 0, 1, 0.05, 0.17, pct);
+    createSlider(advancedContent, 'Trapped rooms', 'trapWeight', 0, 1, 0.05, 0.17, pct);
 
-    advancedContent.createDiv({ cls: 'windrose-dungeon-section-header', text: 'Solo play' });
+    advancedContent.createDiv({ cls: 'windrose-dungeon-section-header', text: 'Fog of war' });
 
     const fogRow = advancedContent.createDiv({ cls: 'windrose-dungeon-slider-row' });
-    fogRow.createEl('label', { text: 'Auto-fog dungeon' });
+    fogRow.createEl('label', { text: 'Start covered in fog' });
     const fogToggleContainer = fogRow.createDiv({ cls: 'windrose-dungeon-toggle-container' });
     const fogCheckbox = fogToggleContainer.createEl('input', {
       type: 'checkbox',
@@ -552,7 +552,7 @@ class InsertDungeonModal extends Modal {
     });
     advancedContent.createDiv({
       cls: 'windrose-checkbox-hint',
-      text: 'Cover dungeon with fog, revealing only the entrance room'
+      text: 'Covers the new dungeon in fog of war, except the entrance room. Useful when you explore it yourself.'
     });
 
     const buttonContainer = contentEl.createDiv({ cls: 'windrose-modal-buttons' });

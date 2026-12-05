@@ -1,9 +1,16 @@
 import type { App } from 'obsidian';
 import { Platform } from 'obsidian';
 import { readTileBlob, readTileThumbBlob } from './tileBytes';
+import { getTileMetadataForRender } from '../persistence/tileMetadata';
 
 const THUMB_SIZE = 64;
 const SCAN_SIZE = 128;
+// Art at least this elongated (wall/path strips: a 3000x112 wall) is shown as
+// a crop, not shrunk whole: the whole strip fitted into a square cell is a
+// one-pixel hairline, and every strip looks the same.
+const STRIP_ASPECT = 4;
+// The crop's long side, in multiples of the strip's short side.
+const STRIP_CROP_ASPECT = 2;
 // Images decoded at once per batch. Each full-size decode is a full bitmap
 // (a 795x691 tile is ~2.2 MB), so mobile keeps the batch small: 20 at once
 // pushed an iPad over its memory limit on a 441-tile set.
@@ -144,7 +151,11 @@ async function loadSourceImage(app: App, vaultPath: string): Promise<{ img: Imag
     const thumb = await readTileThumbBlob(app, vaultPath);
     if (thumb != null) {
       try {
-        return { img: await createImageBitmap(thumb), cropped: true };
+        const img = await createImageBitmap(thumb);
+        // A strip's stored thumb is the whole strip at <= 64 px (a 64x2
+        // hairline): too little to crop from, so decode the full art instead.
+        if (!isLineStrip(vaultPath) || !isStripShape(img.width, img.height)) return { img, cropped: true };
+        img.close();
       } catch {
         // A thumb that will not decode: fall through to the full image.
       }
@@ -208,8 +219,35 @@ function scanBounds(img: ImageBitmap): { x: number; y: number; w: number; h: num
   return { x: bx, y: by, w: bx2 - bx, h: by2 - by };
 }
 
+/** Wall and path strips (Dungeondraft walls/paths): long objects such as a
+ *  bowsprit are shown whole. */
+function isLineStrip(vaultPath: string): boolean {
+  const src = getTileMetadataForRender()[vaultPath]?.ddSourceType;
+  return src === 'walls' || src === 'paths';
+}
+
+function isStripShape(w: number, h: number): boolean {
+  return w > 0 && h > 0 && Math.max(w, h) >= STRIP_ASPECT * Math.min(w, h);
+}
+
+/**
+ * The part of the content bounds a thumbnail or preview shows. Strip-shaped
+ * art (wall/path strips) gets a centered crop STRIP_CROP_ASPECT times its
+ * short side long, so the texture fills the cell's width and stays readable;
+ * anything else is shown whole.
+ */
+function stripThumbCrop(b: { x: number; y: number; w: number; h: number }, vaultPath: string): { x: number; y: number; w: number; h: number } {
+  if (!isLineStrip(vaultPath) || !isStripShape(b.w, b.h)) return b;
+  if (b.w >= b.h) {
+    const w = Math.min(b.w, b.h * STRIP_CROP_ASPECT);
+    return { x: b.x + Math.floor((b.w - w) / 2), y: b.y, w, h: b.h };
+  }
+  const h = Math.min(b.h, b.w * STRIP_CROP_ASPECT);
+  return { x: b.x, y: b.y + Math.floor((b.h - h) / 2), w: b.w, h };
+}
+
 function renderThumbnail(path: string, img: ImageBitmap, cropped = false): void {
-  const bounds = cropped ? { x: 0, y: 0, w: img.width, h: img.height } : scanBounds(img);
+  const bounds = stripThumbCrop(cropped ? { x: 0, y: 0, w: img.width, h: img.height } : scanBounds(img), path);
   // willReadFrequently: toDataURL below reads this canvas back every call.
   const ctx = scratchCanvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) {
@@ -245,4 +283,4 @@ function clearAll(): void {
   processing = false;
 }
 
-export { getThumbnailCacheStats, subscribe, getUrl, request, requestBatch, clearAll, scanBounds as computeAlphaBounds, THUMB_SIZE };
+export { getThumbnailCacheStats, subscribe, getUrl, request, requestBatch, clearAll, scanBounds as computeAlphaBounds, stripThumbCrop, THUMB_SIZE };

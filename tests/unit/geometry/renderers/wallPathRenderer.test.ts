@@ -57,8 +57,9 @@ describe('miterClipPoly', () => {
     const [[xs0], [xeTop, yTop], [xeBot, yBot], [xs1]] = poly!;
     expect(yTop).toBe(-halfW);
     expect(yBot).toBe(halfW);
-    expect(xeTop).toBeCloseTo(segLen + halfW);  // outer side keeps the corner
-    expect(xeBot).toBeCloseTo(segLen - halfW);  // inner side yields the wedge
+    // Seam sits `overlap` past the bisector so neighbours overlap (no AA hairline).
+    expect(xeTop).toBeCloseTo(segLen + halfW + overlap);  // outer side keeps the corner
+    expect(xeBot).toBeCloseTo(segLen - halfW + overlap);  // inner side yields the wedge
     // Unclipped start edge sits before the drawn rect (x=0).
     expect(xs0).toBeLessThan(0);
     expect(xs1).toBeLessThan(0);
@@ -68,8 +69,8 @@ describe('miterClipPoly', () => {
     // turnIn = +45°: seam offset at y is y·tan(22.5°).
     const k = Math.tan(Math.PI / 8);
     const poly = miterClipPoly(Math.PI / 4, 0, segLen, halfW, overlap)!;
-    expect(poly[0][0]).toBeCloseTo(-halfW * k); // top (y=-halfW)
-    expect(poly[3][0]).toBeCloseTo(halfW * k);  // bottom (y=+halfW)
+    expect(poly[0][0]).toBeCloseTo(-halfW * k - overlap); // top (y=-halfW)
+    expect(poly[3][0]).toBeCloseTo(halfW * k - overlap);  // bottom (y=+halfW)
     // Unclipped end edge extends past segLen + overlap.
     expect(poly[1][0]).toBeGreaterThan(segLen + overlap);
   });
@@ -77,15 +78,15 @@ describe('miterClipPoly', () => {
   it('clamps near-U-turn seams to the miter limit (bevel fallback)', () => {
     const poly = miterClipPoly(0, Math.PI * 0.98, segLen, halfW, overlap)!;
     const maxOff = MITER_LIMIT * halfW;
-    expect(Math.abs(poly[1][0] - segLen)).toBeLessThanOrEqual(maxOff + 1e-9);
-    expect(Math.abs(poly[2][0] - segLen)).toBeLessThanOrEqual(maxOff + 1e-9);
+    expect(Math.abs(poly[1][0] - segLen)).toBeLessThanOrEqual(maxOff + overlap + 1e-9);
+    expect(Math.abs(poly[2][0] - segLen)).toBeLessThanOrEqual(maxOff + overlap + 1e-9);
   });
 
   it('mirrors the seam for a negative (left) turn', () => {
     // Left turn swaps which side keeps the corner vs. a right turn.
     const left = miterClipPoly(0, -Math.PI / 2, segLen, halfW, overlap)!;
-    expect(left[1][0]).toBeCloseTo(segLen - halfW);
-    expect(left[2][0]).toBeCloseTo(segLen + halfW);
+    expect(left[1][0]).toBeCloseTo(segLen - halfW + overlap);
+    expect(left[2][0]).toBeCloseTo(segLen + halfW + overlap);
   });
 });
 
@@ -523,6 +524,42 @@ describe('renderWallPaths — gap rendering', () => {
       expect(fl[i][0]).toBeCloseTo(un[i][0]);
       expect(fl[i][1]).toBeCloseTo(un[i][1]);
     }
+  });
+});
+
+describe('renderWallPaths — joint fill', () => {
+  // Strip dest x-intervals per segment frame (unflipped: args[5], width args[7]).
+  const intervalsPerSegment = (ops: DrawOp[]): Array<Array<[number, number]>> => {
+    const segs: Array<Array<[number, number]>> = [];
+    for (const o of ops) {
+      if (o.m === 'rotate') segs.push([]);
+      if (o.m === 'drawImage' && o.args[0] === STRIP_IMG) {
+        const x = o.args[5] as number;
+        segs[segs.length - 1].push([x, x + (o.args[7] as number)]);
+      }
+    }
+    return segs.filter(s => s.length > 0); // cap draws rotate too
+  };
+
+  it('runs the texture past a 90° bend to the outer miter point on both segments', () => {
+    // halfW = 32 px * 50/256 / 2 = 3.125 world; a 90° bend's outer miter point
+    // sits halfW past each segment's end/start.
+    const halfW = (32 * 50 / 256) / 2;
+    const wall = stripWall({ vertices: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }] });
+    const [a, b] = intervalsPerSegment(renderOne(wall));
+    expect(Math.max(...a.map(i => i[1]))).toBeGreaterThanOrEqual(100 + halfW);
+    expect(Math.min(...b.map(i => i[0]))).toBeLessThanOrEqual(-halfW);
+    // Open termini are not extended (caps attach there).
+    expect(Math.min(...a.map(i => i[0]))).toBeCloseTo(0);
+    expect(Math.max(...b.map(i => i[1]))).toBeLessThanOrEqual(100 + 0.5 + 1e-6);
+  });
+
+  it('extends every sub-piece of a bowed wall across its small joint turns (no outer-half seams)', () => {
+    const wall = stripWall({ widthScale: 3, vertices: [{ x: 0, y: 0, arc: [100, 120] }, { x: 200, y: 0 }] });
+    const segs = intervalsPerSegment(renderOne(wall));
+    expect(segs.length).toBeGreaterThan(4);
+    // Interior sub-pieces start before 0 (back across the previous joint).
+    for (const s of segs.slice(1)) expect(Math.min(...s.map(i => i[0]))).toBeLessThan(-0.5);
   });
 });
 

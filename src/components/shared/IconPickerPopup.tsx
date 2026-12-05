@@ -123,7 +123,7 @@ const IconPickerPopup = ({
       <input
         type="text"
         className="windrose-icon-picker-search"
-        placeholder="Search icons, or type a symbol…"
+        placeholder="Search icons, or type a symbol"
         value={query}
         onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
       />
@@ -133,7 +133,7 @@ const IconPickerPopup = ({
           className="windrose-icon-picker-symbol"
           onClick={() => onIconSelect(trimmedQuery)}
         >
-          Use “{trimmedQuery}” as symbol
+          Use "{trimmedQuery}" as symbol
         </button>
       )}
 

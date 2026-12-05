@@ -22,8 +22,8 @@ interface StaleMapConflictPanelProps {
 const StaleMapConflictPanel = ({ onReload }: StaleMapConflictPanelProps): VNode => {
   return (
     <div className="windrose-loading">
-      <p>This map was changed in another pane or window.</p>
-      <p>Reload to continue editing here — unsaved changes in this view will be lost.</p>
+      <p>This map was changed in another pane or window, so this pane can no longer save its own changes.</p>
+      <p>Reload to continue editing here. Reloading discards the changes in this pane that were not saved.</p>
       <p>
         <button className="mod-cta" onClick={onReload}>
           Reload map

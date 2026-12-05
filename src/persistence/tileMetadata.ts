@@ -264,9 +264,9 @@ function notifyCorruptedMetadataFile(): void {
   if (now - lastCorruptionNoticeAt < CORRUPTION_NOTICE_INTERVAL_MS) return;
   lastCorruptionNoticeAt = now;
   new Notice(
-    `Windrose: tile metadata file is corrupted and metadata saves are paused to protect your data.\n\n` +
+    `Windrose: the tile details file is damaged, so changes to tile details (tags, strata, and sizes) are not being saved. This protects what is still in the file.\n\n` +
     `File: ${METADATA_FILE}\n\n` +
-    `Inspect or restore the file manually; saving resumes once it parses again.`,
+    `Repair the file or restore it from a backup. Saving resumes once the file is valid JSON again.`,
     15_000
   );
 }

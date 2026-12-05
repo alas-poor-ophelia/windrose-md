@@ -66,7 +66,7 @@ describe('LadderLevelOverlay', () => {
     expect(chips[1].getAttribute('aria-current')).toBe('true');
     expect(chips[0].getAttribute('aria-label')).toBe('Zoom to level 0');
     expect(chips[0].tagName).toBe('BUTTON');
-    expect((root as HTMLElement).querySelector('.windrose-ladder-readout')?.textContent).toBe('level: L1');
+    expect((root as HTMLElement).querySelector('.windrose-ladder-readout')?.textContent).toBe('Level 1');
   });
 
   it('lock button has a fixed label and aria-pressed, and toggles the lock', () => {
@@ -84,7 +84,7 @@ describe('LadderLevelOverlay', () => {
     const chips = [...el.querySelectorAll('.windrose-ladder-chip')];
     expect(chips[0].classList.contains('is-locked')).toBe(true);
     expect(el.querySelector('.windrose-ladder-lock')?.getAttribute('aria-pressed')).toBe('true');
-    expect(el.querySelector('.windrose-ladder-readout-edit')?.textContent).toBe('edit: L0');
+    expect(el.querySelector('.windrose-ladder-readout-edit')?.textContent).toBe('Editing level 0');
   });
 
   it('no re-render on a live tick without a crossing', () => {

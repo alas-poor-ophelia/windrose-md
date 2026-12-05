@@ -92,9 +92,9 @@ const useTerrainSampling = (
     return sampleSegmentTerrain(a, b, context, previousTerrainId, cellMapsFor(context));
   }, [context, cellMapsFor]);
 
-  const sampleRoute = useCallback((points: readonly Point[], firstSegmentTerrainId: string | null): (string | null)[] => {
+  const sampleRoute = useCallback((points: readonly Point[]): (string | null)[] => {
     if (context == null) return [];
-    return sampleRouteTerrains(points, context, firstSegmentTerrainId);
+    return sampleRouteTerrains(points, context);
   }, [context]);
 
   return { available: context != null, sampleSegment, sampleRoute };

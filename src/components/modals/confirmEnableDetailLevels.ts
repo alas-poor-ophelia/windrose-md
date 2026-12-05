@@ -14,14 +14,14 @@ import { ConfirmModal } from '../../settings/modals/ConfirmModal';
 const ENABLE_DETAIL_LEVELS_TITLE = 'Enable detail levels?';
 const ENABLE_DETAIL_LEVELS_MESSAGE =
   'Every device that opens this vault must run Windrose 2.5.0 or later. ' +
-  'Older versions discard a map\'s detail levels when they save it. Continue?';
+  'An older version deletes a map\'s detail levels when it saves the map.';
 
 /** Resolves true on Enable, false on Cancel or dismiss. */
 function confirmEnableDetailLevels(app: App): Promise<boolean> {
   return new ConfirmModal(app, {
     title: ENABLE_DETAIL_LEVELS_TITLE,
     message: ENABLE_DETAIL_LEVELS_MESSAGE,
-    confirmText: 'Enable',
+    confirmText: 'Enable detail levels',
     cancelText: 'Cancel'
   }).openAndGetValue();
 }

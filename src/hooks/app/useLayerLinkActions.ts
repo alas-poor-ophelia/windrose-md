@@ -37,7 +37,7 @@ function useSubHexLink({ notePath, mapId, subHexPath, mapData, geometry }: SubHe
       x = hc.q;
       y = hc.r;
     }
-    copyDeepLinkToClipboard(mapData.name ?? 'Sub-hex view', notePath, mapId, x, y, zoom, layerId, subHexPath);
+    copyDeepLinkToClipboard(mapData.name ?? 'Sub-map view', notePath, mapId, x, y, zoom, layerId, subHexPath);
   }, [notePath, mapId, subHexPath, mapData, geometry]);
 }
 

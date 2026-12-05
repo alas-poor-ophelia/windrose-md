@@ -39,11 +39,11 @@ class ImportModal extends Modal {
     contentEl.empty();
     contentEl.addClass('windrose-import-modal');
 
-    const mapTypeLabel = this.mapType === 'hex' ? 'Hex' : 'Grid';
-    contentEl.createEl('h2', { text: `Import ${mapTypeLabel} Object Customizations` });
+    const mapTypeLabel = this.mapType === 'hex' ? 'hex' : 'grid';
+    contentEl.createEl('h2', { text: `Import objects for ${mapTypeLabel} maps` });
 
     contentEl.createEl('p', {
-      text: `Select a Windrose MD object export file (.json) to import into ${mapTypeLabel} maps.`,
+      text: `Choose a Windrose object export file (.json). Its objects are imported for ${mapTypeLabel} maps.`,
       cls: 'setting-item-description'
     });
 
@@ -76,7 +76,7 @@ class ImportModal extends Modal {
         if (data.windroseMD_objectExport !== true) {
           previewArea.empty();
           previewArea.createEl('p', {
-            text: 'This file is not a valid object export.',
+            text: 'This file is not an object export file.',
             cls: 'windrose-import-error'
           });
           previewArea.show();
@@ -99,10 +99,10 @@ class ImportModal extends Modal {
 
         // Show original map type if present
         if (data.mapType != null && data.mapType !== '') {
-          const sourceType = data.mapType === 'hex' ? 'Hex' : 'Grid';
+          const sourceType = data.mapType === 'hex' ? 'hex' : 'grid';
           if (data.mapType !== this.mapType) {
             previewArea.createEl('p', {
-              text: `Note: This was exported from ${sourceType} maps but will be imported to ${mapTypeLabel} maps.`,
+              text: `This file was exported from ${sourceType} maps. Its objects will be imported for ${mapTypeLabel} maps.`,
               cls: 'windrose-import-note'
             });
           }
@@ -113,13 +113,13 @@ class ImportModal extends Modal {
         const customCatCount = data.customCategories?.length ?? 0;
 
         if (overrideCount > 0) {
-          previewArea.createEl('p', { text: `• ${overrideCount} built-in modification(s)` });
+          previewArea.createEl('p', { text: `• ${overrideCount} changed built-in ${overrideCount === 1 ? 'object' : 'objects'}` });
         }
         if (customObjCount > 0) {
-          previewArea.createEl('p', { text: `• ${customObjCount} custom object(s)` });
+          previewArea.createEl('p', { text: `• ${customObjCount} custom ${customObjCount === 1 ? 'object' : 'objects'}` });
         }
         if (customCatCount > 0) {
-          previewArea.createEl('p', { text: `• ${customCatCount} custom category(ies)` });
+          previewArea.createEl('p', { text: `• ${customCatCount} custom ${customCatCount === 1 ? 'category' : 'categories'}` });
         }
 
         previewArea.show();
@@ -128,10 +128,10 @@ class ImportModal extends Modal {
         optionsArea.empty();
         new Setting(optionsArea)
           .setName('Import mode')
-          .setDesc('How to handle existing customizations')
+          .setDesc('Merge keeps your current custom objects, custom categories, and changes to built-in objects, and adds the ones in the file. Where both have the same item, the one in the file replaces yours. Replace removes yours for this map type first.')
           .addDropdown(dropdown => dropdown
-            .addOption('merge', 'Merge (keep existing, add new)')
-            .addOption('replace', 'Replace (remove existing first)')
+            .addOption('merge', 'Merge with current objects')
+            .addOption('replace', 'Replace current objects')
             .setValue(mergeMode)
             .onChange((v: string) => { mergeMode = v; }));
 
@@ -140,7 +140,7 @@ class ImportModal extends Modal {
       } catch (err: unknown) {
         previewArea.empty();
         previewArea.createEl('p', {
-          text: `Error reading file: ${(err as Error).message}`,
+          text: `Could not read the file: ${(err as Error).message}`,
           cls: 'windrose-import-error'
         });
         previewArea.show();
@@ -158,7 +158,7 @@ class ImportModal extends Modal {
     const importBtn = buttonContainer.createEl('button', { text: 'Import', cls: 'mod-cta' });
     importBtn.onclick = async () => {
       if (!this.importData) {
-        new Notice('Please select a valid export file first.');
+        new Notice('Choose an object export file first.');
         return;
       }
 

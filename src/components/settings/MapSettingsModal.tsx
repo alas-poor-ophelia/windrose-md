@@ -119,8 +119,8 @@ function MapSettingsModalContent(): VNode | null {
           h(HexGridContext.Provider, { value: hexGridCtx }, children as ComponentChildren))));
 
   const modalTitle = isInSubHex === true && subMapName != null && subMapName !== ''
-    ? `Map Settings \u2014 ${subMapName}`
-    : 'Map Settings';
+    ? `Map settings: ${subMapName}`
+    : 'Map settings';
 
   return (
     <NativeModalPortal

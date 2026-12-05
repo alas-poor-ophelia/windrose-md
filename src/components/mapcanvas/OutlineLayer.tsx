@@ -182,11 +182,11 @@ const OutlineLayer = ({
 
   const showClearAllConfirm = useCallback((count: number) => {
     const modal = new Modal(app);
-    modal.titleEl.setText('Clear all outlines');
+    modal.titleEl.setText('Delete all outlines');
 
     const content = modal.contentEl;
     content.createEl('p', {
-      text: `This will permanently delete ${count} outline${count !== 1 ? 's' : ''}. This cannot be undone.`
+      text: `Delete ${count} ${count === 1 ? 'outline' : 'outlines'} from this map? You can undo this.`
     });
 
     const buttonRow = content.createDiv({ cls: 'modal-button-container' });
@@ -195,7 +195,7 @@ const OutlineLayer = ({
     cancelBtn.addEventListener('click', () => modal.close());
 
     const deleteBtn = buttonRow.createEl('button', {
-      text: 'Delete all',
+      text: 'Delete all outlines',
       cls: 'mod-warning'
     });
     deleteBtn.addEventListener('click', () => {
@@ -273,7 +273,7 @@ const OutlineLayer = ({
       const outlineRef = hitOutline;
 
       menu.addItem((item: MenuItem) => {
-        item.setTitle(outlineRef.visible ? 'Hide Outline' : 'Show Outline');
+        item.setTitle(outlineRef.visible ? 'Hide outline' : 'Show outline');
         item.setIcon(outlineRef.visible ? 'lucide-eye-off' : 'lucide-eye');
         item.onClick(() => updateOutline(outlineRef.id, { visible: !outlineRef.visible }));
       });
@@ -487,7 +487,7 @@ const OutlineLayer = ({
       {isOutlineTool && drawingVertices.length > 0 && (
         <div className="windrose-floating-bar">
           <span className="windrose-floating-bar-label">
-            {drawingVertices.length} {drawingVertices.length === 1 ? 'vertex' : 'vertices'} — click the first vertex or double-click to close
+            {drawingVertices.length} {drawingVertices.length === 1 ? 'point' : 'points'}. Click the first point or double-click to close the outline.
           </span>
           <button onClick={cancelDrawing} className="windrose-floating-bar-btn">
             Cancel
@@ -521,10 +521,10 @@ const OutlineLayer = ({
           {/* Fill toggle */}
           <button
             onClick={() => setOutlineSettings({ filled: !outlineSettings.filled })}
-            ref={tooltipRef(outlineSettings.filled ? 'Filled' : 'Stroke only')}
+            ref={tooltipRef(outlineSettings.filled ? 'Remove fill' : 'Add fill')}
             className={btnClass(outlineSettings.filled)}
           >
-            {outlineSettings.filled ? 'Filled' : 'No Fill'}
+            {outlineSettings.filled ? 'Filled' : 'No fill'}
           </button>
 
           {outlineSettings.filled && (
@@ -544,14 +544,14 @@ const OutlineLayer = ({
           {/* Snap mode */}
           <button
             onClick={() => setOutlineSettings({ snapMode: outlineSettings.snapMode === 'straight' ? 'hex' : 'straight' })}
-            ref={tooltipRef(outlineSettings.snapMode === 'straight' ? 'Straight lines' : 'Snap to hex edges')}
+            ref={tooltipRef(outlineSettings.snapMode === 'straight' ? 'Follow hex edges' : 'Use straight lines')}
             className={btnClass(outlineSettings.snapMode === 'hex')}
           >
-            {outlineSettings.snapMode === 'straight' ? 'Straight' : 'Hex Snap'}
+            {outlineSettings.snapMode === 'straight' ? 'Straight' : 'Hex snap'}
           </button>
 
           <span className="windrose-floating-bar-label-faint">
-            Click to place vertices
+            Click to place points
           </span>
 
           {mapData?.outlines && mapData.outlines.length > 0 && (
@@ -562,7 +562,7 @@ const OutlineLayer = ({
                 className="windrose-floating-bar-btn is-danger"
                 ref={tooltipRef('Delete all outlines')}
               >
-                Clear All ({mapData.outlines.length})
+                Delete all ({mapData.outlines.length})
               </button>
             </>
           )}
@@ -601,10 +601,10 @@ const OutlineLayer = ({
             {/* Fill toggle */}
             <button
               onClick={() => updateOutline(outline.id, { filled: !outline.filled })}
-              ref={tooltipRef(outline.filled ? 'Filled' : 'Stroke only')}
+              ref={tooltipRef(outline.filled ? 'Remove fill' : 'Add fill')}
               className={btnClass(outline.filled)}
             >
-              {outline.filled ? 'Filled' : 'No Fill'}
+              {outline.filled ? 'Filled' : 'No fill'}
             </button>
 
             {outline.filled && (
@@ -624,10 +624,10 @@ const OutlineLayer = ({
             {/* Snap mode */}
             <button
               onClick={() => updateOutline(outline.id, { snapMode: outline.snapMode === 'straight' ? 'hex' : 'straight' })}
-              ref={tooltipRef(outline.snapMode === 'straight' ? 'Straight lines' : 'Snap to hex edges')}
+              ref={tooltipRef(outline.snapMode === 'straight' ? 'Follow hex edges' : 'Use straight lines')}
               className={btnClass(outline.snapMode === 'hex')}
             >
-              {outline.snapMode === 'straight' ? 'Straight' : 'Hex Snap'}
+              {outline.snapMode === 'straight' ? 'Straight' : 'Hex snap'}
             </button>
 
             <span className="windrose-floating-bar-separator">|</span>

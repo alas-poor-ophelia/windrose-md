@@ -59,7 +59,7 @@ const FogOfWarToolbar = ({
       <button
         className={`windrose-fow-tool-btn ${!fogOfWarState.enabled ? 'disabled' : ''}`}
         onClick={onFogVisibilityToggle}
-        ref={tooltipRef(fogOfWarState.enabled ? "Hide fog overlay" : "Show fog overlay")}
+        ref={tooltipRef(fogOfWarState.enabled ? "Hide fog" : "Show fog")}
         disabled={!fogOfWarState.initialized}
       >
         <Icon icon={fogOfWarState.enabled ? "lucide-eye" : "lucide-eye-off"} />
@@ -70,7 +70,7 @@ const FogOfWarToolbar = ({
       <button
         className={`windrose-fow-tool-btn ${fogOfWarState.activeTool === 'paint' ? 'active' : ''}`}
         onClick={() => onFogToolSelect('paint')}
-        ref={tooltipRef('Paint fog onto cells')}
+        ref={tooltipRef('Paint fog over the map')}
       >
         <Icon icon="lucide-paintbrush" />
       </button>
@@ -78,7 +78,7 @@ const FogOfWarToolbar = ({
       <button
         className={`windrose-fow-tool-btn ${fogOfWarState.activeTool === 'erase' ? 'active' : ''}`}
         onClick={() => onFogToolSelect('erase')}
-        ref={tooltipRef('Erase fog (reveal cells)')}
+        ref={tooltipRef('Erase fog to reveal the map')}
       >
         <Icon icon="lucide-eraser" />
       </button>
@@ -86,7 +86,7 @@ const FogOfWarToolbar = ({
       <button
         className={`windrose-fow-tool-btn ${fogOfWarState.activeTool === 'rectangle' ? 'active' : ''}`}
         onClick={() => onFogToolSelect('rectangle')}
-        ref={tooltipRef('Rectangle tool - click two corners')}
+        ref={tooltipRef('Fog a rectangle: click two corners')}
       >
         <Icon icon="lucide-square" />
       </button>
@@ -96,7 +96,7 @@ const FogOfWarToolbar = ({
       <button
         className="windrose-fow-tool-btn"
         onClick={onFogFillAll}
-        ref={tooltipRef('Fill all painted cells with fog')}
+        ref={tooltipRef('Fog every painted cell (on a hex map, every hex)')}
       >
         <Icon icon="lucide-paint-bucket" />
       </button>
@@ -104,7 +104,7 @@ const FogOfWarToolbar = ({
       <button
         className="windrose-fow-tool-btn"
         onClick={handleClearAll}
-        ref={tooltipRef('Clear all fog from layer')}
+        ref={tooltipRef('Remove all fog from the current layer')}
       >
         <Icon icon="lucide-x-square" />
       </button>

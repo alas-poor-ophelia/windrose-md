@@ -117,9 +117,9 @@ describe("levelCellAtWorld", () => {
 
 describe("depthRefusalMessage", () => {
   it("names the budget refusal in sentence case", () => {
-    expect(depthRefusalMessage("over-budget")).toBe("Cannot edit this level: over the map's size budget.");
-    expect(depthRefusalMessage("too-many-cells")).toMatch(/^Cannot edit this level: /);
-    expect(depthRefusalMessage("unknown-layer")).toMatch(/^Cannot edit this level: /);
+    expect(depthRefusalMessage("over-budget")).toBe("This map is close to its maximum size, so nothing more can be added on deeper levels. Remove some content first.");
+    expect(depthRefusalMessage("too-many-cells")).toMatch(/^That adds too many hexes /);
+    expect(depthRefusalMessage("unknown-layer")).toMatch(/^That layer no longer exists\. /);
   });
 });
 

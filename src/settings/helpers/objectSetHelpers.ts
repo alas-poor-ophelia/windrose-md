@@ -193,7 +193,7 @@ export const ObjectSetHelpers = {
   async exportSetToFolder(plugin: PluginLike, setId: string, destFolder: string, options?: ExportOptions): Promise<string> {
     const s = plugin.settings;
     const set = (s.objectSets ?? []).find(st => st.id === setId);
-    if (set == null) throw new Error('Set not found');
+    if (set == null) throw new Error('This object set no longer exists.');
 
     const includeHex = options?.includeHex !== false;
     const includeGrid = options?.includeGrid !== false;
@@ -286,14 +286,14 @@ export const ObjectSetHelpers = {
 
     const jsonFile = plugin.app.vault.getAbstractFileByPath(folderPath + '/objects.json');
     if (!(jsonFile instanceof TFile)) {
-      throw new Error('No objects.json found in ' + folderPath);
+      throw new Error('No objects.json file found in ' + folderPath);
     }
 
     const content = await plugin.app.vault.read(jsonFile);
     const data = JSON.parse(content) as ObjectSetData & { windroseMD_objectSet?: boolean; name?: string };
 
     if (data.windroseMD_objectSet == null) {
-      throw new Error('Not a valid Windrose object set (missing windroseMD_objectSet flag)');
+      throw new Error('The objects.json file in this folder is not a Windrose object set.');
     }
 
     ObjectSetHelpers.resolveImagePaths(data, folderPath + '/images', plugin.app.vault);
@@ -301,7 +301,7 @@ export const ObjectSetHelpers = {
     const s = plugin.settings;
     s.objectSets ??= [];
 
-    const setName = ObjectSetHelpers.deduplicateName(s.objectSets, data.name ?? 'Imported Set');
+    const setName = ObjectSetHelpers.deduplicateName(s.objectSets, data.name ?? 'Imported set');
 
     const set: ObjectSet = {
       id: ObjectSetHelpers.generateId(),

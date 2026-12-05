@@ -193,8 +193,9 @@ describe('form×subtool matrix (lenient tri-state)', () => {
     expect(subtoolGate('opening', 'line')).toBe('disabled');
   });
 
-  it('region defaults to fill; cell defaults to paint', () => {
-    expect(formDef('region').defaultSubtool).toBe('fill');
+  it('region and cell both default to paint (fill stays recommended for region)', () => {
+    expect(formDef('region').defaultSubtool).toBe('paint');
+    expect(subtoolGate('region', 'fill')).toBe('recommended');
     expect(formDef('cell').defaultSubtool).toBe('paint');
     expect(subtoolGate('region', 'brush')).toBe('recommended');
   });

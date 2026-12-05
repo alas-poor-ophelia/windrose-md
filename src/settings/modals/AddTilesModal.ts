@@ -55,7 +55,7 @@ const TIER_LABELS: Record<TileLayerRole, string> = {
 };
 const TIER_ORDER: TileLayerRole[] = ['ground', 'structure', 'props', 'decoration'];
 type StepId = 'source' | 'storage' | 'tiers' | 'tags';
-const STEP_TITLES: Record<StepId, string> = { source: 'Source', storage: 'Storage', tiers: 'Tiers', tags: 'Tags' };
+const STEP_TITLES: Record<StepId, string> = { source: 'Source', storage: 'Storage', tiers: 'Strata', tags: 'Tags' };
 /** Textures sampled (evenly spaced) for the compact size estimate. */
 const ESTIMATE_SAMPLES = 40;
 const PREVIEW_ZOOMS = [1, 2, 4];
@@ -126,7 +126,7 @@ class AddTilesModal extends Modal {
       if (!this.cancelPromptOpen && !this.cancelRequested) {
         this.cancelPromptOpen = true;
         void new ConfirmModal(this.app, {
-          message: 'An import is still running. Cancel it?\nFiles already extracted stay in the vault — re-importing this pack later resumes safely (files update in place).',
+          message: 'An import is still running. Cancel it?\nImages already imported stay in the vault. To finish later, import this pack again. It overwrites the same files, so nothing is duplicated.',
           confirmText: 'Cancel import',
           cancelText: 'Keep importing',
           isDestructive: true,
@@ -203,7 +203,7 @@ class AddTilesModal extends Modal {
   private renderSource(body: HTMLElement, foot: HTMLElement): void {
     body.createDiv({
       cls: 'windrose-wz-lead',
-      text: 'What are you adding? Both routes land in the same next two steps — a pack just arrives further along.',
+      text: 'Choose what to add. The next steps let you review how the tiles are sorted and tagged.',
     });
 
     const cards = body.createDiv({ cls: 'windrose-wz-cards' });
@@ -211,13 +211,13 @@ class AddTilesModal extends Modal {
     const packCard = this.renderSourceCard(cards, {
       kind: 'pack',
       title: 'Dungeondraft pack',
-      desc: 'A .dungeondraft_pack file. Groups + tags read straight from the pack.',
-      badge: 'categories & tags included',
+      desc: 'A .dungeondraft_pack file. Windrose reads the categories and tags stored in the pack.',
+      badge: 'categories and tags included',
     });
     const folderCard = this.renderSourceCard(cards, {
       kind: 'folder',
       title: 'Folder of images',
-      desc: 'A vault folder of PNGs/WebPs. Subfolders map to tiers and tags are mined from filenames.',
+      desc: 'A vault folder of PNG, JPEG, GIF, or WebP images. Each subfolder is sorted into a stratum (terrain, structure, props, or decoration), and the file names supply tag suggestions.',
     });
 
     // Pack file input + parse preview, visible when the pack card is selected.
@@ -246,21 +246,21 @@ class AddTilesModal extends Modal {
     const cancelBtn = foot.createEl('button', { text: 'Cancel' });
     cancelBtn.onclick = (): void => this.close();
     const caption = foot.createSpan({ cls: 'windrose-wz-cap' });
-    const continueBtn = foot.createEl('button', { text: 'Continue →', cls: 'mod-cta' });
+    const continueBtn = foot.createEl('button', { text: 'Continue', cls: 'mod-cta' });
 
     const updateReadiness = (): void => {
       if (this.source === 'pack') {
         const a = this.packAnalysis;
         caption.textContent = a != null
-          ? `${a.cellTiles.length} tile(s) ready` +
-            (a.stripCount > 0 ? ` · ${a.stripCount} wall/path strip(s)` : '')
-          : 'Pick a .dungeondraft_pack file';
+          ? `${a.cellTiles.length} ${a.cellTiles.length === 1 ? 'tile' : 'tiles'} ready` +
+            (a.stripCount > 0 ? ` · walls and paths: ${a.stripCount}` : '')
+          : 'Choose a .dungeondraft_pack file';
         // Strips-only packs are valid — walls/paths import automatically.
         continueBtn.disabled = a == null || (a.cellTiles.length === 0 && a.stripCount === 0);
       } else {
         caption.textContent = this.tiles.length > 0
-          ? `${this.tiles.length} tile(s) ready`
-          : 'Pick a folder containing images';
+          ? `${this.tiles.length} ${this.tiles.length === 1 ? 'tile' : 'tiles'} ready`
+          : 'Choose a folder that contains images';
         continueBtn.disabled = this.tiles.length === 0;
       }
     };
@@ -308,8 +308,8 @@ class AddTilesModal extends Modal {
         return;
       }
       this.tierRows = aggregateFolderTiers(this.tiles);
-      this.tierChoice = new Map(this.tierRows.map(r => [r.category, r.tier]));
-      this.suggestions = mineFilenameTags(this.tiles);
+      this.tierChoice = new Map(this.tierRows.map(r => [r.key, r.tier]));
+      this.suggestions = mineFilenameTags(this.tagTargets());
       this.goTo(this.source === 'pack' ? 'storage' : 'tiers');
     };
 
@@ -345,7 +345,7 @@ class AddTilesModal extends Modal {
     } catch (err: unknown) {
       preview.empty();
       preview.createEl('p', {
-        text: 'Failed to read pack: ' + (err as Error).message,
+        text: 'Could not read the pack: ' + (err as Error).message,
         cls: 'windrose-wz-error',
       });
     }
@@ -360,15 +360,27 @@ class AddTilesModal extends Modal {
     head.createEl('strong', { text: meta.name });
     head.createSpan({ text: ` by ${meta.author} · v${meta.version}` });
     preview.createEl('p', {
-      text: `${analysis.cellTiles.length} tile(s) · ${analysis.stripCount} wall/path strip(s) · ` +
-        `${analysis.packTags.length} tag(s)`,
+      text: `Tiles: ${analysis.cellTiles.length} · Walls and paths: ${analysis.stripCount} · ` +
+        `Tags: ${analysis.packTags.length}`,
     });
+    if (analysis.colorMaskCount > 0) {
+      preview.createEl('p', {
+        cls: 'windrose-wz-cap',
+        text: `Color masks left out: ${analysis.colorMaskCount}. Each one belongs to an image that is already counted.`,
+      });
+    }
+    if (analysis.tagsError != null) {
+      preview.createEl('p', {
+        cls: 'windrose-wz-warning',
+        text: `Tags not imported: ${analysis.tagsError}.`,
+      });
+    }
     const existing = (this.plugin.settings.installedContentPacks ?? [])
       .find((p: InstalledPack) => p.id === meta.id);
     if (existing != null) {
       preview.createEl('p', {
         cls: 'windrose-wz-warning',
-        text: `Already imported (v${existing.version}) — finishing will overwrite existing files.`,
+        text: `Already imported (v${existing.version}). Finishing this import overwrites the existing files.`,
       });
     }
   }
@@ -411,14 +423,14 @@ class AddTilesModal extends Modal {
       text: 'How should the tiles be stored? You can re-import the pack later to change this.',
     });
     const cards = body.createDiv({ cls: 'windrose-wz-cards' });
-    const exactCard = this.renderChoiceCard(cards, 'Exact', 'Keeps every image byte for byte. Reversible.');
+    const exactCard = this.renderChoiceCard(cards, 'Exact', 'Keeps every image exactly as it is in the pack. Nothing is lost, and you can switch to Compact later.');
     const compactCard = this.renderChoiceCard(cards, 'Compact',
-      'Re-encodes large images as smaller WebP (about 7× smaller on typical packs). ' +
-      'Small images under 64 KB stay exact. One-way: the original bytes are not kept; re-import the pack to go back.');
+      'Re-encodes large images as smaller WebP files (about 7× smaller on typical packs), with a slight loss of image quality. ' +
+      'Images under 64 KB stay exact. The original image data is not kept. To get it back, re-import the pack as Exact.');
     if (!desktop) {
       compactCard.addClass('is-disabled');
       compactCard.querySelector('.windrose-wz-src-main')
-        ?.createDiv({ cls: 'windrose-wz-warning', text: 'Compact needs the desktop app.' });
+        ?.createDiv({ cls: 'windrose-wz-warning', text: 'Compact is only available on desktop.' });
     }
     const select = (mode: DdStorage): void => {
       this.storage = mode;
@@ -433,13 +445,13 @@ class AddTilesModal extends Modal {
     const showEstimate = (): void => {
       const e = this.estimate;
       estimateLine.setText(e == null
-        ? 'Estimated size: estimating…'
+        ? 'Estimating size…'
         : `Estimated size: Exact ${formatMb(e.exact)} · Compact about ${formatMb(e.compact)}`);
     };
     if (desktop) {
       showEstimate();
       void this.ensureEstimate().then(showEstimate, () => estimateLine.setText('Estimated size: unavailable'));
-      const previewBtn = body.createEl('button', { text: 'Preview', cls: 'windrose-wz-preview-btn' });
+      const previewBtn = body.createEl('button', { text: 'Preview compact quality', cls: 'windrose-wz-preview-btn' });
       previewBtn.onclick = (): void => {
         if (this.packSource == null) return;
         new CompactPreviewModal(this.app, this.packSource, this.previewEntries()).open();
@@ -451,7 +463,7 @@ class AddTilesModal extends Modal {
     const backBtn = foot.createEl('button', { text: 'Back' });
     backBtn.onclick = (): void => this.goBack();
     foot.createSpan({ cls: 'windrose-wz-cap' });
-    const continueBtn = foot.createEl('button', { text: 'Continue →', cls: 'mod-cta' });
+    const continueBtn = foot.createEl('button', { text: 'Continue', cls: 'mod-cta' });
     continueBtn.onclick = (): void => this.goTo('tiers');
   }
 
@@ -519,13 +531,17 @@ class AddTilesModal extends Modal {
 
     const lead = body.createDiv({ cls: 'windrose-wz-lead' });
     if (this.tierRows.length === 0 && this.source === 'pack') {
-      lead.appendText('This pack contains no cell tiles to tier — nothing to review here.');
+      lead.appendText('This pack has no tiles to sort into strata, so there is nothing to review in this step.');
     } else {
-      lead.createEl('b', { text: `${this.tierRows.length} folder(s) · ${this.tiles.length} tiles` });
-      lead.appendText(' found. We guessed a tier for each — fix any that look wrong, then continue.');
+      const folderCount = new Set(this.tierRows.map(r => r.category)).size;
+      lead.createEl('b', { text: `Folders: ${folderCount} · Tiles: ${this.tiles.length}` });
+      lead.appendText('. Windrose stacks tiles in four strata: terrain at the bottom, then structures, props, and decoration. Each folder below has a suggested stratum. Change any that look wrong, then continue.');
+      if (this.tierRows.some(r => r.mixed != null)) {
+        lead.appendText(' A folder whose tiles belong in different strata is split into one row per stratum, based on tile names and tags.');
+      }
     }
     if (this.source === 'pack' && (this.packAnalysis?.stripCount ?? 0) > 0) {
-      lead.appendText(` ${this.packAnalysis?.stripCount} wall/path strip(s) import automatically as line assets.`);
+      lead.appendText(` Walls and paths (${this.packAnalysis?.stripCount} in this pack) need no stratum and are imported automatically.`);
     }
 
     const table = body.createDiv({ cls: 'windrose-wz-table' });
@@ -533,11 +549,16 @@ class AddTilesModal extends Modal {
       const rowEl = table.createDiv({ cls: 'windrose-wz-row' });
       const info = rowEl.createDiv({ cls: 'windrose-wz-row-info' });
       info.createDiv({ cls: 'windrose-wz-row-path', text: row.displayPath });
-      info.createDiv({ cls: 'windrose-wz-row-count', text: `${row.tileCount} tiles` });
+      info.createDiv({
+        cls: 'windrose-wz-row-count',
+        text: row.mixed != null
+          ? `${row.tileCount} of ${row.mixed.folderTileCount} tiles, sorted by name, such as ${row.mixed.sample}`
+          : `${row.tileCount} ${row.tileCount === 1 ? 'tile' : 'tiles'}`,
+      });
 
       rowEl.createSpan({
         cls: row.auto ? 'windrose-wz-auto' : 'windrose-wz-fix',
-        text: row.auto ? 'auto' : 'check',
+        text: row.auto ? 'likely' : 'check',
       });
 
       const select = rowEl.createEl('select', { cls: 'dropdown windrose-wz-tier' });
@@ -545,9 +566,9 @@ class AddTilesModal extends Modal {
         const opt = select.createEl('option', { text: TIER_LABELS[tier] });
         opt.value = tier;
       }
-      select.value = this.tierChoice.get(row.category) ?? row.tier;
+      select.value = this.tierChoice.get(row.key) ?? row.tier;
       select.onchange = (): void => {
-        this.tierChoice.set(row.category, select.value as TileLayerRole);
+        this.tierChoice.set(row.key, select.value as TileLayerRole);
       };
     }
 
@@ -555,9 +576,9 @@ class AddTilesModal extends Modal {
     backBtn.onclick = (): void => this.goBack();
     foot.createSpan({
       cls: 'windrose-wz-cap',
-      text: `${autoCount} auto · ${checkCount} to check`,
+      text: `${autoCount} likely · ${checkCount} to check`,
     });
-    const continueBtn = foot.createEl('button', { text: 'Continue →', cls: 'mod-cta' });
+    const continueBtn = foot.createEl('button', { text: 'Continue', cls: 'mod-cta' });
     continueBtn.onclick = (): void => this.goTo('tags');
   }
 
@@ -568,7 +589,7 @@ class AddTilesModal extends Modal {
       // Tags shipped inside the pack — applied automatically at import.
       const packTags = this.packAnalysis?.packTags ?? [];
       if (packTags.length > 0) {
-        body.createDiv({ cls: 'windrose-wz-group', text: 'Imported with the pack · applied' });
+        body.createDiv({ cls: 'windrose-wz-group', text: 'Tags from the pack (applied automatically)' });
         const chips = body.createDiv({ cls: 'windrose-wz-chips' });
         for (const { tag, count } of packTags.slice(0, 12)) {
           chips.createSpan({ cls: 'windrose-wz-chip', text: `✓ ${tag} ${count}` });
@@ -585,7 +606,7 @@ class AddTilesModal extends Modal {
           .map(s => s.toLowerCase()),
       ));
       if (folderTagNames.length > 0) {
-        body.createDiv({ cls: 'windrose-wz-group', text: 'From folder names · applied' });
+        body.createDiv({ cls: 'windrose-wz-group', text: 'Tags from folder names (applied automatically)' });
         const chips = body.createDiv({ cls: 'windrose-wz-chips' });
         for (const name of folderTagNames.slice(0, 12)) {
           chips.createSpan({ cls: 'windrose-wz-chip', text: '✓ ' + name });
@@ -596,9 +617,9 @@ class AddTilesModal extends Modal {
       }
     }
 
-    body.createDiv({ cls: 'windrose-wz-group', text: 'Suggested from filenames' });
+    body.createDiv({ cls: 'windrose-wz-group', text: 'Suggested from file names' });
     if (this.suggestions.length === 0) {
-      body.createDiv({ cls: 'windrose-wz-lead', text: 'No recurring filename words found — you can still add tags manually below.' });
+      body.createDiv({ cls: 'windrose-wz-lead', text: 'No word repeats across the file names, so there are no suggestions. You can still add tags below.' });
     }
     const maxCount = this.suggestions.length > 0 ? this.suggestions[0].count : 1;
     const rows = body.createDiv();
@@ -610,7 +631,7 @@ class AddTilesModal extends Modal {
     const addRow = body.createDiv({ cls: 'windrose-wz-addrow' });
     const addInput = addRow.createEl('input', {
       type: 'text',
-      attr: { placeholder: 'Add a tag manually (applies to all tiles)…', spellcheck: 'false' },
+      attr: { placeholder: 'Tag for every tile in this import', spellcheck: 'false' },
     });
     const addBtn = addRow.createEl('button', { text: 'Add' });
     const manualChips = body.createDiv({ cls: 'windrose-wz-chips' });
@@ -673,7 +694,7 @@ class AddTilesModal extends Modal {
     }
 
     const renameRow = row.createDiv({ cls: 'windrose-wz-rename' });
-    renameRow.createSpan({ cls: 'windrose-wz-cap', text: 'name' });
+    renameRow.createSpan({ cls: 'windrose-wz-cap', text: 'tag name' });
     const renameInput = renameRow.createEl('input', {
       type: 'text',
       attr: { spellcheck: 'false' },
@@ -737,22 +758,36 @@ class AddTilesModal extends Modal {
         for (const p of suggestion.paths) tilesTouched.add(p);
       }
     }
-    // Auto folder/pack tags and manual tags apply across every imported tile.
-    if (autoTags.length > 0 || this.manualTags.length > 0) {
+    // Auto folder/pack tags apply across every imported tile; manual tags
+    // also reach a pack's wall and path strips.
+    if (autoTags.length > 0) {
       for (const t of this.tiles) tilesTouched.add(t.vaultPath);
     }
+    if (this.manualTags.length > 0) {
+      for (const t of this.tagTargets()) tilesTouched.add(t.vaultPath);
+    }
     const autoCats = this.tierRows.filter(r => r.auto).length;
-    const catPart = autoCats > 0 ? ` · ${autoCats} categor${autoCats === 1 ? 'y' : 'ies'} auto-sorted` : '';
-    caption.textContent = `${applied} tag(s) · ${tilesTouched.size} tiles${catPart}`;
+    const catPart = autoCats > 0 ? ` · ${autoCats} ${autoCats === 1 ? 'folder' : 'folders'} with a likely stratum` : '';
+    caption.textContent = `Tags: ${applied} · Tiles tagged: ${tilesTouched.size}${catPart}`;
   }
 
   // ========================= Finish =========================
 
+  /**
+   * What the Tags step mines and tags: the tiles, plus a pack's wall and
+   * path strips (stored and filtered by tag like any tile, but not tiered).
+   */
+  private tagTargets(): TileEntry[] {
+    if (this.source !== 'pack') return this.tiles;
+    return [...this.tiles, ...(this.packAnalysis?.stripTiles ?? [])];
+  }
+
   /** Step ②③ outcomes in the shape the DD pipeline consumes. */
   private buildWizardDecisions(): DdWizardDecisions {
-    const tierByFolder = new Map<string, TileLayerRole>();
+    const tierByRel = new Map<string, TileLayerRole>();
     for (const row of this.tierRows) {
-      tierByFolder.set(row.category, this.tierChoice.get(row.category) ?? row.tier);
+      const tier = this.tierChoice.get(row.key) ?? row.tier;
+      for (const rel of row.paths) tierByRel.set(rel, tier);
     }
     const extraTags: Array<{ tag: string; rels: string[] }> = [];
     for (const suggestion of this.suggestions) {
@@ -761,9 +796,9 @@ class AddTilesModal extends Modal {
       extraTags.push({ tag: applied, rels: suggestion.paths });
     }
     for (const manual of this.manualTags) {
-      extraTags.push({ tag: manual, rels: this.tiles.map(t => t.vaultPath) });
+      extraTags.push({ tag: manual, rels: this.tagTargets().map(t => t.vaultPath) });
     }
-    return { tierByFolder, extraTags };
+    return { tierByRel, extraTags };
   }
 
   private async finishPackImport(
@@ -796,11 +831,11 @@ class AddTilesModal extends Modal {
           }
           if (stage === 'extract') {
             progressBar.value = Math.round((done / total) * 90);
-            status.setText(`Extracting: ${done}/${total}`);
+            status.setText(`Importing images: ${done} of ${total}…`);
           } else if (stage === 'metadata') {
-            status.setText('Saving tag metadata…');
+            status.setText('Saving tags…');
           } else if (stage === 'scan') {
-            status.setText('Analyzing tile footprints…');
+            status.setText('Scanning tile images…');
           }
         },
         this.buildWizardDecisions(),
@@ -809,7 +844,7 @@ class AddTilesModal extends Modal {
       );
 
       if (result.cancelled) {
-        new Notice(`${result.packName} import cancelled — ${result.imported} of ${result.total} textures extracted. Re-importing later resumes safely.`);
+        new Notice(`Import of ${result.packName} cancelled. ${result.imported} of ${result.total} images were imported. To finish later, import the pack again.`);
         this.finished = result.imported > 0;
         return;
       }
@@ -818,9 +853,9 @@ class AddTilesModal extends Modal {
         progress.empty();
         progress.createEl('p', {
           cls: 'windrose-wz-error',
-          text: `Import of ${result.packName} failed: ${result.error}. No tile set was added (see developer console).`,
+          text: `Could not import ${result.packName}: ${result.error}. No tile set was added. See the developer console for details.`,
         });
-        new Notice(`${result.packName} import failed: ${result.error}.`);
+        new Notice(`Could not import ${result.packName}: ${result.error}.`);
         finishBtn.setText('Finish import');
         finishBtn.disabled = false;
         return;
@@ -833,18 +868,18 @@ class AddTilesModal extends Modal {
       const keptPermanent = result.looseKeptPermanentDelete ?? 0;
       progress.createEl('p', {
         cls: result.failed > 0 || kept > 0 || keptPermanent > 0 ? 'windrose-wz-warning' : 'windrose-wz-done',
-        text: `Imported ${result.imported} of ${result.total} textures from ${result.packName}.` +
-          (result.failed > 0 ? ` ${result.failed} file(s) failed (see developer console).` : '') +
-          (replaced > 0 ? ` Replaced ${replaced} loose ${replaced === 1 ? 'file' : 'files'} with the bundle.` : '') +
-          (kept > 0 ? ` Kept ${kept} loose ${kept === 1 ? 'file' : 'files'} the bundle does not replace with identical bytes (see developer console).` : '') +
+        text: `Imported ${result.imported} of ${result.total} images from ${result.packName}.` +
+          (result.failed > 0 ? ` ${result.failed} ${result.failed === 1 ? 'image' : 'images'} could not be imported. See the developer console for details.` : '') +
+          (replaced > 0 ? ` Moved ${replaced} loose ${replaced === 1 ? 'file' : 'files'} from the earlier import to the trash because the bundle now holds identical copies.` : '') +
+          (kept > 0 ? ` Kept ${kept} loose ${kept === 1 ? 'file' : 'files'} that the bundle could not safely replace. See the developer console for details.` : '') +
           (keptPermanent > 0
-            ? ` Kept ${keptPermanent} loose ${keptPermanent === 1 ? 'file' : 'files'} from the earlier import because your trash setting deletes files permanently; remove them yourself once the bundle looks right.`
+            ? ` Kept ${keptPermanent} loose ${keptPermanent === 1 ? 'file' : 'files'} from the earlier import because your trash setting deletes files permanently. Delete them yourself once the bundle looks right.`
             : '') +
           (result.compact != null
             ? ` Compact: ${result.compact.compacted} images re-encoded, ${result.compact.keptExact} kept exact, saved ${formatMb(result.compact.bytesSaved)}.`
             : ''),
       });
-      new Notice(`${result.packName} imported (${result.imported}/${result.total} textures).`);
+      new Notice(`Imported ${result.packName}: ${result.imported} of ${result.total} images.`);
 
       this.finished = true;
       finishBtn.setText('Done');
@@ -855,7 +890,7 @@ class AddTilesModal extends Modal {
       progress.empty();
       progress.createEl('p', {
         cls: 'windrose-wz-error',
-        text: 'Import failed: ' + (err as Error).message,
+        text: 'Could not finish the import: ' + (err as Error).message,
       });
       finishBtn.setText('Finish import');
       finishBtn.disabled = false;
@@ -894,7 +929,7 @@ class AddTilesModal extends Modal {
     const progress = body.createDiv({ cls: 'windrose-wz-progress' });
     const progressBar = progress.createEl('progress', { attr: { max: '100', value: '5' } });
     progressBar.setCssStyles({ width: '100%' });
-    const status = progress.createEl('p', { text: 'Registering tileset folder…' });
+    const status = progress.createEl('p', { text: 'Adding the tile set…' });
 
     try {
       const folder = this.folderPath.replace(/\/+$/, '');
@@ -912,10 +947,10 @@ class AddTilesModal extends Modal {
       // was known before and may have placements — withhold render-mode.
       const hasPrior = this.tiles.some(t => metadata[t.vaultPath] != null);
 
-      status.setText('Applying tiers and tags…');
+      status.setText('Applying strata and tags…');
       const tierEntries: Array<{ vaultPath: string; depth: TileLayerRole }> = [];
       for (const row of this.tierRows) {
-        const tier = this.tierChoice.get(row.category) ?? row.tier;
+        const tier = this.tierChoice.get(row.key) ?? row.tier;
         for (const vaultPath of row.paths) tierEntries.push({ vaultPath, depth: tier });
       }
       metadata = bulkSetDepthAffinity(metadata, tierEntries);
@@ -942,16 +977,16 @@ class AddTilesModal extends Modal {
         );
       }
 
-      status.setText('Scanning tiles for auto-detection…');
+      status.setText('Scanning tile images…');
       const { metadata: next, stats } = await runImportDetectionPass(this.app, this.tiles, metadata, {
         applyRenderMode: !hasPrior,
         onScanProgress: (done, total) => {
           progressBar.value = 10 + Math.round((done / total) * 85);
-          status.setText(`Scanning tiles ${done}/${total}…`);
+          status.setText(`Scanning tile images: ${done} of ${total}…`);
         },
       });
       if (!await commitTileMetadataDelta(this.app, base, next)) {
-        new Notice('Windrose: tile metadata save was refused — tiers and tags were not saved. See console.');
+        new Notice('Windrose: the tile details file could not be saved, so the strata and tags from this import were not saved. See the developer console for details.');
       }
       window.dispatchEvent(new Event('windrose-settings-changed'));
 
@@ -960,12 +995,12 @@ class AddTilesModal extends Modal {
       const autoCats = this.tierRows.filter(r => r.auto).length;
       progress.createEl('p', {
         cls: 'windrose-wz-done',
-        text: `Imported ${this.tiles.length} tile(s): ${stats.scanned} scanned · ` +
-          `${stats.region} terrain · ${stats.spans} multi-cell · ` +
-          `${this.totalAppliedTagCount()} tag(s) applied · ` +
-          `${autoCats} categor${autoCats === 1 ? 'y' : 'ies'} auto-sorted.`,
+        text: `Imported ${this.tiles.length} ${this.tiles.length === 1 ? 'tile' : 'tiles'}. Images read: ${stats.scanned}. ` +
+          `Tiles set to draw as a seamless texture: ${stats.region}. Tiles given a size in cells: ${stats.spans}. ` +
+          `Tags applied: ${this.totalAppliedTagCount()}. ` +
+          `Folders with a likely stratum: ${autoCats}.`,
       });
-      new Notice(`Windrose: "${folder}" imported (${this.tiles.length} tiles).`);
+      new Notice(`Windrose: imported ${this.tiles.length} ${this.tiles.length === 1 ? 'tile' : 'tiles'} from "${folder}".`);
 
       this.finished = true;
       finishBtn.setText('Done');
@@ -976,7 +1011,7 @@ class AddTilesModal extends Modal {
       progress.empty();
       progress.createEl('p', {
         cls: 'windrose-wz-error',
-        text: 'Import failed: ' + (err as Error).message,
+        text: 'Could not finish the import: ' + (err as Error).message,
       });
       finishBtn.setText('Finish import');
       finishBtn.disabled = false;
@@ -999,14 +1034,14 @@ class CompactPreviewModal extends Modal {
 
   override onOpen(): void {
     this.modalEl.addClass('windrose-add-tiles-modal');
-    this.contentEl.createEl('h2', { text: 'Compact preview' });
+    this.contentEl.createEl('h2', { text: 'Compact quality preview' });
     if (this.entries.length === 0) {
       this.contentEl.createEl('p', { text: 'This pack has no images large enough to re-encode.' });
       return;
     }
     const status = this.contentEl.createEl('p', { cls: 'windrose-wz-cap', text: 'Encoding…' });
     void this.renderAll().then(() => status.remove(), (e: unknown) => {
-      status.setText('Preview failed: ' + (e instanceof Error ? e.message : String(e)));
+      status.setText('Could not build the preview: ' + (e instanceof Error ? e.message : String(e)));
     });
   }
 
@@ -1038,11 +1073,11 @@ class CompactPreviewModal extends Modal {
         cls: 'windrose-wz-lineup-title',
         text: enc.kind === 'compact'
           ? `${name}: ${formatMb(bytes.byteLength)} → ${formatMb(enc.bytes.byteLength)}`
-          : `${name}: ${formatMb(bytes.byteLength)}, kept exact (${enc.reason ?? 'no gain'})`,
+          : `${name}: ${formatMb(bytes.byteLength)}, kept exact (${enc.reason ?? 'no space saved'})`,
       });
       const grid = block.createDiv({ cls: 'windrose-wz-lineup-grid' });
       grid.createDiv();
-      for (const z of PREVIEW_ZOOMS) grid.createDiv({ cls: 'windrose-wz-cap', text: `${z * 100} %` });
+      for (const z of PREVIEW_ZOOMS) grid.createDiv({ cls: 'windrose-wz-cap', text: `${z * 100}%` });
       const rows: Array<[string, ImageBitmap]> = [['Exact', exactBmp], ['Compact', compactBmp]];
       for (const [label, bmp] of rows) {
         grid.createDiv({ cls: 'windrose-wz-cap', text: label });

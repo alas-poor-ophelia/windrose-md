@@ -99,13 +99,13 @@ class ObjectEditModal extends Modal {
 
     const isEditing = !!this.existingObject;
 
-    contentEl.createEl('h2', { text: isEditing ? 'Edit Object' : 'Create Custom Object' });
+    contentEl.createEl('h2', { text: isEditing ? 'Edit object' : 'Add custom object' });
 
     // Mode toggle (symbol / icon / image)
     const toggleContainer = contentEl.createDiv({ cls: 'windrose-icon-type-toggle' });
 
     const unicodeBtn = toggleContainer.createEl('button', {
-      text: 'Unicode symbol',
+      text: 'Symbol or emoji',
       cls: 'windrose-icon-type-btn' + (this.mode === 'symbol' ? ' active' : ''),
       attr: { type: 'button' }
     });
@@ -158,16 +158,16 @@ class ObjectEditModal extends Modal {
     // Label input
     this.labelSetting = new Setting(contentEl)
       .setName('Label')
-      .setDesc('Display name for this object')
+      .setDesc('Name shown in the objects panel and when you hover the object on a map.')
       .addText(text => {
         text
           .setValue(this.label)
-          .setPlaceholder('E.g., treasure chest')
+          .setPlaceholder('Treasure chest')
           .onChange((value: string) => {
             this.label = value;
             // Clear error when user starts typing
             if (this.labelSetting.descEl.hasClass('mod-warning')) {
-              this.labelSetting.setDesc('Display name for this object');
+              this.labelSetting.setDesc('Name shown in the objects panel and when you hover the object on a map.');
               this.labelSetting.descEl.removeClass('mod-warning');
             }
           });
@@ -181,7 +181,7 @@ class ObjectEditModal extends Modal {
     const allCategories = ObjectHelpers.getAllCategories(mapTypeSettings);
     new Setting(contentEl)
       .setName('Category')
-      .setDesc('Group this object belongs to')
+      .setDesc('The heading this object is listed under in the objects panel.')
       .addDropdown(dropdown => {
         for (const cat of allCategories) {
           dropdown.addOption(cat.id, cat.label ?? cat.id);
@@ -231,13 +231,13 @@ class ObjectEditModal extends Modal {
     // Symbol input with preview
     const symbolSetting = new Setting(container)
       .setName('Symbol')
-      .setDesc('Paste any character or emoji');
+      .setDesc('Type or paste a character or emoji, up to 8 characters.');
 
     const symbolInput = symbolSetting.controlEl.createEl('input', {
       type: 'text',
       cls: 'windrose-symbol-input',
       value: this.symbol,
-      attr: { placeholder: 'Paste symbol...' }
+      attr: { placeholder: 'Paste symbol' }
     });
     symbolInput.addEventListener('input', (e: Event) => {
       this.symbol = (e.target as HTMLInputElement).value.trim();
@@ -255,7 +255,7 @@ class ObjectEditModal extends Modal {
 
     // Quick symbols
     const quickSymbolsContainer = container.createDiv({ cls: 'windrose-quick-symbols' });
-    quickSymbolsContainer.createEl('label', { text: 'Quick symbols', cls: 'windrose-quick-symbols-label' });
+    quickSymbolsContainer.createEl('label', { text: 'Common symbols', cls: 'windrose-quick-symbols-label' });
     const symbolGrid = quickSymbolsContainer.createDiv({ cls: 'windrose-quick-symbols-grid' });
 
     for (const sym of QUICK_SYMBOLS) {
@@ -289,7 +289,7 @@ class ObjectEditModal extends Modal {
     const searchInput = searchContainer.createEl('input', {
       type: 'text',
       value: this.iconSearchQuery,
-      attr: { placeholder: 'Search icons...' }
+      attr: { placeholder: 'Search icons' }
     });
     searchInput.addEventListener('input', (e: Event) => {
       this.iconSearchQuery = (e.target as HTMLInputElement).value;
@@ -410,7 +410,7 @@ class ObjectEditModal extends Modal {
 
     const iconInfo = RPGAwesomeHelpers.getInfo(this.iconClass);
     if (!iconInfo) {
-      container.createDiv({ cls: 'windrose-icon-preview-info', text: 'Invalid icon selected' });
+      container.createDiv({ cls: 'windrose-icon-preview-info', text: 'This icon is not in the icon library. Select another one.' });
       return;
     }
 
@@ -437,7 +437,7 @@ class ObjectEditModal extends Modal {
 
     // Info text
     container.createEl('p', {
-      text: 'Select an image from your vault to use as this object\'s icon.',
+      text: 'Use an image from your vault for this object. Type at least 2 characters of its file name or path to search.',
       cls: 'windrose-image-picker-info'
     });
 
@@ -446,7 +446,7 @@ class ObjectEditModal extends Modal {
     const searchInput = searchContainer.createEl('input', {
       type: 'text',
       value: this.imageSearchQuery,
-      attr: { placeholder: 'Search for image...' }
+      attr: { placeholder: 'Search images' }
     });
 
     // Clear button
@@ -543,24 +543,24 @@ class ObjectEditModal extends Modal {
     // Validate based on mode
     if (this.mode === 'icon') {
       if (!this.iconClass || !RPGAwesomeHelpers.isValid(this.iconClass)) {
-        new Notice('Please select a valid icon');
+        new Notice('Select an icon.');
         return;
       }
     } else if (this.mode === 'image') {
       if (!this.imagePath || this.imagePath.trim().length === 0) {
-        new Notice('Please select an image');
+        new Notice('Select an image.');
         return;
       }
     } else {
       // symbol mode
       if (!this.symbol || this.symbol.length === 0 || this.symbol.length > 8) {
-        new Notice('Please enter a valid symbol (1-8 characters)');
+        new Notice('Enter a symbol of 1 to 8 characters.');
         return;
       }
     }
 
     if (!this.label || this.label.trim().length === 0) {
-      this.labelSetting.setDesc('Please enter a label');
+      this.labelSetting.setDesc('Enter a label.');
       this.labelSetting.descEl.addClass('mod-warning');
       this.labelInputEl?.focus();
       return;

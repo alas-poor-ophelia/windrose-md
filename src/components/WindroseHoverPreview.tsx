@@ -100,6 +100,8 @@ function WindroseHoverPreview({ mapId, x, y, zoom: linkZoom, layerId, subHexPath
 
         const focused: MapData = {
           ...view.levelMap,
+          // Sub-maps store no tilesets of their own: they draw with the root's.
+          tilesets: view.levelMap.tilesets ?? mapData.tilesets,
           viewState: { zoom: view.zoom, center: view.center },
           activeLayerId: view.layerId ?? view.levelMap.activeLayerId,
           northDirection: 0,
@@ -210,7 +212,7 @@ function WindroseHoverPreview({ mapId, x, y, zoom: linkZoom, layerId, subHexPath
       />
       {status === 'loading' && <div className="windrose-hover-preview-state">Loading…</div>}
       {status === 'missing' && <div className="windrose-hover-preview-state">Map not found</div>}
-      {status === 'error' && <div className="windrose-hover-preview-state">Preview failed</div>}
+      {status === 'error' && <div className="windrose-hover-preview-state">Could not draw the preview</div>}
     </div>
   );
 }

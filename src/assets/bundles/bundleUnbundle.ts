@@ -104,7 +104,7 @@ function unbundleRefusal(_app: App, folderIn: string): string | null {
   const folder = normalize(folderIn);
   if (Platform.isMobile) return 'Unbundling is only available on desktop.';
   if (runsInFlight.has(folder) || isBundleWriteInProgress(folder)) {
-    return `${folder} is already being unbundled, compacted, bundled or imported; wait for it to finish.`;
+    return `${folder} is already being unbundled, compacted, bundled, or imported. Wait for it to finish.`;
   }
   if (getBundleState(folder) !== 'mounted') return `${folder} is not a fully readable tile bundle, so it cannot be unbundled.`;
   return null;

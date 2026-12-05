@@ -166,7 +166,7 @@ class ExportImageModal extends Modal {
         .setDesc('Deeper levels show finer detail and make a larger image.')
         .addDropdown(dropdown => {
           for (let level = 0; level <= levels.deepest; level++) {
-            dropdown.addOption(String(level), level === levels.current ? `L${level} (current)` : `L${level}`);
+            dropdown.addOption(String(level), level === levels.current ? `Level ${level} (current)` : `Level ${level}`);
           }
           dropdown.setValue(String(this.level ?? levels.deepest));
           dropdown.onChange(value => { this.level = Number(value); });

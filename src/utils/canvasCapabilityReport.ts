@@ -30,7 +30,7 @@ async function writeCanvasCapabilityReport(app: App): Promise<void> {
     const platformTag = Platform.isDesktopApp ? 'desktop' : Platform.isTablet ? 'tablet' : 'mobile';
     const fname = `WINDROSE-CANVAS-${platformTag}-${stamp}.json`;
     await app.vault.adapter.write(fname, JSON.stringify(report, null, 2));
-    new Notice(`Windrose: canvas report saved to ${fname} — feather strategy: ${caps.strategy}`, 8000);
+    new Notice(`Windrose: canvas report saved to ${fname}. Feather strategy: ${caps.strategy}`, 8000);
   } catch (e) {
     new Notice(`Windrose: canvas report failed: ${String(e)}`, 8000);
   }

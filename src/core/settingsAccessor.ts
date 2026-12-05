@@ -47,16 +47,16 @@ function clearPlugin(): void {
 
 /** Built-in color palette - matches settings plugin */
 const BUILT_IN_COLORS: BuiltInColor[] = [
-  { id: 'default', color: '#c4a57b', label: 'Default (Tan)' },
-  { id: 'stone', color: '#808080', label: 'Stone Gray' },
-  { id: 'dark-stone', color: '#505050', label: 'Dark Gray' },
-  { id: 'water', color: '#4a9eff', label: 'Water Blue' },
-  { id: 'forest', color: '#4ade80', label: 'Forest Green' },
-  { id: 'danger', color: '#ef4444', label: 'Danger Red' },
-  { id: 'sand', color: '#fbbf24', label: 'Sand Yellow' },
-  { id: 'magic', color: '#a855f7', label: 'Magic Purple' },
-  { id: 'fire', color: '#fb923c', label: 'Fire Orange' },
-  { id: 'ice', color: '#14b8a6', label: 'Ice Teal' }
+  { id: 'default', color: '#c4a57b', label: 'Tan (default)' },
+  { id: 'stone', color: '#808080', label: 'Stone gray' },
+  { id: 'dark-stone', color: '#505050', label: 'Dark gray' },
+  { id: 'water', color: '#4a9eff', label: 'Water blue' },
+  { id: 'forest', color: '#4ade80', label: 'Forest green' },
+  { id: 'danger', color: '#ef4444', label: 'Danger red' },
+  { id: 'sand', color: '#fbbf24', label: 'Sand yellow' },
+  { id: 'magic', color: '#a855f7', label: 'Magic purple' },
+  { id: 'fire', color: '#fb923c', label: 'Fire orange' },
+  { id: 'ice', color: '#14b8a6', label: 'Ice teal' }
 ];
 
 /** Smallest map canvas height (px) a setting may ask for; less collapses the map to its header. */
@@ -96,7 +96,7 @@ function frameWidthSettingError(value: unknown): string | undefined {
   if (value == null || value === 0) return undefined;
   return typeof value === 'number' && Number.isFinite(value) && value >= MIN_PICTURE_FRAME_WIDTH
     ? undefined
-    : `Enter a width of at least ${MIN_PICTURE_FRAME_WIDTH} pixels, or leave it blank to span the note`;
+    : `Enter a width of at least ${MIN_PICTURE_FRAME_WIDTH} pixels, or leave it blank to use the full width of the note`;
 }
 
 /**

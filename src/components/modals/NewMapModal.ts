@@ -16,10 +16,10 @@ const DETAIL_LEVELS_OFF = 'off';
  * nobody gets detail levels without picking a preset (and confirming).
  */
 const DETAIL_LEVEL_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: DETAIL_LEVELS_OFF, label: 'Off (classic)' },
-  { value: String(LADDER_DEFAULTS.m), label: `${LADDER_DEFAULTS.m} child hexes per edge (recommended)` },
-  { value: '2', label: '2 child hexes per edge' },
-  { value: '15', label: '15 child hexes per edge' }
+  { value: DETAIL_LEVELS_OFF, label: 'Off' },
+  { value: String(LADDER_DEFAULTS.m), label: `${LADDER_DEFAULTS.m} hexes across each hex (recommended)` },
+  { value: '2', label: '2 hexes across each hex' },
+  { value: '15', label: '15 hexes across each hex' }
 ];
 
 /** `ladderM` is passed only for a hex map with a detail-levels preset chosen (and confirmed). */
@@ -51,7 +51,7 @@ class NewMapModal extends Modal {
       .setDesc('A display name for this map (can be left blank)')
       .addText(text => {
         text
-          .setPlaceholder('E.g., goblin cave level 1')
+          .setPlaceholder('Goblin cave, level 1')
           .onChange(value => { this.mapName = value; });
         window.setTimeout(() => text.inputEl.focus(), 10);
       });
@@ -85,7 +85,7 @@ class NewMapModal extends Modal {
     if (hexBtn != null && isLodLadderEnabled()) {
       ladderSetting = new Setting(contentEl)
         .setName('Detail levels')
-        .setDesc('Let this map add finer hexes as you zoom in. Each level splits every hex into this many child hexes per edge.')
+        .setDesc('Adds finer hexes to this map as you zoom in. Choose how many hexes of the next level fit across one hex.')
         .addDropdown(dropdown => {
           for (const option of DETAIL_LEVEL_OPTIONS) dropdown.addOption(option.value, option.label);
           dropdown

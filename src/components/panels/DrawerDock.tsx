@@ -192,7 +192,7 @@ function SpineRibbon({ depth, onDepthChange, hidden, onToggleHide, tileCounts, o
             {tilesEnabled && (
               <button
                 className={`windrose-tile-spine-panebtn ${pane === 'tiles' ? 'active' : ''}`}
-                ref={tooltipRef('Tiles — open', { placement: 'left' })}
+                ref={tooltipRef('Open tiles', { placement: 'left' })}
                 onClick={() => { onPane('tiles'); onExpand(); }}
               >
                 <Icon icon="lucide-layout-dashboard" size={15} />
@@ -200,7 +200,7 @@ function SpineRibbon({ depth, onDepthChange, hidden, onToggleHide, tileCounts, o
             )}
             <button
               className={`windrose-tile-spine-panebtn ${pane === 'objects' ? 'active' : ''}`}
-              ref={tooltipRef('Objects — open', { placement: 'left' })}
+              ref={tooltipRef('Open objects', { placement: 'left' })}
               onClick={() => { onPane('objects'); onExpand(); }}
             >
               <Icon icon="lucide-sofa" size={15} />
@@ -240,7 +240,7 @@ function SpineRibbon({ depth, onDepthChange, hidden, onToggleHide, tileCounts, o
       {tilesEnabled && selectedTileName != null && selectedTileName !== '' && (
         <div
           className="windrose-tile-spine-loaded"
-          ref={tooltipRef(`Loaded: ${selectedTileName}`, { placement: 'left' })}
+          ref={tooltipRef(`Selected tile: ${selectedTileName}`, { placement: 'left' })}
         >
           <div
             ref={chipRef}

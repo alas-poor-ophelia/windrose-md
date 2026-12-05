@@ -51,10 +51,10 @@ const LadderLevelOverlay = (): VNode | null => {
   // Zoomed out past the lock: edits go to the camera's rung until it zooms back in.
   const lockPaused = editLevelLock !== null && camera < editLevelLock;
   const lockTooltip = editLevelLock === null
-    ? `Lock edits to L${camera}`
+    ? `Lock edits to level ${camera}. Zooming in further keeps editing this level.`
     : lockPaused
-      ? `Edits locked to L${editLevelLock}, paused while zoomed out: editing L${edit}. Click to unlock`
-      : `Edits locked to L${editLevelLock}. Click to unlock`;
+      ? `Edits are locked to level ${editLevelLock}, but you are zoomed out past it, so edits go to level ${edit}. Click to unlock.`
+      : `Edits are locked to level ${editLevelLock}. Click to unlock.`;
   const levels = Array.from({ length: ladder.params.maxLevel + 1 }, (_, i) => i);
 
   const zoomToRung = (level: number): void => {
@@ -103,8 +103,8 @@ const LadderLevelOverlay = (): VNode | null => {
           <Icon icon={locked ? 'lucide-lock' : 'lucide-lock-open'} size={14} />
         </button>
         <span className="windrose-ladder-readout">
-          {`level: L${camera}`}
-          {edit !== camera && <span className="windrose-ladder-readout-edit">{`edit: L${edit}`}</span>}
+          {`Level ${camera}`}
+          {edit !== camera && <span className="windrose-ladder-readout-edit">{`Editing level ${edit}`}</span>}
         </span>
       </div>
     </div>

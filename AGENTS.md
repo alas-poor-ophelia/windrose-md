@@ -23,6 +23,12 @@ bd close <id>         # Complete work
 bd dolt push          # Push beads data to remote
 ```
 
+Every machine, Amp orbs included, shares one beads database through the Dolt
+remote on origin (`refs/dolt/data`); Persephone's copy is the original. After
+creating or changing beads, run `bd sync` (pull, merge, push) yourself; no
+approval is needed for it. If it exits 2, someone else edited the same field:
+run `bd dolt pull --strategy theirs`, reapply your edit, then `bd sync` again.
+
 ## Non-Interactive Shell Commands
 
 **ALWAYS use non-interactive flags** with file operations to avoid hanging on confirmation prompts.

@@ -174,7 +174,7 @@ const RerollDungeonButton = (): VNode | null => {
                 </>
               ) : (
                 <>
-                  <p>This will replace all cells and objects on the current layer with a new randomly generated dungeon.</p>
+                  <p>This replaces every cell, edge, and object on the current layer with a new random dungeon.</p>
                   <p>You can undo this.</p>
                   <div className="windrose-reroll-confirm-buttons">
                     <button className="windrose-btn windrose-btn-secondary" onClick={handleCancel}>

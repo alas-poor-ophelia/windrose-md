@@ -243,7 +243,7 @@ const AlmanacPanel = ({ areaId, onAreaChange, active = true }: AlmanacPanelProps
 
   const advanceDay = useCallback(() => {
     void store.advance(1).then(ok => {
-      if (!ok) new Notice('The calendar did not move. Its owner may not allow other plugins to change the date.');
+      if (!ok) new Notice('The calendar did not advance. The plugin that controls the date may not let other plugins change it.');
     });
   }, [store]);
 
@@ -276,7 +276,7 @@ const AlmanacPanel = ({ areaId, onAreaChange, active = true }: AlmanacPanelProps
     return (
       <div className="windrose-almanac windrose-almanac-empty">
         <Icon icon="lucide-cloud-off" size={16} />
-        <span>No weather for this map. Bind a region or the whole map to a weather zone.</span>
+        <span>No weather on this map. Weather comes from the U+13080 weather plugin. With it enabled, choose a weather zone under Weather in Map settings, or from a region's menu on a hex map.</span>
       </div>
     );
   }
@@ -333,7 +333,7 @@ const AlmanacPanel = ({ areaId, onAreaChange, active = true }: AlmanacPanelProps
             </div>
           </div>
         ) : (
-          <div className="windrose-almanac-missing">No report for this zone.</div>
+          <div className="windrose-almanac-missing">No weather report for this zone on this day.</div>
         )}
         {shown != null && <div className="windrose-almanac-describe">{store.describe(shown)}</div>}
       </div>

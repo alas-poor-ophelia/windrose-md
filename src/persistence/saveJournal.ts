@@ -676,13 +676,15 @@ class JournalRestoreModal extends Modal {
     const { contentEl } = this;
     contentEl.empty();
     const conflict = this.source === 'conflict';
-    this.titleEl.setText(conflict ? 'Conflicting edits from a closed pane' : 'Unsaved changes found');
+    this.titleEl.setText(conflict ? 'Conflicting changes from a closed pane' : 'Unsaved changes found');
 
     contentEl.createEl('p', {
       text: conflict
-        ? 'Edits from ' + formatRelativeTime(this.savedAt) + ' could not be saved because this map was changed in another pane. ' +
-          'Restoring them replaces the current map with that older copy plus those edits.'
-        : 'Unsaved changes from ' + formatRelativeTime(this.savedAt) + ' were found for this map. Restore them?',
+        ? 'Windrose kept a copy of this map from ' + formatRelativeTime(this.savedAt) + ' with changes that were not saved, because the map was changed in another pane or window first. ' +
+          '"Restore anyway" replaces the current map with that copy, so anything saved from the other pane since then is lost. ' +
+          '"Keep for later" asks again after Obsidian restarts. "Discard" deletes the copy.'
+        : 'Windrose found a copy of this map from ' + formatRelativeTime(this.savedAt) + ' with changes that were not saved. ' +
+          '"Restore" replaces the saved map with that copy. "Keep for later" asks again after Obsidian restarts. "Discard" deletes the copy.',
     });
     if (this.mapLabel !== '') {
       contentEl.createEl('p', { cls: 'mod-muted', text: this.mapLabel });

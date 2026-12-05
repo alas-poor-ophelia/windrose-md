@@ -214,6 +214,11 @@ function applyAutoTerrains<T extends TerrainRouteLike>(
 /**
  * Compute per-segment distances in cells for a waypoint sequence.
  * Returns an array of length points.length - 1 (empty for 0 or 1 points).
+ *
+ * On grid maps the alternating rule (every second diagonal costs double)
+ * counts diagonals across the whole route, not per segment, so clicking a
+ * diagonal one cell at a time costs the same as measuring it in one go.
+ * Each segment's distance is its share of that running total.
  */
 function computeSegmentDistances(
   points: Point[],
@@ -221,12 +226,21 @@ function computeSegmentDistances(
   diagonalRule: DiagonalRule
 ): number[] {
   const distances: number[] = [];
+  const carryDiagonals = geometry.type === 'grid' && diagonalRule === 'alternating';
+  let diagonalsSoFar = 0;
   for (let i = 1; i < points.length; i++) {
-    distances.push(geometry.getCellDistance(
-      points[i - 1].x, points[i - 1].y,
-      points[i].x, points[i].y,
-      { diagonalRule }
-    ));
+    const a = points[i - 1];
+    const b = points[i];
+    if (carryDiagonals) {
+      const dx = Math.abs(b.x - a.x);
+      const dy = Math.abs(b.y - a.y);
+      const diagonals = Math.min(dx, dy);
+      const doubled = Math.floor((diagonalsSoFar + diagonals) / 2) - Math.floor(diagonalsSoFar / 2);
+      distances.push(Math.abs(dx - dy) + diagonals + doubled);
+      diagonalsSoFar += diagonals;
+    } else {
+      distances.push(geometry.getCellDistance(a.x, a.y, b.x, b.y, { diagonalRule }));
+    }
   }
   return distances;
 }

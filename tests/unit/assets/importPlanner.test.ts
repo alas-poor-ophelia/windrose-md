@@ -55,6 +55,24 @@ describe('aggregateFolderTiers', () => {
   });
 });
 
+describe('aggregateFolderTiers on a single mixed folder', () => {
+  it('splits it into per-tier rows guessed from each tile name', () => {
+    const names = [
+      'Hex - Base (lush).webp', 'Hex - Plains 1.webp', 'Hex - Hills 2.webp',
+      'Hex - River 11 SE.webp', 'Hex - Dirt Path 1 N.webp', 'Hex - Coast - Beach (big) N.webp',
+      'Banner 4 (blue).webp', 'Pins - Banner (tent).webp', 'Buildings - Town (red).webp', 'Lake.webp',
+    ];
+    const rows = aggregateFolderTiers(names.map(n => tile('textures/objects/' + n, 'Miscellaneous')));
+    const byTier = Object.fromEntries(rows.map(r => [r.tier, r.paths.map(p => p.split('/').pop())]));
+    expect(byTier.ground).toEqual(['Hex - Base (lush).webp', 'Hex - Plains 1.webp', 'Hex - Hills 2.webp']);
+    expect(byTier.structure).toHaveLength(3);
+    expect(byTier.decoration).toEqual(['Banner 4 (blue).webp', 'Pins - Banner (tent).webp']);
+    expect(byTier.props).toEqual(['Buildings - Town (red).webp', 'Lake.webp']);
+    expect(new Set(rows.map(r => r.key)).size).toBe(rows.length);
+    expect(rows.every(r => r.category === 'Miscellaneous' && r.mixed?.folderTileCount === 10)).toBe(true);
+  });
+});
+
 describe('mineFilenameTags', () => {
   it('counts distinct tiles per token with a highlight sample', () => {
     const tags = mineFilenameTags([

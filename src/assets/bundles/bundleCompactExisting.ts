@@ -118,13 +118,13 @@ function compactBundleRefusal(app: App, folderIn: string): string | null {
   const folder = normalize(folderIn);
   if (Platform.isMobile) return 'Compacting a bundle is only available on desktop.';
   if (runsInFlight.has(folder) || isBundleWriteInProgress(folder)) {
-    return `${folder} is already being compacted, bundled or imported; wait for it to finish.`;
+    return `${folder} is already being compacted, bundled, or imported. Wait for it to finish.`;
   }
   if (getBundleState(folder) !== 'mounted') return `${folder} is not a fully readable tile bundle, so it cannot be compacted.`;
   if (!getBundleModes(folder).includes('exact')) return `${folder} is already compact.`;
   if (trashOptionOf(app) === 'none') {
     return `Cannot compact ${folder}: your trash setting deletes files permanently, so the exact copy could not be recovered. ` +
-      'Change "Deleted files" in the Files and links settings first.';
+      'In the Files and links settings, set "Deleted files" to one of the trash options first.';
   }
   return null;
 }
@@ -176,7 +176,7 @@ async function runUnlocked(app: App, folder: string, opts: CompactBundleOptions)
   const before = getBundleSegments(folder);
   const superseded = before.filter(s => s.mode === 'exact');
   const marker = getBundleMarker(folder);
-  if (marker == null) return { status: 'refused', folder, message: `${folder} has no readable bundle marker.` };
+  if (marker == null) return { status: 'refused', folder, message: `The bundle.wrbundle file in ${folder} could not be read, so the bundle cannot be compacted.` };
   const entries = entriesFor(folder).entries;
   const bytesBefore = bundleBytes(before);
 
@@ -192,7 +192,7 @@ async function runUnlocked(app: App, folder: string, opts: CompactBundleOptions)
   let keptExact = 0;
   let done = 0;
   for (const e of entries) {
-    if (aborted(opts)) return { status: 'cancelled', folder, message: `Compacting ${folder} was cancelled; nothing changed.` };
+    if (aborted(opts)) return { status: 'cancelled', folder, message: `Compacting ${folder} was cancelled. Nothing changed.` };
     const res = await readEntryBytes(app, e.vaultPath);
     if (isBundleReadFailure(res)) {
       skipped.push({ key: e.key, reason: `read failed (${res.kind})` });
@@ -226,7 +226,7 @@ async function runUnlocked(app: App, folder: string, opts: CompactBundleOptions)
     }
     opts.onProgress?.(++done, entries.length, 'encoding');
   }
-  if (aborted(opts)) return { status: 'cancelled', folder, message: `Compacting ${folder} was cancelled; nothing changed.` };
+  if (aborted(opts)) return { status: 'cancelled', folder, message: `Compacting ${folder} was cancelled. Nothing changed.` };
 
   const written = await writer.finish();
   for (const s of written.skipped) {
@@ -259,7 +259,7 @@ async function runUnlocked(app: App, folder: string, opts: CompactBundleOptions)
     }
   };
   const notice = (): string => (orphaned > 0
-    ? `${orphaned} shard ${orphaned === 1 ? 'file' : 'files'} could not be moved to the trash (see developer console).`
+    ? `${orphaned} bundle ${orphaned === 1 ? 'file' : 'files'} could not be moved to the trash. See the developer console for details.`
     : '');
   const keep = (keptReason: string): CompactBundleResult => ({
     status: 'done', folder, reencoded, keptExact, skipped, retired: false, keptReason, orphaned, message: notice(),
@@ -268,7 +268,7 @@ async function runUnlocked(app: App, folder: string, opts: CompactBundleOptions)
 
   if (written.indexFile === '') {
     await mountBundleFolder(app, folder);
-    return keep('nothing was written');
+    return keep('no image could be written to the compact copy');
   }
 
   // Nothing compressed: the new segment would only duplicate the exact one, so drop it
@@ -286,18 +286,18 @@ async function runUnlocked(app: App, folder: string, opts: CompactBundleOptions)
       }
     }
     await mountBundleFolder(app, folder);
-    return keep('nothing to compact (all images stayed exact)');
+    return keep('no image came out smaller, so the compact copy was removed again');
   }
 
   await mountBundleFolder(app, folder);
   if (skipped.length > 0) {
     const lines = skipped.map(x => `  ${x.key}: ${x.reason}`).join('\n');
     console.warn(`[Windrose] Compacting ${folder}: ${skipped.length} tile(s) not in the compact copy:\n${lines}`);
-    return keep('some tiles could not be copied');
+    return keep('some tiles could not be copied into it');
   }
   const stem = written.indexFile.slice(written.indexFile.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '');
   const fresh = getBundleSegments(folder).find(s => s.hash === stem);
-  if (getBundleState(folder) !== 'mounted' || fresh == null) return keep('the compact copy did not mount');
+  if (getBundleState(folder) !== 'mounted' || fresh == null) return keep('the compact copy could not be loaded');
 
   // Read-back gate, part 1: the new segment as stored on disk holds every key the
   // exact segments hold, each with the id and dims the union served before the run.
@@ -306,13 +306,13 @@ async function runUnlocked(app: App, folder: string, opts: CompactBundleOptions)
     if (s.keys.some(k => !freshKeys.has(k))) return keep('the compact copy is missing tiles the exact copy holds');
   }
   const stored = await readSegmentFromDisk(app, written.indexFile);
-  if (stored == null) return keep('the compact copy did not read back (index)');
+  if (stored == null) return keep('the index file of the compact copy could not be read back');
   for (const [key, want] of expectedMeta) {
     const got = stored.entries[key] as IndexEntry | undefined;
     if (got == null || got.id !== want.id || got.w !== want.w || got.h !== want.h) {
       console.warn(`[Windrose] Compacting ${folder}: ${key} stored as ` +
         `${got == null ? 'nothing' : `id ${got.id} ${got.w}x${got.h}`}, expected id ${want.id} ${want.w}x${want.h}.`);
-      return keep(`the compact copy has a different id or size for ${key}`);
+      return keep(`the compact copy has a different ID or image size for ${key}`);
     }
   }
   // Part 2: every key's bytes from the NEW segment only, against what was written.
@@ -320,14 +320,14 @@ async function runUnlocked(app: App, folder: string, opts: CompactBundleOptions)
   for (const key of fresh.keys) {
     const want = expected.get(key);
     const got = await readSegmentEntryBytes(app, folder, stem, key);
-    if (want == null || isBundleReadFailure(got)) return keep(`the compact copy did not read back (${key})`);
+    if (want == null || isBundleReadFailure(got)) return keep(`${key} could not be read back from the compact copy`);
     const bytes = new Uint8Array(got.bytes);
     if (sniffImageMime(bytes) == null || bytes.byteLength !== want.len || await sha256Hex(bytes) !== want.sha) {
-      return keep(`the compact copy did not read back (${key})`);
+      return keep(`${key} did not match when it was read back from the compact copy`);
     }
     opts.onProgress?.(++verified, fresh.keys.length, 'verifying');
   }
-  if (aborted(opts)) return keep('cancelled before the exact copy was retired');
+  if (aborted(opts)) return keep('the run was cancelled before the exact copy was removed');
 
   // Index files first (the commit points), then a fresh on-disk listing decides
   // which shards no segment references any more, then remount.
@@ -342,8 +342,8 @@ async function runUnlocked(app: App, folder: string, opts: CompactBundleOptions)
   // A failed index trash leaves that segment listing its shards: trash no shard then.
   if (allIndexTrashed) await trashUnreferenced(candidates, total, step);
   await mountBundleFolder(app, folder);
-  if (!allIndexTrashed) return keep('an exact index file could not be moved to the trash');
-  if (getBundleModes(folder).includes('exact')) return keep('an exact segment still serves this bundle; run Compact again');
+  if (!allIndexTrashed) return keep('an index file of the exact copy could not be moved to the trash');
+  if (getBundleModes(folder).includes('exact')) return keep('part of the bundle is still stored exact (run Compact bundle again)');
   return {
     status: 'done', folder, reencoded, keptExact, skipped, retired: true, keptReason: '', orphaned, message: notice(),
     bytesBefore, bytesAfter: bundleBytes(getBundleSegments(folder)),

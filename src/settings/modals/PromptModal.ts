@@ -52,11 +52,11 @@ class PromptModal extends Modal {
       this.close();
     };
 
-    const saveBtn = buttons.createEl('button', { text: 'OK', cls: 'mod-cta' });
+    const saveBtn = buttons.createEl('button', { text: 'Save', cls: 'mod-cta' });
     saveBtn.onclick = () => {
       const trimmed = this.inputValue.trim();
       if (!trimmed) {
-        new Notice('Name cannot be empty');
+        new Notice('Enter a name.');
         return;
       }
       this.resolved = true;

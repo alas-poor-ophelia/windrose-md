@@ -67,7 +67,7 @@ const useNotePinInteraction = (
     // coordinator hands us is a level-0 cell, so refuse while zoomed deeper
     // rather than stamp a root pin from a rung-2 click.
     if (getEditLevel() > 0) {
-      new Notice('Note pins are placed at the root level only.');
+      new Notice('Note pins go on the base map (level 0) only. Zoom out to place one.');
       return true;
     }
 

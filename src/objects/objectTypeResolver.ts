@@ -56,13 +56,13 @@ function resolveObjectSettings(mapType: MapType, objectSetId?: string | null): O
 const UNKNOWN_OBJECT_FALLBACK: ObjectTypeDefinition = {
   id: '__unknown__',
   symbol: '?',
-  label: 'Unknown Object',
+  label: 'Unknown object',
   category: 'markers',
   isUnknown: true
 };
 
 const INTERNAL_TYPES: Record<string, ObjectTypeDefinition> = {
-  'note_pin': { id: 'note_pin', symbol: '📌', label: 'Note Pin', category: 'markers', isBuiltIn: true }
+  'note_pin': { id: 'note_pin', symbol: '📌', label: 'Note pin', category: 'markers', isBuiltIn: true }
 };
 
 /**

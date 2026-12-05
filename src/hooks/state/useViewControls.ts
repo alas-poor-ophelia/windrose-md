@@ -130,7 +130,7 @@ function useViewControls({
     // Depth content lives on the unrotated lattice; a rotated map leaves the
     // ladder view and would strand it (design 06, s19 item 2).
     if (hasDepthContent(mapData)) {
-      new Notice('Rotation is locked while this map has content above level 0.');
+      new Notice('This map cannot be rotated while it has content on deeper detail levels.');
       return;
     }
     const rotations = [0, 90, 180, 270];

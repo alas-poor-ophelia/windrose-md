@@ -34,7 +34,7 @@ async function openViewPanel(page: any): Promise<void> {
 function fogSection(page: any): any {
   return page
     .locator('.windrose-dock-view-section')
-    .filter({ has: page.locator('.windrose-dock-view-section-label', { hasText: "Fog of War" }) });
+    .filter({ has: page.locator('.windrose-dock-view-section-label', { hasText: "Fog of war" }) });
 }
 
 async function openFogToolbar(page: any): Promise<void> {

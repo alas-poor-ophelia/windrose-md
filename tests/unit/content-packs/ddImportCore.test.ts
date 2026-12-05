@@ -12,6 +12,7 @@ import {
 	isEndCapFilename,
 	destFolderOf,
 	analyzePckForWizard,
+	listTextureEntries,
 } from '../../../src/content-packs/ddImportCore';
 
 const enc = (s: string): Uint8Array => new TextEncoder().encode(s);
@@ -277,6 +278,34 @@ describe('analyzePckForWizard', () => {
 		expect(analysis.cellTiles[0].category).toBe('Cave');
 		expect(analysis.cellTiles[0].tags).toEqual(['Cave', 'Colorable']);
 		expect(analysis.packTags).toEqual([{ tag: 'Cave', count: 1 }, { tag: 'Colorable', count: 1 }]);
+	});
+
+	it('leaves out colour masks that pair with a base image, keeps an unpaired one', async () => {
+		const source = buildPckSource([
+			{ path: 'res://packs/t5/textures/objects/Town (red).webp', data: px },
+			{ path: 'res://packs/t5/textures/objects/Town (red) - Colorable.png', data: px },
+			{ path: 'res://packs/t5/textures/objects/Farmland 1b - Colorable.png', data: px },
+		]);
+		const archive = await parsePck(source);
+		const analysis = await analyzePckForWizard(source, archive);
+		expect(analysis.cellTiles.map(t => t.filename).sort()).toEqual(['Farmland 1b - Colorable.png', 'Town (red).webp']);
+		expect(analysis.colorMaskCount).toBe(1);
+		expect(listTextureEntries(archive)).toHaveLength(2);
+	});
+
+	it('exposes wall/path strips (not end caps) as tag targets', async () => {
+		const source = buildPckSource([
+			{ path: 'res://packs/t6/textures/walls/Wall_Stone_01.webp', data: px },
+			{ path: 'res://packs/t6/textures/walls/Wall_Stone_01_end.webp', data: px },
+			{ path: 'res://packs/t6/textures/paths/Bridge_Wood_01.webp', data: px },
+		]);
+		const analysis = await analyzePckForWizard(source, await parsePck(source));
+		expect(analysis.cellTiles).toHaveLength(0);
+		expect(analysis.stripCount).toBe(3);
+		expect(analysis.stripTiles.map(t => t.vaultPath)).toEqual([
+			'textures/walls/Wall_Stone_01.webp',
+			'textures/paths/Bridge_Wood_01.webp',
+		]);
 	});
 
 	it('counts portals as cell tiles, not strips (no sidecar, no strip metadata)', async () => {

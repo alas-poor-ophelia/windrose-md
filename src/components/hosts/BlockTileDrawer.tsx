@@ -29,7 +29,7 @@ interface CompactDrawerHeadProps {
 const CompactDrawerHead = ({ pane, onSelectPane, tilesEnabled, viewMode, onViewModeChange, showTilesetConfigToggle, tilesetConfigOpen, onToggleTilesetConfig, onCollapse }: CompactDrawerHeadProps): VNode => (
   <div className="windrose-cd-head">
     {tilesEnabled ? (
-      <div className="windrose-cd-paneseg interactive-child" role="group" aria-label="Tiles or Objects">
+      <div className="windrose-cd-paneseg interactive-child" role="group" aria-label="Tiles or objects">
         <button
           className={`windrose-cd-segbtn ${pane === 'tiles' ? 'active' : ''}`}
           onClick={() => onSelectPane('tiles')}
@@ -60,7 +60,7 @@ const CompactDrawerHead = ({ pane, onSelectPane, tilesEnabled, viewMode, onViewM
     {showTilesetConfigToggle && (
       <button
         className={`windrose-tb-iconbtn interactive-child ${tilesetConfigOpen ? 'active' : 'ghost'}`}
-        ref={tooltipRef('Tileset settings')}
+        ref={tooltipRef('Tile set display settings')}
         onClick={onToggleTilesetConfig}
       ><Icon icon="lucide-sliders-horizontal" size={14} /></button>
     )}

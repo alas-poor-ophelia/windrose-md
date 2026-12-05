@@ -91,7 +91,7 @@ function DensityModeContent(): VNode {
             {(() => {
               const columns = columnsForDensity(gridDensity, customColumns);
               const calc = calculateGridFromColumns(imageDimensions.width, imageDimensions.height, columns, orientation);
-              return ` (~${Math.round(hexSizeToMeasurement(calc.hexSize, MEASUREMENT_EDGE, orientation))}px hex width)`;
+              return ` (hexes about ${Math.round(hexSizeToMeasurement(calc.hexSize, MEASUREMENT_EDGE, orientation))} px edge to edge)`;
             })()}
           </p>
         </div>
@@ -133,7 +133,7 @@ function MeasurementModeContent(): VNode {
               checked={measurementMethod === MEASUREMENT_EDGE}
               onChange={() => handleMeasurementMethodChange(MEASUREMENT_EDGE)}
             />
-            <span style={{ fontSize: '13px' }}>Edge-to-edge</span>
+            <span style={{ fontSize: '13px' }}>Edge to edge</span>
           </label>
           <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
             <input
@@ -143,12 +143,12 @@ function MeasurementModeContent(): VNode {
               checked={measurementMethod === MEASUREMENT_CORNER}
               onChange={() => handleMeasurementMethodChange(MEASUREMENT_CORNER)}
             />
-            <span style={{ fontSize: '13px' }}>Corner-to-corner</span>
+            <span style={{ fontSize: '13px' }}>Corner to corner</span>
           </label>
         </div>
       </SettingItem>
 
-      <SettingItem name="Size">
+      <SettingItem name="Hex size in the image">
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
           <input
             type="number"
@@ -174,8 +174,8 @@ function MeasurementModeContent(): VNode {
       {/* Calculated result */}
       <div style={{ padding: '8px', background: 'var(--background-secondary)', borderRadius: '4px', marginBottom: '12px' }}>
         <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-          Calculated Grid: {hexBounds.maxCol} columns × {hexBounds.maxRow} rows
-          {` (hexSize: ${effectiveHexSize.toFixed(1)}px)`}
+          Result: {hexBounds.maxCol} columns × {hexBounds.maxRow} rows
+          {` (hex size ${effectiveHexSize.toFixed(1)} px, center to corner)`}
         </p>
       </div>
 
@@ -189,13 +189,13 @@ function MeasurementModeContent(): VNode {
           padding: '4px 0',
           userSelect: 'none'
         }}>
-          Fine-Tune Alignment
+          Fine-tune alignment
         </summary>
 
         <div style={{ marginTop: '8px', padding: '12px', background: 'var(--background-secondary)', borderRadius: '4px' }}>
           <SettingItem
             name="Hex size"
-            description="Adjust if hexes don't align perfectly with your image grid"
+            description="Distance from a hex's center to a corner, in pixels. Adjust it if the hexes drift out of line with the grid in your image."
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <input
@@ -293,7 +293,7 @@ function SizingModeSection(): VNode | null {
             transition: 'all 0.2s'
           }}
         >
-          Quick Setup
+          By column count
         </button>
         <button
           onClick={() => handleSizingModeChange('measurement')}
@@ -310,7 +310,7 @@ function SizingModeSection(): VNode | null {
             transition: 'all 0.2s'
           }}
         >
-          Advanced
+          By hex size
         </button>
       </div>
 
@@ -321,7 +321,7 @@ function SizingModeSection(): VNode | null {
       {/* Opacity slider */}
       <SettingItem
         name={`Image opacity: ${Math.round(imageOpacity * 100)}%`}
-        description="Lower opacity makes the grid more visible over the image"
+        description="Lower opacity makes the grid more visible over the image."
       >
         <NativeSlider
           min={0}
@@ -337,7 +337,7 @@ function SizingModeSection(): VNode | null {
         defaultOpen={false}
         subtitle={`X: ${imageOffsetX}, Y: ${imageOffsetY}`}
       >
-        <SettingItem name="Offset" description="Fine-tune image position relative to grid center">
+        <SettingItem name="Offset" description="How far the image is moved from the center of the grid, in pixels.">
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
             <span style={{ color: 'var(--text-muted)', fontSize: '13px' }}>X:</span>
             <input
@@ -372,13 +372,13 @@ function SizingModeSection(): VNode | null {
           </div>
         </SettingItem>
 
-        <SettingItem name="Interactive alignment" description="Drag the image to align with the grid">
+        <SettingItem name="Interactive alignment" description="Drag the image on the map until it lines up with the grid. This dialog closes without saving, so save other changes first.">
           <button
             onClick={() => onOpenAlignmentMode?.(imageOffsetX, imageOffsetY)}
             class="mod-cta"
             style={{ padding: '6px 12px', fontSize: '12px' }}
           >
-            Adjust
+            Align image…
           </button>
         </SettingItem>
       </CollapsibleSection>

@@ -123,7 +123,7 @@ function FogOfWarSection(): VNode {
 
   const opacityPercent = Math.round((overrides.fogOfWarOpacity ?? 0.9) * 100);
   const subtitle = overrides.fogOfWarImage != null && overrides.fogOfWarImage !== ''
-    ? `Image, ${opacityPercent}% opacity`
+    ? `Texture, ${opacityPercent}% opacity`
     : `${overrides.fogOfWarColor ?? '#000000'}, ${opacityPercent}%`;
 
   return (
@@ -134,7 +134,7 @@ function FogOfWarSection(): VNode {
       subtitle={subtitle}
     >
       <div style={{ opacity: useGlobalSettings ? 0.5 : 1 }}>
-        <SettingItem name="Fog color" description="Used if no image is set, or as fallback">
+        <SettingItem name="Fog color" description="Used when no fog texture is set, or when the texture cannot load.">
           <div style={{ display: 'flex', gap: '6px', alignItems: 'center', position: 'relative' }}>
             <button
               class="windrose-color-button"
@@ -176,7 +176,7 @@ function FogOfWarSection(): VNode {
 
         <SettingItem
           name={`Fog opacity: ${Math.round((overrides.fogOfWarOpacity ?? 0.9) * 100)}%`}
-          description="Higher values make fog more opaque (10-100%)"
+          description="How much the fog hides what is under it, from 10% to 100%."
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <NativeSlider
@@ -200,12 +200,12 @@ function FogOfWarSection(): VNode {
 
         <SettingItem
           name="Fog texture"
-          description="Select a tileable image to use instead of solid color"
+          description="An image from your vault, repeated across the fog in place of the solid color. Use one that repeats without visible seams."
           vertical
         >
           <ImageSearchField
             value={fogImageDisplayName}
-            placeholder="Search for tileable image..."
+            placeholder="Search images"
             disabled={useGlobalSettings}
             onSearch={(value: string) => {
               setFogImageDisplayName(value);
@@ -226,7 +226,7 @@ function FogOfWarSection(): VNode {
 
         <SettingItem
           name="Soft edges"
-          description="Adds a subtle blur effect at fog boundaries"
+          description="Blurs the edge of the fog instead of drawing a hard line."
         >
           <NativeToggle
             value={overrides.fogOfWarBlurEnabled ?? false}
@@ -237,8 +237,8 @@ function FogOfWarSection(): VNode {
 
         {(overrides.fogOfWarBlurEnabled ?? false) && (
           <SettingItem
-            name={`Blur intensity: ${Math.round((overrides.fogOfWarBlurFactor ?? THEME.fogOfWar.blurFactor) * 100)}%`}
-            description="Size of blur as percentage of cell size (5-100%)"
+            name={`Blur width: ${Math.round((overrides.fogOfWarBlurFactor ?? THEME.fogOfWar.blurFactor) * 100)}%`}
+            description="Width of the blurred edge as a percentage of one cell or hex, from 5% to 100%."
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <NativeSlider
@@ -286,14 +286,14 @@ function AppearanceTab(): VNode {
       {globalSettings.objectSets && globalSettings.objectSets.length > 0 && (
         <SettingItem
           name="Object set"
-          description="Override the global object set for this map"
+          description="The object set this map uses in place of the one chosen in the plugin settings."
         >
           <select
             class="dropdown"
             value={objectSetId ?? ''}
             onChange={(e) => handleObjectSetChange(e.currentTarget.value || null)}
           >
-            <option value="">Use global</option>
+            <option value="">Use plugin setting</option>
             {globalSettings.objectSets.map((set) => (
               <option key={set.id} value={set.id}>{set.name}</option>
             ))}
@@ -304,7 +304,7 @@ function AppearanceTab(): VNode {
       <div class={`windrose-override-master${useGlobalSettings ? '' : ' windrose-override-master-active'}`}>
         <SettingItem
           name="Custom appearance settings"
-          description="Override the global appearance for this map — colors, grid line width, fog of war, canvas and picture frame size, and coordinate text colors"
+          description="Use this map's own colors, grid line width, fog of war, map height, picture frame size, and coordinate text colors instead of the plugin settings."
         >
           <NativeToggle
             value={!useGlobalSettings}
@@ -325,23 +325,23 @@ function AppearanceTab(): VNode {
         >
           <ColorPickerItem
             colorKey="gridLineColor"
-            label="Grid lines"
+            label="Grid line color"
             defaultColor={THEME.grid.lines}
           />
           <ColorPickerItem
             colorKey="backgroundColor"
-            label="Background"
+            label="Background color"
             defaultColor={THEME.grid.background}
             align="right"
           />
           <ColorPickerItem
             colorKey="borderColor"
-            label="Cell border"
+            label="Border color"
             defaultColor={THEME.cells.border}
           />
           <ColorPickerItem
             colorKey="coordinateKeyColor"
-            label="Coordinate key"
+            label="Coordinate key color"
             defaultColor={THEME.coordinateKey.color}
             align="right"
           />
@@ -349,8 +349,8 @@ function AppearanceTab(): VNode {
       </div>
 
       <SettingItem
-        name={`Grid line width: ${overrides.gridLineWidth ?? 1}px`}
-        description="Thickness of the grid lines (1-5 pixels)"
+        name={`Grid line width: ${overrides.gridLineWidth ?? 1} px`}
+        description="Thickness of grid lines and hex outlines, from 1 to 5 pixels."
       >
         <div className="windrose-slider-reset-row" style={{ display: 'flex', alignItems: 'center', gap: '8px', opacity: useGlobalSettings ? 0.5 : 1 }}>
           <NativeSlider
@@ -364,7 +364,7 @@ function AppearanceTab(): VNode {
             class="windrose-color-reset-btn"
             disabled={useGlobalSettings}
             onClick={() => !useGlobalSettings && handleLineWidthChange(1)}
-            ref={tooltipRef('Reset to default (1px)')}
+            ref={tooltipRef('Reset to default (1 px)')}
             style={{ cursor: useGlobalSettings ? 'not-allowed' : 'pointer' }}
           >
             <Icon icon="lucide-rotate-ccw" />
@@ -375,8 +375,8 @@ function AppearanceTab(): VNode {
       <FogOfWarSection />
 
       <SettingItem
-        name="Canvas size"
-        description="Height in pixels (leave blank for global defaults)"
+        name="Map height"
+        description="Height in pixels of this map when it is embedded in a note. Leave a field blank to use the plugin setting."
         vertical
       >
         <div style={{ display: 'flex', gap: '12px', width: '100%', opacity: useGlobalSettings ? 0.5 : 1 }}>
@@ -423,7 +423,7 @@ function AppearanceTab(): VNode {
 
       <SettingItem
         name="Picture frame size"
-        description="Size in pixels when this map is in picture frame mode (leave blank for global defaults; blank width spans the note)"
+        description="Size in pixels of this map in picture frame mode (view-only display with every control hidden). Leave a field blank to use the plugin setting."
         vertical
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%', opacity: useGlobalSettings ? 0.5 : 1 }}>
@@ -531,7 +531,7 @@ function InstalledFogPacks({ currentImage, onSelect, disabled }: {
           >
             <span style={{ fontSize: '13px', color: 'var(--text-normal)' }}>{pack.name}</span>
             {isActive && (
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>active</span>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>In use</span>
             )}
           </div>
         );

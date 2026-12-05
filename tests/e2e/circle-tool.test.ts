@@ -33,7 +33,7 @@ test("Circle tool creates cells in data", async ({ page }) => {
   const initialCount = await getTotalCellCount(page, mapId);
 
   await waitForToolPalette(page);
-  await selectSubTool(page, "Rectangle", "Fill Circle");
+  await selectSubTool(page, "Fill rectangle", "Fill circle");
 
   const center = await getCanvasCenter(page);
   // Circle tool: click edge point, then click center
@@ -62,7 +62,7 @@ test("Circle tool cells land on correct layer", async ({ page }) => {
   const initialLayerCount = await getLayerCellCount(page, mapId, activeLayerId!);
 
   await waitForToolPalette(page);
-  await selectSubTool(page, "Rectangle", "Fill Circle");
+  await selectSubTool(page, "Fill rectangle", "Fill circle");
 
   const center = await getCanvasCenter(page);
   await page.mouse.click(center.x + 48, center.y);

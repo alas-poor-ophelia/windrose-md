@@ -38,7 +38,7 @@ const LinkingModeBanner = ({ linkingFrom, onCancel }: LinkingModeBannerProps): V
     <div ref={rootRef} className="windrose-linking-banner">
       <div className="windrose-linking-banner-content">
         <Icon icon="lucide-link-2" />
-        <span>Linking from <strong>{objectLabel}</strong> - click target object</span>
+        <span>Linking from <strong>{objectLabel}</strong>. Choose the object to link it to.</span>
         <button
           className="windrose-linking-banner-cancel"
           onClick={onCancel}

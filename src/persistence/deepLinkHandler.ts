@@ -154,10 +154,10 @@ function copyDeepLinkToClipboard(
   const markdown = generateDeepLinkMarkdown(displayText, notePath, mapId, x, y, zoom, layerId, subHexPath, level);
 
   navigator.clipboard.writeText(markdown).then(() => {
-    new Notice('Deep link copied to clipboard');
+    new Notice('Link copied to clipboard');
   }).catch((err: Error) => {
     console.error('Failed to copy link:', err);
-    new Notice('Failed to copy link');
+    new Notice('Could not copy the link. See the developer console for details.');
   });
 }
 

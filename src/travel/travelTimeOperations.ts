@@ -61,7 +61,7 @@ function resolveModeDistanceInMapUnits(
     }
     return {
       ok: false,
-      reason: `"${mode.name}" is in ${mode.unit.unit} but this map measures ${mapUnit} — change the map's distance unit, or define a custom unit in the pack that anchors ${mode.unit.unit} to ${mapUnit}.`,
+      reason: `"${mode.name}" is in ${mode.unit.unit} but this map measures in ${mapUnit}. Change the map's distance unit, or add a custom unit to the travel pack that defines ${mode.unit.unit} in ${mapUnit} and set the mode to use it.`,
     };
   }
 
@@ -69,7 +69,7 @@ function resolveModeDistanceInMapUnits(
   if (unit == null) {
     return {
       ok: false,
-      reason: `"${mode.name}" references a unit that is no longer in the pack — edit the mode in settings.`,
+      reason: `"${mode.name}" uses a unit that is no longer in the pack. Edit the mode in the travel pack settings.`,
     };
   }
   // The custom unit itself may be the map's unit (a hex-crawl map measuring
@@ -82,7 +82,7 @@ function resolveModeDistanceInMapUnits(
   }
   return {
     ok: false,
-    reason: `"${mode.name}" is in ${unit.name} (anchored to ${unit.baseUnit}) but this map measures ${mapUnit} — change the map's distance unit or the unit's base.`,
+    reason: `"${mode.name}" is in ${unit.name} (defined in ${unit.baseUnit}) but this map measures in ${mapUnit}. Change the map's distance unit, or the base unit of ${unit.name}.`,
   };
 }
 

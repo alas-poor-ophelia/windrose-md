@@ -168,7 +168,7 @@ async function bundleFolderInPlace(app: App, folderIn: string, opts: BundleFolde
   if (runsInFlight.has(folder) || isBundleWriteInProgress(folder)) {
     return {
       status: 'refused', folder, reason: 'in-progress',
-      message: `${folder} is already being bundled or imported; wait for it to finish.`,
+      message: `${folder} is already being bundled or imported. Wait for it to finish.`,
     };
   }
   const run = runUnlocked(app, folder, opts);

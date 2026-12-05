@@ -29,9 +29,9 @@ test("Text label tool can be selected", async ({ page }) => {
   await waitForContainer(page);
 
   await waitForToolPalette(page);
-  await selectToolByTitle(page, "Add Text");
+  await selectToolByTitle(page, "Add text");
 
-  const textToolBtn = page.locator('.windrose-tool-btn[aria-label*="Add Text"]');
+  const textToolBtn = page.locator('.windrose-tool-btn[aria-label*="Add text"]');
   const classes = await textToolBtn.getAttribute("class") || "";
   expect(classes).toContain("windrose-tool-btn-active");
 
@@ -45,7 +45,7 @@ test("Clicking canvas with text tool opens editor modal", async ({ page }) => {
   await waitForContainer(page);
 
   await waitForToolPalette(page);
-  await selectToolByTitle(page, "Add Text");
+  await selectToolByTitle(page, "Add text");
 
   const center = await getCanvasCenter(page);
   await page.mouse.click(center.x, center.y);
@@ -74,7 +74,7 @@ test("Creating a text label persists to data", async ({ page }) => {
   const initialCount = await getLayerTextLabelCount(page, mapId, activeLayerId!);
 
   await waitForToolPalette(page);
-  await selectToolByTitle(page, "Add Text");
+  await selectToolByTitle(page, "Add text");
 
   const center = await getCanvasCenter(page);
   await page.mouse.click(center.x, center.y);
@@ -109,7 +109,7 @@ test("Text label persists after navigation", async ({ page }) => {
   expect(activeLayerId).not.toBeNull();
 
   await waitForToolPalette(page);
-  await selectToolByTitle(page, "Add Text");
+  await selectToolByTitle(page, "Add text");
 
   const center = await getCanvasCenter(page);
   await page.mouse.click(center.x, center.y);

@@ -97,7 +97,7 @@ describe("Weather travel rules setting", () => {
     const fake = createFakeApp();
     fake.install(createFakeApiV1().api);
     const options = travelRulesOptions(weatherGroup(makeTab(fake.app, { weatherTravelInterpreter: "gone.travel" })));
-    expect(options["gone.travel"]).toBe("gone.travel (not loaded)");
+    expect(options["gone.travel"]).toBe("gone.travel (not available)");
   });
 });
 

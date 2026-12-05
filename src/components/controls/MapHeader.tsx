@@ -109,7 +109,7 @@ const MapHeader = ({ mapData, onNameChange, saveStatus, showFooter, onToggleFoot
       <input
         type="text"
         className="windrose-map-name"
-        placeholder="Map Name (optional)"
+        placeholder="Map name (optional)"
         value={mapData.name}
         onChange={(e) => onNameChange((e.target as HTMLInputElement).value)}
       />
@@ -119,7 +119,7 @@ const MapHeader = ({ mapData, onNameChange, saveStatus, showFooter, onToggleFoot
           <button
             className="windrose-header-action-btn interactive-child"
             onClick={handleCopyBlock}
-            ref={tooltipRef('Copy as windrose-map code block')}
+            ref={tooltipRef('Copy map block (paste it into a note to show this map)')}
           >
             <Icon icon="lucide-copy" />
           </button>

@@ -163,9 +163,9 @@ function notifyCorruptedDataFile(dataPath: string): void {
   if (now - lastCorruptionNoticeAt < CORRUPTION_NOTICE_INTERVAL_MS) return;
   lastCorruptionNoticeAt = now;
   new Notice(
-    `Windrose: map data file is corrupted and saves are paused to protect your data.\n\n` +
+    `Windrose: the map data file could not be read. Saving is paused so that nothing overwrites it.\n\n` +
     `File: ${dataPath}\n\n` +
-    `Inspect or restore the file manually, then reload Obsidian to resume saving.`,
+    `Restore a backup from the panel that appears when you open a map. Or repair the file yourself, then reload Obsidian.`,
     15_000
   );
 }
@@ -754,17 +754,18 @@ async function ensureDataFileForNewMap(app: App): Promise<boolean> {
   if (proceed.kind === 'refuse') {
     // Parallax wave-7 finding 5: say why no store was created.
     new Notice(
-      `Windrose: no map data file was created at ${dataPath} because one existed before ` +
-      `(a backup or a corrupt copy beside it). ` +
-      `Open the map to restore it or to create a new data file from the panel.`,
+      `Windrose: the map data file is missing from ${dataPath}. Windrose has used a data file there before, ` +
+      `so it did not create a new one in its place. ` +
+      `Open the map, then put the file back and check again, or create a new empty data file from the panel shown there.`,
       10_000
     );
     return false;
   }
   if (proceed.elsewhere != null) {
     new Notice(
-      `Windrose: a file named like the map data file exists at ${proceed.elsewhere}. ` +
-      `A new data file was created at ${dataPath}; move the old one back if you meant to keep using it.`,
+      `Windrose: creating a new, empty map data file at ${dataPath}. ` +
+      `A file that looks like an earlier data file or backup is at ${proceed.elsewhere}. ` +
+      `If it holds your maps, move it to ${dataPath} in place of the new file.`,
       10_000
     );
   }
@@ -1333,7 +1334,7 @@ function buildMapEntry(
 async function createMapEntry(app: App, mapId: string, mapData: MapData): Promise<void> {
   const result = await enqueueDataFileOp(() => writeMapEntryLocked(app, mapId, mapData, null));
   if (result.status !== 'saved') {
-    throw new Error('Windrose: map data file is unreadable or could not be written, map not created.');
+    throw new Error('The map data file could not be read or written, so the map was not created.');
   }
 }
 

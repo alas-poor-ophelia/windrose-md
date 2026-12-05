@@ -95,7 +95,7 @@ const PartyPinControlsFilters = ({ pin, layers, updatePin }: PartyPinControlsFil
         onClick={() => setFiltersExpanded(open => !open)}
       >
         <Icon icon="lucide-filter" size={12} />
-        <span>Filters &amp; related</span>
+        <span>Filters and related notes</span>
         <Icon icon={filtersExpanded ? 'lucide-chevron-up' : 'lucide-chevron-down'} size={12} />
       </button>
 
@@ -126,7 +126,10 @@ const PartyPinControlsFilters = ({ pin, layers, updatePin }: PartyPinControlsFil
             </div>
           )}
 
-          <label className="windrose-party-controls-field">
+          <label
+            className="windrose-party-controls-field"
+            ref={tooltipRef('List only notes that have at least one of these tags')}
+          >
             <span>Tags</span>
             <input
               type="text"
@@ -138,7 +141,10 @@ const PartyPinControlsFilters = ({ pin, layers, updatePin }: PartyPinControlsFil
             />
           </label>
 
-          <label className="windrose-party-controls-field">
+          <label
+            className="windrose-party-controls-field"
+            ref={tooltipRef('List only notes whose properties match, written as property: value, value. Separate several properties with semicolons.')}
+          >
             <span>Props</span>
             <input
               type="text"
@@ -150,29 +156,32 @@ const PartyPinControlsFilters = ({ pin, layers, updatePin }: PartyPinControlsFil
             />
           </label>
 
-          <label className="windrose-party-controls-field">
+          <label
+            className="windrose-party-controls-field"
+            ref={tooltipRef('Add a Related column to the beacon note. For each nearby note, it lists other notes that share a tag with it or that link to it.')}
+          >
             <span>Related</span>
             <select
               value={pin.relatedMode ?? 'off'}
               onChange={(e) => setRelatedMode((e.target as HTMLSelectElement).value as PartyRelatedMode)}
             >
               <option value="off">Off</option>
-              <option value="tags">By tags</option>
+              <option value="tags">By shared tags</option>
               <option value="backlinks">By backlinks</option>
             </select>
           </label>
 
           <label
             className="windrose-party-controls-field windrose-party-controls-check"
-            ref={tooltipRef('Let other beacons list this one in their nearby results')}
+            ref={tooltipRef('Show this beacon in the nearby results of other beacons')}
           >
-            <span>Visible</span>
+            <span>Listed</span>
             <input
               type="checkbox"
               checked={pin.discoverable !== false}
               onChange={(e) => setDiscoverable((e.target as HTMLInputElement).checked)}
             />
-            <span className="windrose-party-controls-check-text">To other beacons</span>
+            <span className="windrose-party-controls-check-text">By other beacons</span>
           </label>
         </>
       )}
@@ -208,13 +217,13 @@ const PartyPinControlsNote = ({ pin, updatePin, onOpenPartyNote, onCreatePartyNo
         <span>Beacon note</span>
         {pin.partyNote && (
           <>
-            <label className="windrose-party-controls-note-toggle" ref={tooltipRef('Keep the note updated')}>
+            <label className="windrose-party-controls-note-toggle" ref={tooltipRef('Update the note whenever the nearby results change. Text you add outside the generated section is kept.')}>
               <input
                 type="checkbox"
                 checked={pin.partyNote.enabled}
                 onChange={(e) => setNoteEnabled((e.target as HTMLInputElement).checked)}
               />
-              <span>Live</span>
+              <span>Auto-update</span>
             </label>
             <button
               className="windrose-party-controls-note-open"
@@ -273,8 +282,8 @@ const PartyPinControlsNearby = ({ results, travelLabelFor, travelHint, onShowOnM
       )}
       <button
         className="windrose-party-controls-locate"
-        ref={tooltipRef('Recalculate now')}
-        aria-label="Recalculate now"
+        ref={tooltipRef('Update the beacon note now')}
+        aria-label="Update the beacon note now"
         onClick={() => onRecalculate?.()}
       >
         <Icon icon="lucide-refresh-cw" size={12} />
@@ -289,7 +298,7 @@ const PartyPinControlsNearby = ({ results, travelLabelFor, travelHint, onShowOnM
     )}
 
     {results.linked.length === 0 && results.unlinked.length === 0 && results.beacons.length === 0 && (
-      <div className="windrose-party-controls-nearby-empty">Nothing in range</div>
+      <div className="windrose-party-controls-nearby-empty">Nothing in range. Objects with a linked note or a label, and other beacons, show here when they are within range.</div>
     )}
 
     {results.linked.length > 0 && (
@@ -329,7 +338,7 @@ const PartyPinControlsNearby = ({ results, travelLabelFor, travelHint, onShowOnM
 
     {results.unlinked.length > 0 && (
       <>
-        <div className="windrose-party-controls-nearby-subheader">Unlinked</div>
+        <div className="windrose-party-controls-nearby-subheader">Objects without a note</div>
         <div className="windrose-party-controls-nearby-list">
           {results.unlinked.map(result => {
             const travel = travelLabelFor?.(result.distanceInCells) ?? null;

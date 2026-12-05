@@ -249,13 +249,14 @@ The drawer recommends, dims, or disables each sub-tool based on the selected til
 Using the **Draw** sub-tool, lay down **wall segments** and winding **paths** that follow your cursor:
 - Drag a segment to **bow** it into a curve.
 - Edit **vertices** after the fact.
+- **Restyle** a drawn wall or path: select it, then pick another strip in the browser (wall art for walls, path art for paths).
 - Wall and path tiles ("strips") from Dungeondraft packs are detected on import and handled as line assets automatically.
 
 #### Openings
 Walls can carry **openings** — doors, windows, and thresholds seated into gaps cut in the wall itself. These belong to the wall tool, not tile painting: with the **Draw** sub-tool active, select a door or window asset (a Dungeondraft pack's *portals* are detected as opening assets on import) and click a wall to seat it into place. Placement is **scale-aware** — the Scale slider multiplies the art's natural width, and the art seats into its gap preserving its aspect.
 
 - **Click an existing opening** to select it for editing — drag it along its wall, resize it from its edge handles, or delete it.
-- **Alt-click a wall** to cut a **bare threshold** — a capped gap with no art. A **Threshold** entry in the sub-tool ribbon does the same at a default one-cell width.
+- **Alt-click a wall** to cut a **bare threshold** — a capped gap with no art. This works with a wall strip armed too, so packs without door or window art can still have openings (one cell wide; resize it from its edge handles). A **Threshold** entry in the sub-tool ribbon does the same at a default one-cell width.
 - Openings are anchored to their wall segment, so they survive vertex edits, curve changes, and cell-size changes.
 
 Not to be confused with the **door objects** in the [object drawer](#objects): those are grid-placed markers that sit *on top of* the map, while an opening is structural — an actual gap in a wall, with the door art living in the gap.

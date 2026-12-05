@@ -370,7 +370,7 @@ const TilePlacementLayer = ({
       ...(barrier != null ? { canCross: barrier.canCross } : {}),
     });
     if (aborted) {
-      new Notice(`Fill region is unbounded or too large (over ${FLOOD_FILL_LIMIT} cells) — nothing placed. Enclose it with walls first.`);
+      new Notice(`Nothing was filled: the area is not enclosed, or it is larger than ${FLOOD_FILL_LIMIT} cells. Enclose it with walls first.`);
       return;
     }
     if (fillCells.length === 0) return;

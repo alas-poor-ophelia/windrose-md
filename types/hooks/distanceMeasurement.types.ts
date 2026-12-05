@@ -54,7 +54,7 @@ export interface RouteTerrainSampling {
   /** Terrain for the crossing a→b, or null when nothing on the line matched */
   sampleSegment: (a: Point, b: Point, previousTerrainId: string | null) => string | null;
   /** One result per segment of a waypoint sequence (points.length - 1) */
-  sampleRoute: (points: readonly Point[], firstSegmentTerrainId: string | null) => (string | null)[];
+  sampleRoute: (points: readonly Point[]) => (string | null)[];
 }
 
 // ===========================================

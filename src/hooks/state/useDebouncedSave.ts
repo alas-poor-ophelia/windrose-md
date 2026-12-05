@@ -57,7 +57,8 @@ const MAX_SAVE_RETRIES = 6;
 function notifySaveRetriesStopped(): void {
   new Notice(
     'Windrose: this map could not be saved after several attempts, so automatic retries have stopped. ' +
-    'Your changes are kept in memory and in the crash-recovery copy; the next edit tries again.',
+    'Your changes are still in the open map, and in a crash-recovery copy when one can be stored. ' +
+    'Keep the map open. The next edit tries to save again. See the developer console for details.',
     10_000
   );
 }
@@ -103,10 +104,10 @@ interface UseDebouncedSaveResult {
  */
 function notifyStaleUnmountConflict(kept: boolean): void {
   new Notice(
-    'Windrose: your last changes to this map were not saved because the map was changed in another pane. ' +
+    'Windrose: your last changes to this map were not saved, because the map was changed in another pane or window first. ' +
     (kept
-      ? 'A copy was kept; you will be offered it the next time you open this map.'
-      : 'No recovery copy could be kept (too large or out of storage), so those changes are lost.'),
+      ? 'A copy was kept. Windrose offers to restore it the next time you open this map.'
+      : 'No recovery copy could be kept (the map is too large or storage is full), so those changes are lost.'),
     10_000
   );
 }

@@ -180,7 +180,7 @@ const MeasurementControls = ({
           <button
             type="button"
             className="windrose-measure-controls-btn"
-            ref={tooltipRef('Clear measurement (Escape)')}
+            ref={tooltipRef('Clear measurement (Esc)')}
             aria-label="Clear measurement"
             onClick={onClear}
           >
@@ -190,8 +190,8 @@ const MeasurementControls = ({
             <button
               type="button"
               className="windrose-measure-controls-btn"
-              ref={tooltipRef('Recategorize terrain from the map')}
-              aria-label="Recategorize terrain"
+              ref={tooltipRef('Reset terrain from map, including segments you set by hand')}
+              aria-label="Reset terrain from map"
               onClick={onRecategorize}
             >
               <Icon icon="lucide-wand-2" size={14} />
@@ -200,7 +200,7 @@ const MeasurementControls = ({
           <button
             type="button"
             className="windrose-measure-controls-btn windrose-measure-controls-save"
-            ref={tooltipRef(canSave ? 'Save as route' : 'Add at least two waypoints to save')}
+            ref={tooltipRef(canSave ? 'Save as route' : 'Add at least two waypoints to save a route')}
             aria-label="Save as route"
             disabled={!canSave}
             onClick={onSaveRoute}
@@ -279,7 +279,7 @@ const MeasurementControls = ({
                       type="button"
                       className={`windrose-measure-departure${chip.best ? ' is-best' : ''}${chip.day === departureDay ? ' is-selected' : ''}`}
                       aria-pressed={chip.day === departureDay}
-                      ref={tooltipRef(chip.best ? `${chip.label}: ${chip.time}, the fastest start` : `${chip.label}: ${chip.time}`)}
+                      ref={tooltipRef(chip.best ? `${chip.label}: ${chip.time}, the fastest day to leave` : `${chip.label}: ${chip.time}`)}
                       onClick={() => onDepartureChange(chip.day)}
                     >
                       <span className="windrose-measure-departure-day">{chip.label}</span>
@@ -333,7 +333,7 @@ const MeasurementControls = ({
                   <button
                     type="button"
                     className="windrose-measure-controls-travel-toggle"
-                    ref={tooltipRef('Use this travel selection as the default for new maps')}
+                    ref={tooltipRef('Use these travel modes and this day length on new maps, and on maps with no travel selection of their own')}
                     aria-label="Set as default for new maps"
                     onClick={onSetAsDefault}
                   >

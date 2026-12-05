@@ -66,7 +66,7 @@ function BoundsSection(): VNode {
     <div>
       <SettingItem
         name="Bounds shape"
-        description="Rectangular grid or hexagonal ring boundary"
+        description="Rectangular lays hexes out in columns and rows. Radial builds rings of hexes around a center hex."
       >
         <select
           value={boundsShape}
@@ -88,7 +88,7 @@ function BoundsSection(): VNode {
 
       <SettingItem
         name={boundsShape === 'radial' ? 'Radius' : 'Map bounds'}
-        description={`Playable area: ${getPlayableAreaLabel()}${isDisabled ? ' (controlled by background image)' : ''}`}
+        description={`Playable area: ${getPlayableAreaLabel()}${isDisabled ? ' (set by the background image while "Lock bounds to image" is on)' : ''}`}
       >
         {boundsShape === 'radial' ? (
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', opacity: isDisabled ? 0.6 : 1 }}>
@@ -99,7 +99,7 @@ function BoundsSection(): VNode {
               value={hexBounds.maxRing ?? 5}
               onChange={(e: Event) => handleRadiusChange((e.target as HTMLInputElement).value)}
               disabled={isDisabled}
-              ref={tooltipRef('Number of hex rings from center')}
+              ref={tooltipRef('Rings of hexes around the center hex')}
               style={inputStyle}
             />
             <span style={{ color: 'var(--text-muted)', fontSize: '12px' }}>rings</span>
@@ -132,7 +132,7 @@ function BoundsSection(): VNode {
       {backgroundImagePath != null && backgroundImagePath !== '' && (
         <SettingItem
           name="Lock bounds to image"
-          description="Automatically set bounds from image dimensions"
+          description="Windrose works out the bounds from the image size. Turn off to set the bounds yourself."
         >
           <NativeToggle
             value={boundsLocked}

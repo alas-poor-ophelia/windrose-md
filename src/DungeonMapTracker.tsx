@@ -80,7 +80,8 @@ import { useSubHexLink, useCloneLayerRequest } from './hooks/app/useLayerLinkAct
 import { Icon } from './components/shared/Icon';
 import { CornerBrackets } from './components/shared/CornerBrackets';
 import { tooltipRef } from './components/shared/obsidianTooltip';
-import { ensureTileMetadataLoaded } from './persistence/tileMetadata';
+import { ensureTileMetadataLoaded, getTileMetadataForRender } from './persistence/tileMetadata';
+import { resolveTileEntry } from './assets/tilesetOperations';
 
 // ============================================================================
 // LOCAL TYPE DEFINITIONS
@@ -552,6 +553,33 @@ const DungeonMapTracker = ({ mapId = 'default-map', mapName = '', mapType = 'gri
     if (role != null && role !== tileDepth) setTileDepth(role);
   }, [mapData, tileDepth, setTileDepth]);
 
+  // Hex maps: picking a tile arms its own tier, so a river over a base hex
+  // lands on the river's tier (stratum) and stacks instead of replacing the
+  // base. Grid maps already scope the rail to the active band. Runs on a
+  // selection change only. A band picked by hand after an automatic switch
+  // pins it: later picks keep it until the tile is deselected.
+  const lastTierPickRef = useRef<string | null>(null);
+  const autoTierRef = useRef<string | null>(null);
+  const tierPinnedRef = useRef(false);
+  useEffect(() => {
+    const pick = selectedTilesetId != null && selectedTileId != null ? selectedTilesetId + ':' + selectedTileId : null;
+    if (pick === lastTierPickRef.current) return;
+    lastTierPickRef.current = pick;
+    if (pick == null) {
+      autoTierRef.current = null;
+      tierPinnedRef.current = false;
+      return;
+    }
+    if (mapData?.mapType !== 'hex') return;
+    if (autoTierRef.current != null && tileDepth !== autoTierRef.current) tierPinnedRef.current = true;
+    if (tierPinnedRef.current) return;
+    const entry = resolveTileEntry(availableTilesets.find(t => t.id === selectedTilesetId), selectedTileId ?? '');
+    const tier = entry != null ? getTileMetadataForRender()[entry.vaultPath]?.depthAffinity : undefined;
+    if (tier == null) return;
+    autoTierRef.current = tier;
+    if (tier !== tileDepth) handleTileDepthChange(tier);
+  }, [selectedTilesetId, selectedTileId, mapData?.mapType, availableTilesets, tileDepth, handleTileDepthChange]);
+
   // Reading-view media guard (installMediaClickGuard). Attached through a
   // callback ref on the container: an effect keyed on the ref object ran once
   // while the loading placeholder was mounted and never attached (REACT-01).
@@ -696,7 +724,7 @@ const DungeonMapTracker = ({ mapId = 'default-map', mapName = '', mapType = 'gri
   if (mapDeleted || dataMapDeleted) {
     return (
       <div className="windrose-loading">
-        {fullPane ? 'Map deleted.' : 'Map deleted. You can remove this windrose-map code block.'}
+        {fullPane ? 'This map was deleted.' : 'This map was deleted. You can remove this map block from the note.'}
       </div>
     );
   }
@@ -723,7 +751,7 @@ const DungeonMapTracker = ({ mapId = 'default-map', mapName = '', mapType = 'gri
   }
 
   if (isLoading || !mapData) {
-    return <div className="windrose-loading">Loading map...</div>;
+    return <div className="windrose-loading">Loading map…</div>;
   }
 
   // One prop set per panel (STRUCT-A-02): every layout spreads the same bag.
@@ -995,6 +1023,9 @@ const DungeonMapTracker = ({ mapId = 'default-map', mapName = '', mapType = 'gri
           currentObjectSetId={mapData.objectSetId}
           currentWeather={{ weatherZoneId: mapData.weatherZoneId, weatherAnimate: mapData.weatherAnimate }}
           currentBackgroundImage={mapData.backgroundImage ?? null}
+          currentDistanceSettings={mapData.settings?.distanceSettings != null
+            ? { ...mapData.settings.distanceSettings, useGlobalDistance: false }
+            : null}
           currentCells={mapData.mapType === 'hex' ? getActiveLayer(mapData).cells : []}
           currentObjects={mapData.mapType === 'hex' ? getActiveLayer(mapData).objects : []}
           mapData={mapData}

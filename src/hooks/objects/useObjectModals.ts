@@ -54,7 +54,7 @@ const useObjectModals = ({ onObjectsChange, handleNoteSubmit }: UseObjectModalsA
       if (!mapData) return;
       const objectId = selectedItem.id;
       const obj = getActiveLayer(mapData).objects.find((o: MapObject) => o.id === objectId);
-      const objTitle = obj?.label != null && obj.label !== '' ? obj.label : 'Object';
+      const objTitle = obj?.label != null && obj.label !== '' ? obj.label : 'this object';
       const objTooltip = obj?.customTooltip ?? '';
 
       openNativeTextInputModal({
@@ -62,8 +62,8 @@ const useObjectModals = ({ onObjectsChange, handleNoteSubmit }: UseObjectModalsA
         onSubmit: (content: string) => {
           handleNoteSubmit(content, objectId);
         },
-        title: `Note for ${objTitle}`,
-        placeholder: 'Add a custom note...',
+        title: `Hover note for ${objTitle}`,
+        placeholder: 'Shown when you hover over the object',
         submitText: 'Add note',
         initialValue: objTooltip
       });

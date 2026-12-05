@@ -36,7 +36,7 @@ class ObjectSetImportModal extends Modal {
     contentEl.createEl('h2', { text: 'Import object set from folder' });
 
     contentEl.createEl('p', {
-      text: 'Enter the vault path to a folder containing objects.json.',
+      text: 'Choose a vault folder that contains an objects.json file, such as a folder made by exporting a set.',
       cls: 'setting-item-description'
     });
 
@@ -46,7 +46,7 @@ class ObjectSetImportModal extends Modal {
 
     new Setting(contentEl)
       .setName('Folder path')
-      .setDesc('Vault-relative path (e.g. Object-sets/my-set)')
+      .setDesc('Path from the top of your vault.')
       .addSearch(search => {
         new FolderSuggest(this.app, search.inputEl);
         search
@@ -83,7 +83,7 @@ class ObjectSetImportModal extends Modal {
             const data = JSON.parse(content) as ObjectSetImportData;
 
             if (data.windroseMD_objectSet !== true) {
-              previewArea.createEl('p', { text: 'Not a valid object set.', cls: 'windrose-import-error' });
+              previewArea.createEl('p', { text: 'The objects.json file in this folder is not a Windrose object set.', cls: 'windrose-import-error' });
               previewArea.show();
               return;
             }
@@ -95,13 +95,13 @@ class ObjectSetImportModal extends Modal {
               const hexData = data.hex;
               const objCount = ((hexData.customObjects as unknown[]) ?? []).length;
               const overCount = Object.keys((hexData.objectOverrides as Record<string, unknown>) ?? {}).length;
-              scope.push('Hex: ' + objCount + ' custom, ' + overCount + ' overrides');
+              scope.push('Hex maps: ' + objCount + (objCount === 1 ? ' custom object, ' : ' custom objects, ') + overCount + (overCount === 1 ? ' changed built-in object' : ' changed built-in objects'));
             }
             if (data.grid != null) {
               const gridData = data.grid;
               const objCount = ((gridData.customObjects as unknown[]) ?? []).length;
               const overCount = Object.keys((gridData.objectOverrides as Record<string, unknown>) ?? {}).length;
-              scope.push('Grid: ' + objCount + ' custom, ' + overCount + ' overrides');
+              scope.push('Grid maps: ' + objCount + (objCount === 1 ? ' custom object, ' : ' custom objects, ') + overCount + (overCount === 1 ? ' changed built-in object' : ' changed built-in objects'));
             }
             for (const line of scope) {
               previewArea.createEl('p', { text: line, cls: 'setting-item-description' });
@@ -111,14 +111,14 @@ class ObjectSetImportModal extends Modal {
             const existing = (this.plugin.settings.objectSets ?? []).find(s => s.name === data.name);
             if (existing) {
               previewArea.createEl('p', {
-                text: 'A set named "' + (data.name as string) + '" already exists. It will be imported with a unique name.',
+                text: 'A set named "' + (data.name as string) + '" already exists. The imported set will get a number after its name.',
                 cls: 'windrose-import-note'
               });
             }
 
             previewArea.show();
           } catch (err: unknown) {
-            previewArea.createEl('p', { text: 'Error reading: ' + (err as Error).message, cls: 'windrose-import-error' });
+            previewArea.createEl('p', { text: 'Could not read objects.json: ' + (err as Error).message, cls: 'windrose-import-error' });
             previewArea.show();
           }
         }));
@@ -131,14 +131,14 @@ class ObjectSetImportModal extends Modal {
     const importBtn = buttons.createEl('button', { text: 'Import', cls: 'mod-cta' });
     importBtn.onclick = async () => {
       if (!folderPath) {
-        new Notice('Enter a folder path first');
+        new Notice('Enter a folder path first.');
         return;
       }
 
       try {
         const set = await ObjectSetHelpers.importSetFromFolder(this.plugin, folderPath);
         await this.plugin.saveSettings();
-        new Notice('Imported set: ' + set.name);
+        new Notice('Imported object set "' + set.name + '".');
         this.onImport();
         this.close();
       } catch (err: unknown) {

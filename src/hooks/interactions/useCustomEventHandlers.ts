@@ -213,7 +213,7 @@ function useCustomEventHandlers({
       };
     }, { cosmetic: true });
 
-    new Notice(`Navigated to location on ${mapData?.name ?? 'map'}`);
+    new Notice(`Showing the linked location on ${mapData?.name ?? 'the map'}`);
   };
 
   // Stashed target view for a link into a sub-hex; applied once the drill lands.

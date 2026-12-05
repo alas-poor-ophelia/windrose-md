@@ -274,14 +274,14 @@ export async function selectToolByIndex(page: any, index: number): Promise<void>
  * setTooltip; the legacy `title` attribute was removed to avoid double
  * tooltips). The wall tool's label is "Draw Wall/Path (select from Walls
  * tab)", which collides with an `[aria-label*="Draw"]` match against the
- * paint tool ("Draw (fill cells)"). Normalize common patterns.
+ * paint tool ("Paint cells"). Normalize common patterns.
  */
 function toolTitleSelector(titlePattern: string): string {
   const p = titlePattern.toLowerCase();
-  // "Draw" alone (or "Draw (fill cells)") should mean the paint/fill tool,
-  // NOT the wall tool. Disambiguate via "fill cells".
-  if (p === "draw" || p.includes("fill cells")) {
-    return `.windrose-tool-btn[aria-label*="fill cells"]`;
+  // "Draw" alone (or "Paint cells") should mean the paint/fill tool,
+  // NOT the wall tool. Disambiguate via "Paint cells".
+  if (p === "draw" || p.includes("paint cells")) {
+    return `.windrose-tool-btn[aria-label*="Paint cells"]`;
   }
   if (p.includes("wall")) {
     return `.windrose-tool-btn[aria-label*="Wall"]`;
@@ -612,14 +612,14 @@ export async function getLayerEdgeCount(page: any, mapId: string, layerId: strin
  * Strata mode. Requires the layer drawer to already be open.
  *
  * The mode toggle button (`.windrose-dock-board-btn.mode`) switches Simple↔Strata;
- * its title is "Switch to Strata (layers)" in Simple mode. If the map is a
+ * its title starts with "Show layers, grouped in four strata" in Simple mode. If the map is a
  * non-board (flat-list) map, no toggle is present and we no-op.
  */
 export async function ensureStrataMode(page: any): Promise<void> {
   // Already showing layer rows (strata or flat list) → nothing to do.
   if (await page.locator('.windrose-dock-layer-row').count() > 0) return;
 
-  const toStrata = page.locator('.windrose-dock-board-btn.mode[aria-label="Switch to Strata (layers)"]');
+  const toStrata = page.locator('.windrose-dock-board-btn.mode[aria-label^="Show layers, grouped in four strata"]');
   if (await toStrata.count() > 0) {
     await toStrata.first().click();
     await page.waitForTimeout(400);

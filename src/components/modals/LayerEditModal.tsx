@@ -134,7 +134,7 @@ const LayerEditModal = ({
         className="windrose-modal-content windrose-layer-edit-modal"
         onMouseDown={handleModalClick}
       >
-        <h3 className="windrose-modal-title">Edit Layer</h3>
+        <h3 className="windrose-modal-title">Edit layer</h3>
 
         {/* Name input */}
         <div className="windrose-layer-edit-section">
@@ -187,7 +187,7 @@ const LayerEditModal = ({
                 className="windrose-symbol-input"
                 value={symbol}
                 onChange={(e) => setSymbol((e.target as HTMLInputElement).value)}
-                placeholder="Type or select..."
+                placeholder="Type or choose a symbol"
                 maxLength={8}
               />
               <div className="windrose-symbol-preview">
@@ -217,7 +217,7 @@ const LayerEditModal = ({
               className="windrose-icon-search"
               value={searchQuery}
               onChange={(e) => setSearchQuery((e.target as HTMLInputElement).value)}
-              placeholder="Search icons..."
+              placeholder="Search icons"
             />
             <div className="windrose-icon-category-tabs">
               <button
@@ -252,11 +252,11 @@ const LayerEditModal = ({
               ))}
               {filteredIcons.length > ICON_GRID_MAX_VISIBLE && (
                 <div className="windrose-icon-grid-more">
-                  +{filteredIcons.length - ICON_GRID_MAX_VISIBLE} more...
+                  +{filteredIcons.length - ICON_GRID_MAX_VISIBLE} more. Search to find them.
                 </div>
               )}
               {filteredIcons.length === 0 && (
-                <div className="windrose-icon-grid-empty">No icons found</div>
+                <div className="windrose-icon-grid-empty">No icons match your search</div>
               )}
             </div>
           </div>
@@ -274,7 +274,7 @@ const LayerEditModal = ({
               )}
               <span className="windrose-layer-preview-name">
                 {getDisplayName().length > LAYER_NAME_MAX_LENGTH
-                  ? getDisplayName().slice(0, LAYER_NAME_TRUNCATE_AT) + '...'
+                  ? getDisplayName().slice(0, LAYER_NAME_TRUNCATE_AT) + '…'
                   : getDisplayName()}
               </span>
             </div>
@@ -300,7 +300,7 @@ const LayerEditModal = ({
         </div>
 
         <div className="windrose-modal-hint">
-          Press Enter to save, Esc to cancel
+          Enter saves. Esc cancels.
         </div>
       </div>
     </div>

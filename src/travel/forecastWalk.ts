@@ -313,12 +313,12 @@ function speedPerHourFromMode(
   const perUnit = computeTravelTime(1, mapUnit, mode, pack);
   if (!perUnit.ok) return perUnit;
   if (!(Number.isFinite(perUnit.amount) && perUnit.amount > 0)) {
-    return { ok: false, reason: `"${mode.name}" has no usable speed — check its distance and time in settings.` };
+    return { ok: false, reason: `"${mode.name}" has no usable speed. Check its distance and time in the travel pack settings.` };
   }
   const perBase = 1 / perUnit.amount;
   if (perUnit.base === 'hours') return { ok: true, speedPerHour: perBase };
   if (!(Number.isFinite(hoursPerDay) && hoursPerDay > 0)) {
-    return { ok: false, reason: `"${mode.name}" is measured per day — choose a travel allowance to cost it day by day.` };
+    return { ok: false, reason: `"${mode.name}" is measured per day. Choose a day length to work out its travel time day by day.` };
   }
   return { ok: true, speedPerHour: perBase / hoursPerDay };
 }

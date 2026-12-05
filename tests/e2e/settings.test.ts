@@ -42,7 +42,7 @@ test("Settings modal opens when settings button is clicked", async ({ page }) =>
   // Header text: native uses .modal-title, fallback uses .windrose-modal-header h3
   const header = page.locator('.modal-title, .windrose-modal-header h3').first();
   const headerText = await header.textContent();
-  expect(headerText).toContain("Map Settings");
+  expect(headerText).toContain("Map settings");
 
   expect(errors).toHaveLength(0);
 });
@@ -94,7 +94,7 @@ test("Settings modal has Hex Grid tab for hex maps", async ({ page }) => {
   for (let i = 0; i < tabCount; i++) {
     tabTexts.push((await tabs.nth(i).textContent() || "").trim());
   }
-  expect(tabTexts).toContain("Hex Grid");
+  expect(tabTexts).toContain("Hex grid");
 
   expect(errors).toHaveLength(0);
 });

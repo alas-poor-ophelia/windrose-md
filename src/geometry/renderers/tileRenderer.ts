@@ -20,13 +20,10 @@ import { getTileMetadataForRender } from '../../persistence/tileMetadata';
 import { CAN_SET_PATTERN_TRANSFORM, shadowBlurImage, pyramidLevels, pyramidBlurImage, canvasBlurCapabilities, releaseTileScratchCanvases } from './canvasBlur';
 import { renderRegionFills, computeRegionPatternTransform, regionFeatherPx } from './regionFillRenderer';
 import type { RegionGroup } from './regionFillRenderer';
-import { SQRT3, isFolderTileset, sortTilesForRendering, calculateTileDrawRect, tileOrientationAdaptation, makeEntryLookup } from './computeTileDrawPlan';
+import { sortTilesForRendering, calculateTileDrawRect, tileOrientationAdaptation, makeEntryLookup, planTileArtRect } from './computeTileDrawPlan';
 import type { TileGeometry, TileViewState, TileRenderOptions } from './computeTileDrawPlan';
 import { hexClipPathString, tileClipHexes, unionHexClipPath } from './tileClipRegion';
 
-/** Fallbacks when a tileset does not set its own stamp threshold / minimum stamp scale. */
-const DEFAULT_STAMP_THRESHOLD = 0.5;
-const DEFAULT_MIN_STAMP_SCALE = 0.35;
 /** Draw/source width ratio above which a tile draw counts as an upscale and
  *  gets imageSmoothingQuality 'high' instead of the default bilinear 'low'. */
 const UPSCALE_HQ_THRESHOLD = 1.25;
@@ -34,6 +31,67 @@ const UPSCALE_HQ_THRESHOLD = 1.25;
 /** Intrinsic pixel width of a draw source (image natural width, else canvas width). */
 function sourceWidth(src: HTMLImageElement | HTMLCanvasElement): number {
   return 'naturalWidth' in src && src.naturalWidth > 0 ? src.naturalWidth : src.width;
+}
+
+/**
+ * Placeholder for a placed tile whose art is not available: a faint hatched
+ * footprint with a dashed outline and a small crossed-out picture mark. Grid
+ * tiles cover their stored span from the anchor cell; hex tiles their hexagon.
+ */
+function drawMissingTilePlaceholder(
+  ctx: CanvasRenderingContext2D,
+  tile: TileAssignment,
+  screenX: number,
+  screenY: number,
+  geometry: TileGeometry,
+  zoom: number,
+  color: string,
+  alpha: number,
+): void {
+  const isGrid = geometry.orientation !== 'flat' && geometry.orientation !== 'pointy';
+  const size = geometry.hexSize * zoom;
+  if (size < 4) return;
+  const span = isGrid && tile.freeform !== true ? effectiveSpan(tile) : { spanW: 1, spanH: 1 };
+  const inset = Math.min(2, size * 0.05);
+  const path = isGrid ? new Path2D() : new Path2D(hexClipPathString(screenX, screenY, size * 0.92, geometry.orientation));
+  if (isGrid) path.rect(screenX - size / 2 + inset, screenY - size / 2 + inset, span.spanW * size - 2 * inset, span.spanH * size - 2 * inset);
+  const cx = screenX + ((span.spanW - 1) / 2) * size;
+  const cy = screenY + ((span.spanH - 1) / 2) * size;
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  // Hatching, clipped to the footprint.
+  ctx.save();
+  ctx.clip(path);
+  ctx.globalAlpha *= 0.25;
+  const reach = size * Math.max(span.spanW, span.spanH) * 1.5;
+  const step = Math.max(6, size / 6);
+  ctx.beginPath();
+  for (let d = -reach; d <= reach; d += step) {
+    ctx.moveTo(cx + d - reach, cy + reach);
+    ctx.lineTo(cx + d + reach, cy - reach);
+  }
+  ctx.stroke();
+  ctx.restore();
+  // Dashed outline.
+  const markAlpha = ctx.globalAlpha;
+  ctx.globalAlpha = markAlpha * 0.7;
+  ctx.setLineDash([Math.max(2, size / 12), Math.max(2, size / 12)]);
+  ctx.stroke(path);
+  ctx.setLineDash([]);
+  ctx.globalAlpha = markAlpha;
+  // Missing-image mark: a small picture frame with a slash through it.
+  const m = Math.min(size * 0.28, 14);
+  if (m >= 5) {
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(cx - m / 2, cy - m * 0.4, m, m * 0.8);
+    ctx.beginPath();
+    ctx.moveTo(cx - m * 0.6, cy + m * 0.5);
+    ctx.lineTo(cx + m * 0.6, cy - m * 0.5);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 
@@ -54,27 +112,29 @@ function renderTiles(
 ): void {
   const terrainStrokes = options?.terrainStrokes ?? [];
   if ((tiles == null || tiles.length === 0) && terrainStrokes.length === 0) return;
-  if (tilesets == null || tilesets.length === 0) return;
+  const placeholderColor = options?.missingPlaceholderColor;
+  if ((tilesets == null || tilesets.length === 0) && placeholderColor == null) return;
+  tilesets ??= [];
   tiles ??= [];
 
   const getCachedImage = options?.getCachedImage;
   if (!getCachedImage) return;
 
   const lookupEntry = makeEntryLookup(tilesets);
+  // A tileset registered with an empty tile list has not been scanned yet
+  // (tile lists are stripped on save and the builder drops empty sets), so
+  // only tiles of an unregistered set, or missing from a scanned set, count
+  // as missing: no placeholder flashes while a map loads.
+  const scannedById = new Map<string, boolean>();
+  for (const ts of tilesets) scannedById.set(ts.id, (scannedById.get(ts.id) ?? false) || ts.tiles.length > 0);
+  const isMissing = (tile: TileAssignment): boolean => scannedById.get(tile.tilesetId) !== false;
 
   // Per-tile metadata drives render-mode resolution (terrain → seamless region
   // fill vs. discrete cell stamp). Read fresh each frame from the global accessor
   // — same idiom as getTheme() — so it stays live without a cache-version dance.
   const metaStore = options?.tileMetadata ?? getTileMetadataForRender();
 
-  // Pre-compute cell screen dimensions (constant for all tiles in this frame)
   const isGrid = geometry.orientation !== 'flat' && geometry.orientation !== 'pointy';
-  const hexScreenWidth = isGrid
-    ? geometry.hexSize * viewState.zoom
-    : geometry.orientation === 'flat' ? 2 * geometry.hexSize * viewState.zoom : SQRT3 * geometry.hexSize * viewState.zoom;
-  const hexScreenHeight = isGrid
-    ? geometry.hexSize * viewState.zoom
-    : geometry.orientation === 'flat' ? SQRT3 * geometry.hexSize * viewState.zoom : 2 * geometry.hexSize * viewState.zoom;
 
   // Partition by depth tier, then by placement within each tier
   const DEPTH_ORDER = ['ground', 'structure', 'props', 'decoration'] as const;
@@ -86,8 +146,9 @@ function renderTiles(
     regionByDepth.set(d, new Map());
   }
 
-  // Region fills only apply to grid maps with a transformable pattern.
-  const canRegion = CAN_SET_PATTERN_TRANSFORM && isGrid;
+  // Region fills need a transformable pattern; on hex the mask is the union
+  // of the painted hexagons (see renderRegionFills).
+  const canRegion = CAN_SET_PATTERN_TRANSFORM;
   const hiddenLayers = options?.hiddenLayers;
   for (const t of tiles) {
     const depth = t.depth ?? 'ground';
@@ -130,9 +191,8 @@ function renderTiles(
     else bucket.fill.push(t);
   }
 
-  // Terrain brush strokes join the region pass. They have no cell dependency,
-  // so unlike cell region fills they are NOT gated on isGrid — world-anchored
-  // pattern transforms work identically on hex (worldToScreen is affine).
+  // Terrain brush strokes join the region pass. World-anchored pattern
+  // transforms work identically on hex (worldToScreen is affine).
   if (CAN_SET_PATTERN_TRANSFORM) {
     for (const s of terrainStrokes) {
       if (s.points.length < 2) continue;
@@ -172,7 +232,19 @@ function renderTiles(
 
   const drawCellTile = (tile: TileAssignment): void => {
     const lookup = lookupEntry(tile.tilesetId, tile.tileId);
-    if (!lookup) return;
+    if (!lookup) {
+      if (placeholderColor != null && isMissing(tile)) {
+        const at = tile.freeform === true && tile.worldX != null && tile.worldY != null
+          ? { worldX: tile.worldX, worldY: tile.worldY }
+          : geometry.hexToWorld(tile.col, tile.row);
+        const s = geometry.worldToScreen(at.worldX, at.worldY, viewState.x, viewState.y, viewState.zoom);
+        const span = effectiveSpan(tile);
+        const r = geometry.hexSize * viewState.zoom * (Math.max(span.spanW, span.spanH) + 1);
+        if (s.screenX + r < 0 || s.screenX - r > canvasW || s.screenY + r < 0 || s.screenY - r > canvasH) return;
+        drawMissingTilePlaceholder(ctx, tile, s.screenX, s.screenY, geometry, viewState.zoom, placeholderColor, opacity);
+      }
+      return;
+    }
 
     const { entry, tileset } = lookup;
     const img = getCachedImage(entry.vaultPath);
@@ -187,91 +259,21 @@ function renderTiles(
           return geometry.worldToScreen(world.worldX, world.worldY, viewState.x, viewState.y, viewState.zoom);
         })();
 
-    // Multi-cell footprint (grid, snapped tiles only). The draw rect is sized to
-    // the UNROTATED span and centered on the footprint center derived from the
-    // EFFECTIVE (rotation-swapped) span; rotating that rect about the same center
-    // then fills the swapped cell box exactly. 1x1 / hex / freeform tiles collapse
-    // back to the anchor cell center, leaving existing behavior unchanged.
-    const resolvedSpan = isGrid && tile.freeform !== true
-      ? resolveTileRender(tile, metaStore[entry.vaultPath], tileset)
-      : null;
-    const spanW = resolvedSpan?.spanW ?? 1;
-    const spanH = resolvedSpan?.spanH ?? 1;
-    const eff = spanW > 1 || spanH > 1
-      ? effectiveSpan({ spanW, spanH, rotation: tile.rotation })
-      : { spanW, spanH };
-    const centerX = screen.screenX + ((eff.spanW - 1) / 2) * hexScreenWidth;
-    const centerY = screen.screenY + ((eff.spanH - 1) / 2) * hexScreenHeight;
-
-    // Art-orientation adaptation (hex maps only): mismatched hexagonal art is
-    // sized in its own orientation's frame — the transpose of the cell bbox —
-    // then rotated ±30° about the cell center below.
-    const adapt = tileOrientationAdaptation(geometry.orientation, tileset.artOrientation);
-    const frameW = adapt.rotationDeg !== 0 ? hexScreenHeight : hexScreenWidth;
-    const frameH = adapt.rotationDeg !== 0 ? hexScreenWidth : hexScreenHeight;
-    const cellW = frameW * spanW;
-    const cellH = frameH * spanH;
-
-    const folder = isFolderTileset(tileset) ? tileset : null;
-    const hexHeight = folder?.hexHeight ?? tileset.tileHeight;
-    const maxOverflow = Math.max(folder?.overflowTop ?? 0, folder?.overflowBottom ?? 0, tileset.tileHeight);
-
-    // Viewport culling (generous margin for overflow)
-    const margin = maxOverflow * viewState.zoom * 2;
-    if (screen.screenX < -margin || screen.screenX > canvasW + margin ||
-        screen.screenY < -margin || screen.screenY > canvasH + margin) {
-      return;
-    }
-
-    // Auto-detect fit mode for mixed tilesets: if the actual image dimensions
-    // differ significantly from the tileset's declared dimensions, this tile
-    // is a stamp/object (not cell-filling). Scale it relative to the tileset's
-    // coordinate space so a 55px stamp in a 256px tileset stays small.
-    let drawOverride: { drawX: number; drawY: number; drawWidth: number; drawHeight: number } | null = null;
-    const natW = img.naturalWidth;
-    const natH = img.naturalHeight;
-    if (natW > 0 && natH > 0 && tile.fitMode == null) {
-      const wRatio = natW / tileset.tileWidth;
-      const hRatio = natH / hexHeight;
-      const stampThreshold = tileset.stampThreshold ?? DEFAULT_STAMP_THRESHOLD;
-      if (wRatio < stampThreshold || hRatio < stampThreshold) {
-        // Scale relative to the footprint using pre-computed screen dimensions
-        const fillScaleX = cellW / tileset.tileWidth;
-        const fillScaleY = cellH / hexHeight;
-        // Use the smaller fill scale to preserve aspect ratio
-        const baseScale = Math.min(fillScaleX, fillScaleY);
-        // Ensure stamps are at least minStampScale of the footprint's smaller dimension
-        const minHexDim = Math.min(cellW, cellH);
-        const minStampDim = minHexDim * (tileset.minStampScale ?? DEFAULT_MIN_STAMP_SCALE);
-        const naturalMinDim = Math.min(natW, natH) * baseScale;
-        const effectiveScale = (naturalMinDim < minStampDim
-          ? baseScale * (minStampDim / naturalMinDim)
-          : baseScale) * (tile.scale ?? 1);
-        const drawWidth = natW * effectiveScale;
-        const drawHeight = natH * effectiveScale;
-        drawOverride = {
-          drawX: centerX - drawWidth / 2,
-          drawY: centerY - drawHeight / 2,
-          drawWidth,
-          drawHeight,
-        };
-      }
-    }
-
-    let rect = drawOverride ?? calculateTileDrawRect(
-      centerX, centerY,
-      tileset, geometry.hexSize, viewState.zoom, adapt.sizeOrientation,
-      tile.fitMode, spanW, spanH
+    // Per-tile art rect: each tile is sized from its own image (natural
+    // aspect at the tileset's px-per-cell scale) or fitted to its cell for
+    // the tileset's reference family; see planTileArtRect.
+    const rect = planTileArtRect(
+      tile, tileset, metaStore[entry.vaultPath], img.naturalWidth, img.naturalHeight,
+      geometry.orientation, geometry.hexSize, viewState.zoom, screen.screenX, screen.screenY,
     );
+    const { centerX, centerY } = rect;
 
-    // Apply per-tile scale to non-stamp tiles (stamps already applied above)
-    if (drawOverride == null && tile.scale != null && tile.scale !== 1) {
-      const s = tile.scale;
-      const cx = rect.drawX + rect.drawWidth / 2;
-      const cy = rect.drawY + rect.drawHeight / 2;
-      const w = rect.drawWidth * s;
-      const h = rect.drawHeight * s;
-      rect = { drawX: cx - w / 2, drawY: cy - h / 2, drawWidth: w, drawHeight: h };
+    // Viewport culling on the drawn art (rotation-safe: the half-diagonal of
+    // the rect bounds every rotation about its center).
+    const reach = Math.hypot(rect.drawWidth, rect.drawHeight) / 2 +
+      Math.hypot(rect.drawX + rect.drawWidth / 2 - centerX, rect.drawY + rect.drawHeight / 2 - centerY);
+    if (centerX + reach < 0 || centerX - reach > canvasW || centerY + reach < 0 || centerY - reach > canvasH) {
+      return;
     }
 
     // Ladder depth: clip the snapped tile to its home-rung hexagon (screen space,
@@ -303,7 +305,7 @@ function renderTiles(
 
     // Apply rotation/flip if needed. Orientation adaptation composes with the
     // user rotation (both are about the cell center, so they commute).
-    const totalRotation = (tile.rotation ?? 0) + adapt.rotationDeg;
+    const totalRotation = (tile.rotation ?? 0) + rect.adaptRotationDeg;
     const needsTransform = totalRotation !== 0 || tile.flipH === true;
     if (needsTransform) {
       ctx.save();

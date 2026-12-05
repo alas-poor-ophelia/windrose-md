@@ -39,7 +39,7 @@ class ObjectSetExportModal extends Modal {
 
     new Setting(contentEl)
       .setName('Set name')
-      .setDesc('Name used for the export folder')
+      .setDesc('Name of the exported set and of its folder.')
       .addText(text => text
         .setValue(exportName)
         .onChange((v: string) => { exportName = v; }));
@@ -63,7 +63,7 @@ class ObjectSetExportModal extends Modal {
     const imagePaths = ObjectSetHelpers.getImagePaths(set.data);
     if (imagePaths.length > 0) {
       contentEl.createEl('p', {
-        text: imagePaths.length + ' image(s) will be bundled into the export.',
+        text: imagePaths.length + (imagePaths.length === 1 ? ' image is' : ' images are') + ' copied into the export folder.',
         cls: 'setting-item-description'
       });
     }
@@ -71,8 +71,8 @@ class ObjectSetExportModal extends Modal {
     // Destination info
     const destFolder = this.plugin.settings.objectSetsAutoLoadFolder ?? '';
     const destDesc = destFolder
-      ? 'Will export to: ' + destFolder + '/' + (exportName || set.name).replace(/[\\\\/:*?"<>|]/g, '_')
-      : 'Will export to: object-sets/' + (exportName || set.name).replace(/[\\\\/:*?"<>|]/g, '_');
+      ? 'Export folder: ' + destFolder + '/' + (exportName || set.name).replace(/[\\\\/:*?"<>|]/g, '_')
+      : 'Export folder: object-sets/' + (exportName || set.name).replace(/[\\\\/:*?"<>|]/g, '_');
 
     contentEl.createEl('p', {
       text: destDesc,
@@ -87,7 +87,7 @@ class ObjectSetExportModal extends Modal {
     const exportBtn = buttons.createEl('button', { text: 'Export', cls: 'mod-cta' });
     exportBtn.onclick = async () => {
       if (!includeHex && !includeGrid) {
-        new Notice('Select at least one map type to export');
+        new Notice('Include hex objects, grid objects, or both.');
         return;
       }
 
@@ -96,7 +96,7 @@ class ObjectSetExportModal extends Modal {
           this.plugin, set.id, destFolder || null as unknown as string,
           { name: exportName, includeHex, includeGrid }
         );
-        new Notice('Exported to: ' + destPath);
+        new Notice('Exported the object set to "' + destPath + '".');
         this.close();
       } catch (err: unknown) {
         new Notice('Export failed: ' + (err as Error).message);

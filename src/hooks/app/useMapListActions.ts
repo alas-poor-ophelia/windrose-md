@@ -101,9 +101,9 @@ function useMapListActions({ app, fullPane, mapId, mapName, mapType, rootMapName
       `Delete "${displayName}"? This permanently removes the map's data and cannot be undone.`,
     ];
     if (!fullPane) {
-      lines.push('The windrose-map code block in your note will remain — remove it manually.');
+      lines.push('The map block (the windrose-map code block) stays in your note. Remove it yourself.');
     } else {
-      lines.push('Note blocks that show this map will remain and show it as deleted — remove them manually.');
+      lines.push('Map blocks in your notes that show this map stay and show it as deleted. Remove them yourself.');
     }
     const confirmed = await new ConfirmModal(app, {
       message: lines.join('\n'),

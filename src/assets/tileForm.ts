@@ -72,14 +72,14 @@ interface TileSubtoolDef {
 
 /** Subtool metadata (icon/label/title) — single source for the ribbon. */
 const SUBTOOL_META: Record<TileSubtoolId, TileSubtoolDef> = {
-  paint: { id: 'paint', label: 'Paint', icon: 'lucide-paintbrush', title: 'Paint the tile per grid cell' },
-  stamp: { id: 'stamp', label: 'Stamp', icon: 'lucide-stamp', title: 'Place one freeform stamp' },
-  scatter: { id: 'scatter', label: 'Scatter', icon: 'lucide-diamond', title: 'Scatter freeform stamps with jitter' },
-  fill: { id: 'fill', label: 'Fill', icon: 'lucide-paint-bucket', title: 'Flood fill a connected area' },
-  brush: { id: 'brush', label: 'Brush', icon: 'lucide-brush', title: 'Soft round terrain brush' },
-  line: { id: 'line', label: 'Draw', icon: 'lucide-spline', title: 'Draw along a wall / path curve' },
-  autotile: { id: 'autotile', label: 'Auto', icon: 'lucide-grid-3x3', title: 'Auto-tile by neighbours' },
-  opening: { id: 'opening', label: 'Opening', icon: 'lucide-door-open', title: 'Place a door / window in a wall' },
+  paint: { id: 'paint', label: 'Paint', icon: 'lucide-paintbrush', title: 'Paint the tile cell by cell' },
+  stamp: { id: 'stamp', label: 'Stamp', icon: 'lucide-stamp', title: 'Place one tile freeform (anywhere, not snapped to the grid)' },
+  scatter: { id: 'scatter', label: 'Scatter', icon: 'lucide-diamond', title: 'Scatter freeform copies with random variation' },
+  fill: { id: 'fill', label: 'Fill', icon: 'lucide-paint-bucket', title: 'Fill an enclosed area with the tile' },
+  brush: { id: 'brush', label: 'Brush', icon: 'lucide-brush', title: 'Paint terrain with a soft round brush' },
+  line: { id: 'line', label: 'Draw', icon: 'lucide-spline', title: 'Draw a wall or path along a line' },
+  autotile: { id: 'autotile', label: 'Auto', icon: 'lucide-grid-3x3', title: 'Paint tiles that change shape to match their neighbors' },
+  opening: { id: 'opening', label: 'Opening', icon: 'lucide-door-open', title: 'Place a door or window in a wall' },
 };
 
 /**
@@ -122,7 +122,9 @@ const FORM_DEFS: Record<TileForm, FormDef> = {
   region: {
     form: 'region',
     label: 'Region',
-    defaultSubtool: 'fill',
+    // Paint, not Fill: a click is one cell, and Fill on an open map is
+    // unbounded (nothing placed) or floods a whole island.
+    defaultSubtool: 'paint',
     gates: {
       paint: 'recommended',
       stamp: 'available',
@@ -220,7 +222,7 @@ const THRESHOLD_ENTRY: { id: typeof THRESHOLD_ENTRY_ID; label: string; icon: str
   id: THRESHOLD_ENTRY_ID,
   label: 'Threshold',
   icon: 'lucide-square-dashed',
-  title: 'Cut a bare threshold (no door art) in a wall',
+  title: 'Cut an opening with no door in a wall',
 };
 
 /**

@@ -134,12 +134,12 @@ const DockViewPanel = ({
 
       {featureFlags.fogOfWar && (
       <div className="windrose-dock-view-section">
-        <span className="windrose-dock-view-section-label">Fog of War</span>
+        <span className="windrose-dock-view-section-label">Fog of war</span>
         <div className="windrose-dock-view-toggles">
           <button
             className={`windrose-dock-view-toggle${fogOfWarState.enabled ? '' : ' off'}`}
             onClick={onFogVisibilityToggle}
-            ref={tooltipRef(fogOfWarState.enabled ? 'Hide fog overlay' : 'Show fog overlay')}
+            ref={tooltipRef(fogOfWarState.enabled ? 'Hide fog' : 'Show fog')}
             disabled={!fogOfWarState.initialized}
           >
             <Icon icon={fogOfWarState.enabled ? 'lucide-eye' : 'lucide-eye-off'} size={14} />
@@ -161,18 +161,18 @@ const DockViewPanel = ({
           <button
             className="windrose-dock-view-toggle"
             onClick={onFogFillAll}
-            ref={tooltipRef('Fill all painted cells with fog')}
+            ref={tooltipRef('Fog every painted cell (on a hex map, every hex)')}
           >
             <Icon icon="lucide-paint-bucket" size={14} />
-            <span>Fill All</span>
+            <span>Fill all</span>
           </button>
           <button
             className="windrose-dock-view-toggle"
             onClick={handleClearAll}
-            ref={tooltipRef('Clear all fog from layer')}
+            ref={tooltipRef('Remove all fog from the current layer')}
           >
             <Icon icon="lucide-x-square" size={14} />
-            <span>Clear All</span>
+            <span>Clear all</span>
           </button>
         </div>
       </div>

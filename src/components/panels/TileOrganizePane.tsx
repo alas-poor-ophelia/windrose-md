@@ -180,13 +180,13 @@ const TileOrganizePane = ({
       const meta = tileMetadata[vaultPath];
       if (tile != null) {
         const pred = predictRenderMode(tile, meta);
-        detectedModeLabel = `Auto (detected ${pred.mode === 'region' ? 'Region' : 'Cell'} ${Math.round(pred.confidence * 100)}%)`;
+        detectedModeLabel = `Tile set default (guess: ${pred.mode === 'region' ? 'seamless' : 'one per cell'}, ${Math.round(pred.confidence * 100)}%)`;
       }
       const tsId = tileToTilesetId.get(vaultPath);
       const ts = tilesets.find(t => t.id === tsId);
       const span = predictSpanFromMeta(meta, ts?.pixelsPerCell ?? DEFAULT_PIXELS_PER_CELL);
       if (span != null) {
-        detectedSpanLabel = `Auto (detected ${span.spanW}×${span.spanH})`;
+        detectedSpanLabel = `Auto (${span.spanW}×${span.spanH} from the image)`;
       }
     }
     return { currentMode, detectedModeLabel, detectedSpanLabel };
@@ -243,7 +243,7 @@ const TileOrganizePane = ({
         <Icon icon="lucide-check-square" size={16} />
         <div className="windrose-tb-title">Organize</div>
         <span className="windrose-tb-cap" style={{ marginRight: 'auto', marginLeft: 4 }}>
-          tag & sort the library
+          tag and sort tiles
         </span>
         <button className="windrose-tb-iconbtn ghost" ref={tooltipRef('Done')} onClick={onExit}>
           <Icon icon="lucide-check" size={16} />
@@ -256,7 +256,7 @@ const TileOrganizePane = ({
           <input
             value={orgSearch}
             onInput={(e: Event) => setOrgSearch((e.target as HTMLInputElement).value)}
-            placeholder="Search to narrow…"
+            placeholder="Search tiles"
             style={{ fontSize: 13 }}
           />
           <span className="windrose-tb-cap">{orgFilteredTiles.length}</span>
@@ -327,12 +327,12 @@ const TileOrganizePane = ({
       {orgShowTag && (
         <div className="windrose-tb-tag-pop">
           <div style={{ fontSize: 11, color: 'var(--windrose-text-secondary)', marginBottom: 8 }}>
-            Add tag to <b style={{ color: 'var(--windrose-gold-bright)' }}>{orgSelection.size}</b> tiles
+            Add tag to <b style={{ color: 'var(--windrose-gold-bright)' }}>{orgSelection.size}</b> {orgSelection.size === 1 ? 'tile' : 'tiles'}
           </div>
           <div className="windrose-tb-search" style={{ marginBottom: 9 }}>
             <Icon icon="lucide-tag" size={13} />
             <input
-              placeholder="New tag…"
+              placeholder="New tag"
               value={orgTagInput}
               onInput={(e: Event) => setOrgTagInput((e.target as HTMLInputElement).value)}
             />
@@ -363,7 +363,7 @@ const TileOrganizePane = ({
 
       {orgShowTier && (
         <div className="windrose-tb-org-tier">
-          <div className="windrose-tb-org-tier-label">Assign depth tier:</div>
+          <div className="windrose-tb-org-tier-label">Stratum for the selected tiles</div>
           <div className="windrose-tb-org-tier-btns">
             {(['ground', 'structure', 'props', 'decoration'] as TileLayerRole[]).map(role => (
               <button
@@ -388,12 +388,12 @@ const TileOrganizePane = ({
       {orgShowMove && (
         <div className="windrose-tb-tag-pop">
           <div style={{ fontSize: 11, color: 'var(--windrose-text-secondary)', marginBottom: 8 }}>
-            Move <b style={{ color: 'var(--windrose-gold-bright)' }}>{orgSelection.size}</b> tiles to
+            Move <b style={{ color: 'var(--windrose-gold-bright)' }}>{orgSelection.size}</b> {orgSelection.size === 1 ? 'tile' : 'tiles'} to
           </div>
           <div className="windrose-tb-search" style={{ marginBottom: 9 }}>
             <Icon icon="lucide-folder-input" size={13} />
             <input
-              placeholder="Category…"
+              placeholder="Category"
               value={orgMoveInput}
               onInput={(e: Event) => setOrgMoveInput((e.target as HTMLInputElement).value)}
             />
@@ -415,7 +415,7 @@ const TileOrganizePane = ({
             <button
               className="windrose-tb-act"
               onClick={() => handleBulkMove(undefined)}
-              ref={tooltipRef("Clear the override — restore each tile's folder-derived category")}
+              ref={tooltipRef('Put each tile back in the category that comes from its folder')}
             >
               Reset to folder
             </button>
@@ -433,31 +433,31 @@ const TileOrganizePane = ({
       {orgShowMode && (
         <div className="windrose-tb-tag-pop">
           <div style={{ fontSize: 11, color: 'var(--windrose-text-secondary)', marginBottom: 8 }}>
-            Render mode for <b style={{ color: 'var(--windrose-gold-bright)' }}>{orgSelection.size}</b> tiles
+            Draw <b style={{ color: 'var(--windrose-gold-bright)' }}>{orgSelection.size}</b> {orgSelection.size === 1 ? 'tile' : 'tiles'} as
           </div>
           <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
             <button
               className={`windrose-tb-act ${orgModeInfo?.currentMode === 'auto' ? 'windrose-tb-act-apply' : ''}`}
               onClick={() => handleBulkRenderMode(undefined)}
-              ref={tooltipRef('Clear the override — detection decides at import/read time')}
+              ref={tooltipRef('Clear the setting on these tiles, so they follow their tile set again')}
             >
-              {orgModeInfo?.detectedModeLabel ?? 'Auto'}
+              {orgModeInfo?.detectedModeLabel ?? 'Tile set default'}
             </button>
             <button
               className={`windrose-tb-act ${orgModeInfo?.currentMode === 'cell' ? 'windrose-tb-act-apply' : ''}`}
               onClick={() => handleBulkRenderMode('cell')}
             >
-              Cell
+              One per cell
             </button>
             <button
               className={`windrose-tb-act ${orgModeInfo?.currentMode === 'region' ? 'windrose-tb-act-apply' : ''}`}
               onClick={() => handleBulkRenderMode('region')}
             >
-              Region
+              Seamless texture
             </button>
           </div>
           <div style={{ fontSize: 11, color: 'var(--windrose-text-secondary)', margin: '11px 0 6px' }}>
-            Footprint (cells)
+            Size in cells
           </div>
           <div style={{ display: 'flex', gap: 7, alignItems: 'center', flexWrap: 'wrap' }}>
             <input
@@ -491,13 +491,13 @@ const TileOrganizePane = ({
             <button
               className="windrose-tb-act"
               onClick={handleBulkSpanAuto}
-              ref={tooltipRef('Clear the override — new placements re-detect from image size')}
+              ref={tooltipRef('Clear the size set here. New placements use the size worked out from the image.')}
             >
               {orgModeInfo?.detectedSpanLabel ?? 'Auto'}
             </button>
           </div>
           <div style={{ fontSize: 10.5, color: 'var(--windrose-text-muted)', marginTop: 9 }}>
-            Render mode affects existing placements of these tiles; footprint applies to new placements.
+            The draw setting also changes tiles already placed on maps. The size applies only to tiles you place from now on.
           </div>
           <div style={{ display: 'flex', gap: 7, marginTop: 11 }}>
             <button
@@ -512,34 +512,34 @@ const TileOrganizePane = ({
 
       <div className="windrose-tb-org-actions">
         <button className="windrose-tb-act" disabled={orgSelection.size === 0} onClick={() => setOrgShowTag(true)}>
-          <Icon icon="lucide-tag" size={14} /> Tag…
+          <Icon icon="lucide-tag" size={14} /> Tag
         </button>
         <button
           className="windrose-tb-act"
           disabled={orgSelection.size === 0}
           onClick={() => setOrgShowMode(!orgShowMode)}
         >
-          <Icon icon="lucide-wand-2" size={14} /> Mode…
+          <Icon icon="lucide-wand-2" size={14} /> Display
         </button>
         <button
           className="windrose-tb-act"
           disabled={orgSelection.size === 0}
           onClick={() => setOrgShowTier(!orgShowTier)}
         >
-          <Icon icon="lucide-layers" size={14} /> Tier…
+          <Icon icon="lucide-layers" size={14} /> Strata
         </button>
         <button
           className="windrose-tb-act"
           disabled={orgSelection.size === 0}
           onClick={() => setOrgShowMove(!orgShowMove)}
         >
-          <Icon icon="lucide-folder-input" size={14} /> Move…
+          <Icon icon="lucide-folder-input" size={14} /> Move
         </button>
         <button
           className="windrose-tb-act windrose-tb-act-star"
           disabled={orgSelection.size === 0}
           onClick={handleBulkStar}
-          ref={tooltipRef('Star selection')}
+          ref={tooltipRef('Star or unstar the selected tiles')}
         >
           <Icon icon="lucide-star" size={14} />
         </button>

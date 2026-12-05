@@ -210,6 +210,22 @@ describe("routeOperations", () => {
       expect(distances).toEqual([4]);
     });
 
+    it("carries the alternating diagonal count across waypoints", () => {
+      // Four one-cell diagonals cost 1, 2, 1, 2 — the same 6 as one 4-cell diagonal
+      const chained = computeSegmentDistances(
+        [{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 2, y: 2 }, { x: 3, y: 3 }, { x: 4, y: 4 }],
+        gridGeometry,
+        "alternating"
+      );
+      expect(chained).toEqual([1, 2, 1, 2]);
+      // An odd diagonal count carries into the next segment: 1 diagonal, then 2 diagonals + 1 straight
+      expect(computeSegmentDistances(
+        [{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 3, y: 4 }],
+        gridGeometry,
+        "alternating"
+      )).toEqual([1, 4]);
+    });
+
     it("honors the euclidean diagonal rule on grid maps", () => {
       const distances = computeSegmentDistances(
         [{ x: 0, y: 0 }, { x: 3, y: 4 }],

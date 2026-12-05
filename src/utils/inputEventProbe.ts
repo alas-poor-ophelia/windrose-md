@@ -135,7 +135,7 @@ async function recordInputEventProbe(app: App): Promise<void> {
   // app/plugin handler that might stopPropagation on the way down.
   for (const [type, fn] of listeners) window.addEventListener(type, fn, { capture: true, passive: true });
 
-  new Notice('Windrose: input probe armed for 15 s — scroll and pinch on the map now', 6000);
+  new Notice('Windrose: input probe armed for 15 s. Scroll and pinch on the map now.', 6000);
 
   await new Promise<void>(resolve => window.setTimeout(resolve, PROBE_DURATION_MS));
 

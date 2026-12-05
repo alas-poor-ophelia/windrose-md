@@ -23,8 +23,9 @@ interface TileSubtoolRibbonProps {
   onSubtoolChange: (id: TileSubtoolId) => void;
   /**
    * Arms the built-in "Threshold" entry (§5.3) — cuts a bare gap regardless of
-   * the selected tile's art. Only rendered for the 'opening' form. When present,
-   * clicking it toggles WallLayer's bare-threshold placement mode.
+   * the selected tile's art. Only rendered for the 'opening' form, and only when
+   * this callback is given; clicking it toggles WallLayer's bare-threshold
+   * placement mode.
    */
   onThreshold?: () => void;
   /** True while the built-in Threshold entry is the armed placement mode. */
@@ -45,7 +46,7 @@ const TileSubtoolRibbon = ({ form, activeSubtool, onSubtoolChange, onThreshold, 
         const title = isDefault
           ? `${meta.title} (default)`
           : gate === 'available'
-            ? `${meta.title} — not typical for this tile`
+            ? `${meta.title} (unusual for this tile)`
             : meta.title;
         return (
           <button
@@ -60,7 +61,7 @@ const TileSubtoolRibbon = ({ form, activeSubtool, onSubtoolChange, onThreshold, 
           </button>
         );
       })}
-      {form === 'opening' && (
+      {form === 'opening' && onThreshold != null && (
         <button
           key={THRESHOLD_ENTRY.id}
           className={`windrose-fd-subtool interactive-child ${thresholdActive === true ? 'on' : ''}`}

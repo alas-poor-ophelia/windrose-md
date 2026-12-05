@@ -38,8 +38,8 @@ class ExportModal extends Modal {
     contentEl.empty();
     contentEl.addClass('windrose-export-modal');
 
-    const mapTypeLabel = this.mapType === 'hex' ? 'Hex' : 'Grid';
-    contentEl.createEl('h2', { text: `Export ${mapTypeLabel} Object Customizations` });
+    const mapTypeLabel = this.mapType === 'hex' ? 'hex' : 'grid';
+    contentEl.createEl('h2', { text: `Export objects for ${mapTypeLabel} maps` });
 
     // Get the correct settings keys for this map type
     const overridesKey: OverridesKey = this.mapType === 'hex' ? 'hexObjectOverrides' : 'gridObjectOverrides';
@@ -60,15 +60,15 @@ class ExportModal extends Modal {
     // Explain what will be exported
     if (hasOverrides || hasCustom) {
       contentEl.createEl('p', {
-        text: 'Select what to include in the export file:',
+        text: 'Choose what to include in the export file.',
         cls: 'setting-item-description'
       });
     }
 
     if (hasOverrides) {
       new Setting(contentEl)
-        .setName(`Built-in modifications (${Object.keys(objectOverrides).length})`)
-        .setDesc('Changes to symbol, label, or order of built-in objects')
+        .setName(`Changes to built-in objects (${Object.keys(objectOverrides).length})`)
+        .setDesc('New symbols, labels, categories, and order for built-in objects, and which ones are hidden.')
         .addToggle(toggle => toggle
           .setValue(exportOverrides)
           .onChange((v: boolean) => { exportOverrides = v; }));
@@ -77,8 +77,8 @@ class ExportModal extends Modal {
     if (hasCustom) {
       const customCount = customObjects.length + customCategories.length;
       new Setting(contentEl)
-        .setName(`Custom objects & categories (${customCount})`)
-        .setDesc(`${customObjects.length} object(s), ${customCategories.length} category(ies)`)
+        .setName(`Custom objects and categories (${customCount})`)
+        .setDesc(`${customObjects.length} ${customObjects.length === 1 ? 'object' : 'objects'}, ${customCategories.length} ${customCategories.length === 1 ? 'category' : 'categories'}`)
         .addToggle(toggle => toggle
           .setValue(exportCustom)
           .onChange((v: boolean) => { exportCustom = v; }));
@@ -86,7 +86,7 @@ class ExportModal extends Modal {
 
     if (!hasOverrides && !hasCustom) {
       contentEl.createEl('p', {
-        text: `No customizations to export for ${mapTypeLabel} maps. Modify built-in objects or create custom ones first.`,
+        text: `Nothing to export for ${mapTypeLabel} maps. Change a built-in object or add a custom object first.`,
         cls: 'windrose-export-empty'
       });
       return;
@@ -97,8 +97,8 @@ class ExportModal extends Modal {
     let filename = defaultFilename;
 
     new Setting(contentEl)
-      .setName('Filename')
-      .setDesc('Will be saved to your vault root')
+      .setName('File name')
+      .setDesc('The file is saved in the top folder of your vault.')
       .addText(text => text
         .setValue(filename)
         .onChange((v: string) => { filename = v; }));
@@ -133,8 +133,8 @@ class ExportModal extends Modal {
             const existingFile = this.app.vault.getAbstractFileByPath(finalFilename);
             if (existingFile instanceof TFile) {
               if (!await new ConfirmModal(this.app, {
-                message: `File "${finalFilename}" already exists. Overwrite?`,
-                confirmText: 'Overwrite',
+                message: `"${finalFilename}" already exists in your vault. Replace it with this export? The current contents of the file will be lost.`,
+                confirmText: 'Replace file',
                 isDestructive: true
               }).openAndGetValue()) {
                 return;
@@ -144,7 +144,7 @@ class ExportModal extends Modal {
               await this.app.vault.create(finalFilename, json);
             }
 
-            new Notice(`Exported to: ${finalFilename}`);
+            new Notice(`Exported objects to "${finalFilename}".`);
             this.close();
           } catch (err: unknown) {
             new Notice(`Export failed: ${(err as Error).message}`);

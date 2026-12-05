@@ -78,7 +78,7 @@ describe('bundle orphan clean-up', () => {
     expect(fv.files.has(USER_IMAGE)).toBe(true);
     expect(reg.isBundleWriteInProgress(FOLDER)).toBe(false);
     expect(formatCleanupResult(result)).toBe(
-      `Cleaned up ${FOLDER}: moved 2 unused bundle files (2.0 MB) to the trash. Kept 1 file younger than 7 days.`,
+      `Cleaned up ${FOLDER}: moved 2 unused bundle files (2.0 MB) to the trash. Kept 1 file less than 7 days old.`,
     );
   });
 
@@ -100,7 +100,7 @@ describe('bundle orphan clean-up', () => {
     const old = [{ path: 'a', size: 1024 * 1024, mtime: 0, ctime: 0 }, { path: 'b', size: 1024 * 1024, mtime: 0, ctime: 0 }];
     const young = [{ path: 'c', size: 1024 * 1024, mtime: 0, ctime: 0 }];
     expect(cleanupConfirmMessage(old, young)).toBe(
-      'Found 3 unused bundle files (3.0 MB). Move the ones older than 7 days to the trash? 1 of them is younger than 7 days and will be kept.',
+      'Found 3 unused bundle files (3.0 MB). Move the ones older than 7 days to the trash? 1 of them is less than 7 days old and will be kept.',
     );
   });
   it('keeps shards whose index has not arrived yet while their ctime is young, even with an old synced mtime', async () => {
@@ -166,7 +166,7 @@ describe('bundle orphan clean-up', () => {
       putFile(fv, newer, rawSegment({ ...fields, shards: [{ name: '00000000000000bb.wrshard', size: 2 * 1024 * 1024 }] }));
       markIndexed(fv, newer);
       const result = await cleanupBundleOrphans(fv.app, FOLDER, { now: NOW });
-      expect(result.refused).toBe(`Clean up skipped: ${FOLDER} has bundle files from a newer version of the plugin.`);
+      expect(result.refused).toBe(`Clean up skipped: ${FOLDER} has bundle files from a newer version of Windrose. Update Windrose, then try again.`);
       expect(fv.trashed).toEqual([]);
       expect(fv.files.has(newer)).toBe(true);
       expect(await listBundleOrphans(fv.app, FOLDER)).toEqual([]);
@@ -192,6 +192,6 @@ describe('bundle orphan clean-up', () => {
     expect(fv.files.has(ORPHAN_SHARD)).toBe(true);
     expect(fv.files.has(late)).toBe(true);
     expect(fv.trashed).toEqual([]);
-    expect(formatCleanupResult(result)).toContain('Stopped early because new bundle files arrived during the clean-up; run it again later.');
+    expect(formatCleanupResult(result)).toContain('Stopped early because new bundle files arrived during the clean-up. Run it again later.');
   });
 });

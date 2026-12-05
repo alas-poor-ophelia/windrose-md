@@ -151,17 +151,17 @@ export default class WindrosePlugin extends Plugin {
     this.addRibbonIcon('compass', 'Open map view', () => this.activateMapView());
     this.addCommand({
       id: 'open-map-view',
-      name: 'Open map in full pane',
+      name: 'Open map view',
       callback: () => this.activateMapView(),
     });
     this.addCommand({
       id: 'open-new-map-view',
-      name: 'Open new map view tab',
+      name: 'Open map view in new tab',
       callback: () => this.openNewMapView(),
     });
     this.addCommand({
       id: 'record-perf-telemetry',
-      name: 'Record performance telemetry (60s)',
+      name: 'Record performance telemetry (60 s)',
       // checkCallback form: re-evaluated every palette open, so toggling
       // developerMode takes effect without a plugin reload.
       checkCallback: (checking) => {
@@ -184,7 +184,7 @@ export default class WindrosePlugin extends Plugin {
     });
     this.addCommand({
       id: 'bundle-tile-folder-dev',
-      name: 'Bundle tile folder in place (developer)',
+      name: 'Bundle tile set in place (developer)',
       checkCallback: (checking) => {
         if (this.settings.developerMode !== true) return false;
         if (checking) return true;
@@ -194,7 +194,7 @@ export default class WindrosePlugin extends Plugin {
     });
     this.addCommand({
       id: 'input-event-probe',
-      name: 'Record input event probe (15s)',
+      name: 'Record input event probe (15 s)',
       checkCallback: (checking) => {
         if (this.settings.developerMode !== true) return false;
         if (checking) return true;
@@ -204,7 +204,7 @@ export default class WindrosePlugin extends Plugin {
     });
     this.addCommand({
       id: 'zoom-trace-probe',
-      name: 'Record zoom trace (25s)',
+      name: 'Record zoom trace (25 s)',
       checkCallback: (checking) => {
         if (this.settings.developerMode !== true) return false;
         if (checking) return true;
@@ -226,7 +226,7 @@ export default class WindrosePlugin extends Plugin {
     this.registerMarkdownCodeBlockProcessor('windrose-map', (source, el, ctx) => {
       const config = parseYamlConfig(source);
       const mapId = config.id ?? '';
-      const mapName = config.name ?? 'Unnamed Map';
+      const mapName = config.name ?? 'Unnamed map';
       const mapType = (config.type ?? 'grid') as MapType;
       const initialSubHexPath = config.subhex ?? '';
       const levelRaw = config.level ?? '';
@@ -234,7 +234,7 @@ export default class WindrosePlugin extends Plugin {
 
       if (mapId === '') {
         el.createDiv({
-          text: 'Windrose: missing required "ID" field in windrose-map block.',
+          text: 'Windrose: this map block has no "id" line. Add one, or create a new block with the "Insert map" command.',
           cls: 'windrose-error'
         });
         return;
@@ -309,7 +309,7 @@ export default class WindrosePlugin extends Plugin {
 
     this.addCommand({
       id: 'rescan-tile-classification',
-      name: 'Rescan tile classification (fill missing)',
+      name: 'Rescan tiles and fill in missing tile details',
       // Offered only once a tileset folder is registered: without one the
       // command has nothing to scan.
       checkCallback: (checking) => {
@@ -419,10 +419,10 @@ export default class WindrosePlugin extends Plugin {
   async rescanTileClassification(): Promise<void> {
     const folders = this.settings.tilesetFolders ?? [];
     if (folders.length === 0) {
-      new Notice('Windrose: no tileset folders registered.');
+      new Notice('Windrose: there are no tile sets to rescan. Add one in the plugin settings first.');
       return;
     }
-    new Notice('Windrose: rescanning tile classification…');
+    new Notice('Windrose: rescanning tiles…');
     try {
       const allTiles: TileEntry[] = [];
       for (const folder of folders) {
@@ -433,7 +433,7 @@ export default class WindrosePlugin extends Plugin {
       // the scan is decoding tiles survive (wave-5 finding 1).
       const base = await ensureTileMetadataLoaded(this.app);
       if (isTileMetadataCorrupt()) {
-        new Notice('Windrose: tile metadata file is unreadable; rescan skipped — see console.');
+        new Notice('Windrose: the tile details file could not be read, so nothing was rescanned. See the developer console for details.');
         return;
       }
       let metadata = base;
@@ -468,18 +468,18 @@ export default class WindrosePlugin extends Plugin {
       });
       const saved = await commitTileMetadataDelta(this.app, base, next);
       if (!saved) {
-        new Notice('Windrose: rescan finished but the metadata save was refused — see console.');
+        new Notice('Windrose: the rescan finished, but its results could not be saved. See the developer console for details.');
         return;
       }
       window.dispatchEvent(new Event('windrose-settings-changed'));
       new Notice(
-        `Windrose: classification rescan done — ${stats.scanned} scanned, ` +
-        `${stats.depth} tiers, ${stats.spans} footprints, ${ddEntries.length} source types restored.`,
+        `Windrose: rescan finished. ${stats.scanned} tiles scanned: ${stats.depth} given a stratum, ` +
+        `${stats.spans} given a size in cells, ${ddEntries.length} matched to a Dungeondraft tile type.`,
         10_000
       );
     } catch (e) {
       console.error('[Windrose] Tile classification rescan failed:', e);
-      new Notice('Windrose: tile classification rescan failed — see console for details.');
+      new Notice('Windrose: the tile rescan failed. See the developer console for details.');
     }
   }
 
@@ -570,8 +570,8 @@ export default class WindrosePlugin extends Plugin {
       await this.saveData(this.settings);
 
       new Notice(
-        'Windrose: Settings imported from your previous Windrose MapDesigner installation. ' +
-        'You can now disable the old "Windrose MapDesigner" plugin under Community Plugins.',
+        'Windrose: your settings from the older Windrose MapDesigner plugin were imported. ' +
+        'You can now turn that plugin off in Settings → Community plugins.',
         15000
       );
       console.debug('[Windrose] Migrated settings from dungeon-map-tracker-settings');
@@ -596,7 +596,7 @@ export default class WindrosePlugin extends Plugin {
       const newSets = old.objectSets.filter(s => !existingIds.has(s.id));
       if (newSets.length > 0) {
         cur.objectSets = [...(cur.objectSets ?? []), ...newSets];
-        imported.push(`${newSets.length} object set(s)`);
+        imported.push(`${newSets.length} object ${newSets.length === 1 ? 'set' : 'sets'}`);
       }
     }
 
@@ -623,11 +623,11 @@ export default class WindrosePlugin extends Plugin {
 
     if (old.gridObjectOverrides && Object.keys(old.gridObjectOverrides).length > 0 && !(cur.gridObjectOverrides && Object.keys(cur.gridObjectOverrides).length > 0)) {
       cur.gridObjectOverrides = old.gridObjectOverrides;
-      imported.push('grid object overrides');
+      imported.push('changes to built-in grid objects');
     }
     if (old.hexObjectOverrides && Object.keys(old.hexObjectOverrides).length > 0 && !(cur.hexObjectOverrides && Object.keys(cur.hexObjectOverrides).length > 0)) {
       cur.hexObjectOverrides = old.hexObjectOverrides;
-      imported.push('hex object overrides');
+      imported.push('changes to built-in hex objects');
     }
 
     if (imported.length > 0) {
@@ -648,9 +648,9 @@ export default class WindrosePlugin extends Plugin {
     const plugins = appWithPlugins.plugins?.plugins;
     if (plugins?.['dungeon-map-tracker-settings']?._loaded === true) {
       new Notice(
-        'Windrose: The old "Windrose MapDesigner" settings plugin is still active. ' +
-        'Please disable it in Settings → Community Plugins to avoid conflicts. ' +
-        'Your settings have been imported into the new standalone plugin.',
+        'Windrose: the older Windrose MapDesigner settings plugin is still on. ' +
+        'Its settings are already imported here, so turn it off in ' +
+        'Settings → Community plugins to avoid conflicts.',
         20000
       );
       console.warn('[Windrose] Old plugin dungeon-map-tracker-settings is still active');

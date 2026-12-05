@@ -39,6 +39,7 @@ import { SaveRouteModal } from '../modals/SaveRouteModal';
 import { useApp } from '../../context/AppContext';
 import { useMapState } from '../../context/MapContext';
 import { useLayerHandlers } from '../../hooks/canvas/useLayerHandlers';
+import { shouldHandleMapKey } from '../../utils/keyboardTargets';
 
 
 /** Props for MeasurementLayer component */
@@ -96,10 +97,6 @@ const MeasurementLayer = ({
 
   const enabledTerrains = useMemo(() => collectEnabledTerrains(enabledPacks), [enabledPacks]);
 
-  // TM-21: the route's first segment defaults to the first terrain any
-  // enabled pack defines (later segments inherit their predecessor)
-  const firstSegmentTerrainId = enabledTerrains.length > 0 ? enabledTerrains[0].terrain.id : null;
-
   // x5l.4: every new segment is categorized from the map underneath it.
   // Parked unless the measure tool is active — the context assembly reads
   // the map's render layers, and an idle map has nothing to sample.
@@ -131,7 +128,6 @@ const MeasurementLayer = ({
     (mapDistanceOverrides ?? null),
     mapData?.measurementRoute,
     onMeasurementRouteChange,
-    firstSegmentTerrainId,
     terrainSampling
   );
 
@@ -173,8 +169,11 @@ const MeasurementLayer = ({
   useEffect(() => {
     if (!isMeasuring) return undefined;
     const handler = (e: KeyboardEvent): void => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      // Keys typed in the note, in Settings, or meant for another map are not ours
+      if (!shouldHandleMapKey(e, canvasRef.current)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // Enter on a focused control (readout buttons, selects) activates it
+      if (e.key === 'Enter' && e.target instanceof Element && e.target.closest('button, select, a[href], [role="button"]') != null) return;
       if (e.key === 'Backspace') {
         removeLastWaypoint();
         e.preventDefault();
@@ -246,7 +245,6 @@ const MeasurementLayer = ({
     enabledPacks,
     selectedModes,
     selectedAllowance,
-    firstSegmentTerrainId,
   });
 
   const modeOptions = useMemo((): TravelModeOption[] => {

@@ -71,7 +71,7 @@ function openNativeTextLabelEditor(app: App, options: OpenNativeTextLabelEditorO
 
       override onOpen(): void {
         const { contentEl, titleEl } = this;
-        titleEl.setText(isEditing ? 'Edit Text Label' : 'Add Text Label');
+        titleEl.setText(isEditing ? 'Edit text label' : 'Add text label');
         contentEl.addClass('windrose-text-editor-native');
         this.modalEl.addClass('windrose-tle-modal');
 
@@ -80,7 +80,7 @@ function openNativeTextLabelEditor(app: App, options: OpenNativeTextLabelEditorO
         textSection.createEl('label', { text: 'Text', cls: 'windrose-text-editor-label' });
         this.inputEl = textSection.createEl('input', {
           type: 'text',
-          placeholder: 'Enter label text...',
+          placeholder: 'Label text',
           cls: 'windrose-modal-input',
           value: initialValue
         });
@@ -141,7 +141,7 @@ function openNativeTextLabelEditor(app: App, options: OpenNativeTextLabelEditorO
         this.colorBtnEl = colorWrapper.createEl('button', { cls: 'windrose-text-editor-color-button' });
         this.colorBtnEl.style.setProperty('background-color', currentColor);
         this.colorBtnEl.createSpan({ text: currentColor.toUpperCase(), cls: 'windrose-text-editor-color-label' });
-        this.colorBtnEl.title = 'Select text color';
+        this.colorBtnEl.title = 'Choose text color';
         this.colorBtnEl.addEventListener('click', (e: MouseEvent) => {
           e.stopPropagation();
           this.isPickerOpen = !this.isPickerOpen;
@@ -177,13 +177,13 @@ function openNativeTextLabelEditor(app: App, options: OpenNativeTextLabelEditorO
         cancelBtn.addEventListener('click', () => this.close());
 
         const submitBtn = buttonContainer.createEl('button', {
-          text: isEditing ? 'Update' : 'Add Label',
+          text: isEditing ? 'Save' : 'Add label',
           cls: 'mod-cta'
         });
         submitBtn.addEventListener('click', () => this.submit());
 
         const hint = contentEl.createDiv('windrose-modal-hint');
-        hint.setText('Press enter to confirm, esc to cancel');
+        hint.setText('Enter saves. Esc cancels.');
 
         window.setTimeout(() => {
           this.inputEl.focus();

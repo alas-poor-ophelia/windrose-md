@@ -24,14 +24,14 @@ interface Category {
 
 const OBJECT_TYPES: readonly ObjectType[] = [
   // Navigation
-  { id: 'entrance', symbol: '⬤', label: 'Entrance/Exit', category: 'navigation' },
-  { id: 'stairs-up', symbol: '▲', label: 'Stairs Up', category: 'navigation' },
-  { id: 'stairs-down', symbol: '▼', label: 'Stairs Down', category: 'navigation' },
+  { id: 'entrance', symbol: '⬤', label: 'Entrance/exit', category: 'navigation' },
+  { id: 'stairs-up', symbol: '▲', label: 'Stairs up', category: 'navigation' },
+  { id: 'stairs-down', symbol: '▼', label: 'Stairs down', category: 'navigation' },
   { id: 'ladder', symbol: '☍', label: 'Ladder', category: 'navigation' },
-  { id: 'door-vertical', symbol: '╏', label: 'Door (Vertical)', category: 'navigation' },
-  { id: 'door-horizontal', symbol: '╍', label: 'Door (Horizontal)', category: 'navigation' },
-  { id: 'secret-door', symbol: '≡', label: 'Secret Door', category: 'navigation' },
-  { id: 'portal', symbol: '⊛', label: 'Portal/Teleport', category: 'navigation' },
+  { id: 'door-vertical', symbol: '╏', label: 'Door (vertical)', category: 'navigation' },
+  { id: 'door-horizontal', symbol: '╍', label: 'Door (horizontal)', category: 'navigation' },
+  { id: 'secret-door', symbol: '≡', label: 'Secret door', category: 'navigation' },
+  { id: 'portal', symbol: '⊛', label: 'Portal/teleport', category: 'navigation' },
   
   // Hazards
   { id: 'trap', symbol: '✱', label: 'Trap', category: 'hazards' },
@@ -40,21 +40,21 @@ const OBJECT_TYPES: readonly ObjectType[] = [
   { id: 'poison', symbol: '☠', label: 'Poison', category: 'hazards' },
   
   // Features
-  { id: 'chest', symbol: '🪎', label: 'Chest/Treasure', category: 'features' },
-  { id: 'crate', symbol: '📦', label: 'Crate/Barrel', category: 'features' },
-  { id: 'sack', symbol: '💰', label: 'Sack/Bag', category: 'features' },
+  { id: 'chest', symbol: '🪎', label: 'Chest/treasure', category: 'features' },
+  { id: 'crate', symbol: '📦', label: 'Crate/barrel', category: 'features' },
+  { id: 'sack', symbol: '💰', label: 'Sack/bag', category: 'features' },
   { id: 'altar', symbol: '⛧', label: 'Altar', category: 'features' },
   { id: 'coffin', symbol: '⚰', label: 'Coffin', category: 'features' },
   { id: 'statue', symbol: '♜', label: 'Statue', category: 'features' },
-  { id: 'cage', symbol: '⛓', label: 'Chains/Cage', category: 'features' },
-  { id: 'book', symbol: '🕮', label: 'Book/Shelf', category: 'features' },
+  { id: 'cage', symbol: '⛓', label: 'Chains/cage', category: 'features' },
+  { id: 'book', symbol: '🕮', label: 'Book/shelf', category: 'features' },
   { id: 'table', symbol: '▭', label: 'Table', category: 'features' },
   { id: 'chair', symbol: '🪑', label: 'Chair', category: 'features' },
   { id: 'bed', symbol: '🛏', label: 'Bed', category: 'features' },
-  { id: 'anvil', symbol: '⚒', label: 'Anvil/Forge', category: 'features' },
+  { id: 'anvil', symbol: '⚒', label: 'Anvil/forge', category: 'features' },
   { id: 'cauldron', symbol: '⚗', label: 'Cauldron', category: 'features' },
   { id: 'fountain', symbol: '⛲', label: 'Fountain', category: 'features' },
-  { id: 'lever', symbol: '⚡', label: 'Lever/Switch', category: 'features' },
+  { id: 'lever', symbol: '⚡', label: 'Lever/switch', category: 'features' },
   { id: 'flower', symbol: '⚘', label: 'Flower', category: 'features' },
   { id: 'plant', symbol: '⊕', label: 'Plant', category: 'features' },
   { id: 'tree-dec', symbol: '🌳', label: 'Tree', category: 'features' },
@@ -62,7 +62,7 @@ const OBJECT_TYPES: readonly ObjectType[] = [
   { id: 'tree-lfls', symbol: '🪾', label: 'Tree', category: 'features' },
   
   // Encounters
-  { id: 'monster', symbol: '♅', label: 'Monster/Enemy', category: 'encounters' },
+  { id: 'monster', symbol: '♅', label: 'Monster/enemy', category: 'encounters' },
   { id: 'boss', symbol: '♛', label: 'Boss', category: 'encounters' },
   { id: 'boss-alt', symbol: '💀', label: 'Boss (alt)', category: 'encounters' },
   { id: 'npc', symbol: '☺', label: 'NPC', category: 'encounters' },
@@ -70,8 +70,8 @@ const OBJECT_TYPES: readonly ObjectType[] = [
   { id: 'guard', symbol: '⚔', label: 'Guard', category: 'encounters' },
   
   // Markers
-  { id: 'poi', symbol: '◉', label: 'Point of Interest', category: 'markers' },
-  { id: 'flag', symbol: '⚑', label: 'Note/Flag', category: 'markers' }
+  { id: 'poi', symbol: '◉', label: 'Point of interest', category: 'markers' },
+  { id: 'flag', symbol: '⚑', label: 'Note/flag', category: 'markers' }
 ] as const;
 
 const CATEGORIES: readonly Category[] = [

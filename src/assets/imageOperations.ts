@@ -293,7 +293,8 @@ function buildRenderSource(img: HTMLImageElement): void {
   const maxDim = Math.max(w, h);
   if (maxDim <= TILE_RENDER_SOURCE_MAX_PX) return;
   const scale = TILE_RENDER_SOURCE_MAX_PX / maxDim;
-  const canvas = activeWindow.createEl('canvas');
+  // Main window: cached for the session, so it must outlive popout windows.
+  const canvas = createEl('canvas');
   canvas.width = Math.max(1, Math.round(w * scale));
   canvas.height = Math.max(1, Math.round(h * scale));
   const cctx = canvas.getContext('2d');

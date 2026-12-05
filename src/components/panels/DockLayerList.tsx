@@ -197,7 +197,7 @@ const DockLayerList = ({
     if (activeBoard == null || activeBoard.showBoardBelow !== true || activeBoardBelow == null) return null;
     return (
       <div className="windrose-dock-layer-opacity board-ghost">
-        <span className="windrose-dock-layer-opacity-label">Below opacity</span>
+        <span className="windrose-dock-layer-opacity-label">Floor below</span>
         <input
           type="range"
           min="0.1"
@@ -349,7 +349,7 @@ const DockLayerList = ({
 
             {!isStrata && layer.showLayerBelow === true && (
               <div className="windrose-dock-layer-opacity">
-                <span className="windrose-dock-layer-opacity-label">Below opacity</span>
+                <span className="windrose-dock-layer-opacity-label">Layer below</span>
                 <input
                   type="range"
                   min="0.1"
@@ -416,7 +416,7 @@ const DockLayerList = ({
               </button>
             )}
             {onToggleStrataMode != null && featureFlags.tiles && (
-              <button className="windrose-dock-board-btn mode active" onClick={onToggleStrataMode} ref={tooltipRef('Switch to Simple layers')}>
+              <button className="windrose-dock-board-btn mode active" onClick={onToggleStrataMode} ref={tooltipRef('Show floors only')}>
                 <Icon icon="lucide-list" size={14} />
               </button>
             )}
@@ -440,7 +440,7 @@ const DockLayerList = ({
                   <button
                     className="windrose-dock-stratum-add"
                     onClick={() => onAddLayerToStratum(role.id)}
-                    ref={tooltipRef(`Add a ${role.label} layer`)}
+                    ref={tooltipRef(`Add layer to ${role.label}`)}
                   >
                     <Icon icon="lucide-plus" size={12} />
                   </button>
@@ -468,7 +468,7 @@ const DockLayerList = ({
         <div className="windrose-dock-board-bar simple">
           <span className="windrose-dock-mode-label">Floors</span>
           {onToggleStrataMode != null && featureFlags.tiles && (
-            <button className="windrose-dock-board-btn mode" onClick={onToggleStrataMode} ref={tooltipRef('Switch to Strata (layers)')}>
+            <button className="windrose-dock-board-btn mode" onClick={onToggleStrataMode} ref={tooltipRef('Show layers, grouped in four strata: terrain, structure, props, and decoration')}>
               <Icon icon="lucide-layers-3" size={14} />
             </button>
           )}
@@ -512,7 +512,7 @@ const DockLayerList = ({
           <div className="windrose-dock-layer-footer">
             <button className="windrose-dock-layer-add" onClick={onBoardAdd} ref={tooltipRef('Add floor')}>
               <Icon icon="lucide-plus" size={14} />
-              <span>Add Floor</span>
+              <span>Add floor</span>
             </button>
           </div>
         )}
@@ -529,10 +529,10 @@ const DockLayerList = ({
         <button
           className="windrose-dock-layer-add"
           onClick={onLayerAdd}
-          ref={tooltipRef('Add new layer')}
+          ref={tooltipRef('Add layer')}
         >
           <Icon icon="lucide-plus" size={14} />
-          <span>Add Layer</span>
+          <span>Add layer</span>
         </button>
       </div>
     </div>

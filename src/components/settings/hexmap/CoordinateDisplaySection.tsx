@@ -38,7 +38,7 @@ function CoordinateModeContent(): VNode {
   } = useHexGrid();
 
   return (
-    <SettingItem name="Display mode" description="How coordinates appear when pressing C" vertical>
+    <SettingItem name="Display mode" description="How hexes are labeled when you show coordinates (C by default)" vertical>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
         <label style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', cursor: 'pointer' }}>
           <input
@@ -50,9 +50,9 @@ function CoordinateModeContent(): VNode {
             style={{ marginTop: '2px' }}
           />
           <div>
-            <span style={{ fontWeight: 500 }}>Rectangular (A1, B2, ...)</span>
+            <span style={{ fontWeight: 500 }}>Rectangular (A1, B2, C3)</span>
             <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-              Column-row labels for standard grid layouts
+              Column letter and row number
             </p>
           </div>
         </label>
@@ -67,9 +67,9 @@ function CoordinateModeContent(): VNode {
             style={{ marginTop: '2px' }}
           />
           <div>
-            <span style={{ fontWeight: 500 }}>Radial (⬡, 1-1, 2-5, ...)</span>
+            <span style={{ fontWeight: 500 }}>Radial (⬡, 1-1, 2-5)</span>
             <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-              Ring-position labels centered in grid
+              Ring number and position in the ring, counted from the center hex
             </p>
           </div>
         </label>
@@ -91,8 +91,8 @@ function CoordinateColorsContent(): VNode {
     <SettingItem
       name="Text colors"
       description={useGlobalSettings
-        ? 'Using global settings (turn on "Custom appearance settings" in the Appearance tab to override)'
-        : 'Custom colors for coordinate overlay text'}
+        ? 'These follow the plugin settings. To change them for this map, turn on "Custom appearance settings" in the Appearance tab.'
+        : 'Colors of the coordinate labels on this map.'}
       vertical
     >
       <div
@@ -105,12 +105,12 @@ function CoordinateColorsContent(): VNode {
       >
         <ColorPickerItem
           colorKey="coordinateTextColor"
-          label="Text color"
+          label="Coordinate text color"
           defaultColor={THEME.coordinateText.color}
         />
         <ColorPickerItem
           colorKey="coordinateTextShadow"
-          label="Text shadow"
+          label="Coordinate text shadow"
           defaultColor={THEME.coordinateText.shadow}
           align="right"
         />
@@ -125,7 +125,7 @@ function CoordinateColorsContent(): VNode {
 function CoordinateDisplaySection(): VNode {
   const { coordinateDisplayMode } = useHexGrid();
 
-  const subtitle = coordinateDisplayMode === 'rectangular' ? 'A1, B2, ...' : 'Ring-Position';
+  const subtitle = coordinateDisplayMode === 'rectangular' ? 'A1, B2, C3' : 'Ring and position';
 
   return (
     <CollapsibleSection

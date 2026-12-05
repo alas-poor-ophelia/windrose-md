@@ -135,15 +135,32 @@ function miterClipPoly(
   // its x-offset at height y is y·tan(turn/2) (start) / -y·tan(turn/2) (end).
   const kIn = clipIn ? Math.tan(turnIn / 2) : 0;
   const kOut = clipOut ? Math.tan(turnOut / 2) : 0;
-  const pad = overlap + 1; // unclipped edges sit past the drawn rect
-  const xStart = (y: number): number => (clipIn ? clampOff(y * kIn) : -pad);
-  const xEnd = (y: number): number => segLen + (clipOut ? clampOff(-y * kOut) : pad);
+  // Unclipped edges sit past the drawn rect (which extends by up to
+  // jointExtension at each joint). Clipped seams are pushed `overlap` past the
+  // bisector so the two neighbours overlap slightly instead of abutting with
+  // anti-aliased edges, which shows as a hairline seam.
+  const pad = MITER_LIMIT * halfW + overlap + 1;
+  const xStart = (y: number): number => (clipIn ? clampOff(y * kIn) - overlap : -pad);
+  const xEnd = (y: number): number => segLen + (clipOut ? clampOff(-y * kOut) + overlap : pad);
   return [
     [xStart(-halfW), -halfW],
     [xEnd(-halfW), -halfW],
     [xEnd(halfW), halfW],
     [xStart(halfW), halfW],
   ];
+}
+
+/**
+ * How far a segment's texture must run past a joint so it reaches the miter
+ * point on the outer side of the turn: halfW·|tan(turn/2)|, clamped to the
+ * miter limit, plus the chunk overlap. Without it the outer corner of every
+ * bend is left empty (the clip allows it, but nothing is drawn there), and the
+ * small turns between an arc's sub-pieces open hairline wedges on the outer
+ * half. 0 when there is no joint (open terminus).
+ */
+function jointExtension(turn: number | null, halfW: number, overlap: number): number {
+  if (turn == null) return 0;
+  return Math.min(MITER_LIMIT * halfW, halfW * Math.abs(Math.tan(turn / 2))) + overlap;
 }
 
 // ===========================================
@@ -285,13 +302,14 @@ function drawStripAlong(
     ctx.translate(seg.x0, seg.y0);
     ctx.rotate(seg.angle);
 
-    const poly = miterClipPoly(
-      prev != null ? wrapAngle(seg.angle - prev.angle) : 0,
-      next != null ? wrapAngle(next.angle - seg.angle) : 0,
-      segLen,
-      halfW,
-      CHUNK_OVERLAP,
-    );
+    const turnIn = prev != null ? wrapAngle(seg.angle - prev.angle) : null;
+    const turnOut = next != null ? wrapAngle(next.angle - seg.angle) : null;
+    const poly = miterClipPoly(turnIn ?? 0, turnOut ?? 0, segLen, halfW, CHUNK_OVERLAP);
+    // Texture runs past each joint to fill the outer corner up to the seam.
+    // A joint that is also a gap edge gets none, so no texture bleeds into the opening.
+    const atGapEdge = (g: number): boolean => skips.some(([lo, hi]) => g >= lo - 1e-6 && g <= hi + 1e-6);
+    const extIn = atGapEdge(seg.gStart) ? 0 : jointExtension(turnIn, halfW, CHUNK_OVERLAP);
+    const extOut = atGapEdge(segEnd) ? 0 : jointExtension(turnOut, halfW, CHUNK_OVERLAP);
     if (poly != null) {
       const clip = new Path2D();
       clip.moveTo(poly[0][0], poly[0][1]);
@@ -304,11 +322,14 @@ function drawStripAlong(
     // texture u-coordinate is derived from the GLOBAL arc position, so it keeps
     // advancing across gaps — the wall reads as continuous stone with holes cut.
     const visible = subtractIntervals(seg.gStart, segEnd, skips);
-    for (const [gA, gB] of visible) {
-      const pieceEndIsSegEnd = Math.abs(gB - segEnd) < 1e-6;
+    for (const [pieceA, pieceB] of visible) {
+      const pieceEndIsSegEnd = Math.abs(pieceB - segEnd) < 1e-6;
+      // Only a piece that reaches a joint extends past it; a gap edge never does.
+      const gA = Math.abs(pieceA - seg.gStart) < 1e-6 ? pieceA - extIn : pieceA;
+      const gB = pieceEndIsSegEnd ? pieceB + extOut : pieceB;
       let sPos = gA;
       while (sPos < gB - 1e-9) {
-        const uStart = (sPos / worldScale) % srcW;
+        const uStart = (((sPos / worldScale) % srcW) + srcW) % srcW;
         const remWorld = gB - sPos;
         const chunkSrc = Math.min(srcW - uStart, remWorld / worldScale);
         const chunkWorld = chunkSrc * worldScale;

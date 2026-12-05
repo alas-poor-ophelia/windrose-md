@@ -163,3 +163,9 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 - Do not commit or push without clear authority from the active profile or the current user request.
 - If a required sync or push is blocked, stop and report the exact command and error.
 <!-- END BEADS INTEGRATION -->
+
+Every machine, Amp orbs included, shares one beads database through the Dolt
+remote on origin (`refs/dolt/data`); Persephone's copy is the original. After
+creating or changing beads, run `bd sync` (pull, merge, push) yourself; no
+approval is needed for it. If it exits 2, someone else edited the same field:
+run `bd dolt pull --strategy theirs`, reapply your edit, then `bd sync` again.

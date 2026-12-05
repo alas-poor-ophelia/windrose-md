@@ -201,11 +201,13 @@ test("Stamp toggle places a freeform tile with world coordinates", async ({ page
 
   await selectTileByFilename(page, CELL_TILE_FILENAME);
 
-  // The compact footer's stamp button mirrors the subtool: OFF (paint) -> ON (stamp)
-  const stampBtn = page.locator('.windrose-tb-footer button[aria-label="Stamp: OFF"]:visible').first();
+  // The footer's subtool ribbon arms stamp in place of the default paint; the
+  // armed button carries the "on" class
+  const stampSel = '.windrose-tb-footer button.windrose-fd-subtool[aria-label^="Place one tile freeform"]';
+  const stampBtn = page.locator(`${stampSel}:visible`).first();
   await stampBtn.waitFor({ state: "visible", timeout: 5000 });
   await stampBtn.click();
-  const stampOn = page.locator('.windrose-tb-footer button[aria-label="Stamp: ON"]:visible').first();
+  const stampOn = page.locator(`${stampSel}.on:visible`).first();
   await stampOn.waitFor({ state: "visible", timeout: 3000 });
 
   await canvasClick(page, 0.45, 0.55);
@@ -272,7 +274,7 @@ test("Selecting a wall strip switches the active tool to wall", async ({ page })
 
   const footer = page.locator(".windrose-tb-footer");
   await footer.waitFor({ state: "visible", timeout: 5000 });
-  const snap = footer.locator('button[aria-label*="Grid snap"]');
+  const snap = footer.locator('button[aria-label*="grid snap"]');
   await snap.waitFor({ state: "visible", timeout: 5000 });
   expect(await snap.isVisible()).toBe(true);
 

@@ -28,7 +28,7 @@ const ObjectHoverTooltip = (): VNode | null => {
       }}
     >
       {hoveredObject.customTooltip != null && hoveredObject.customTooltip !== ''
-        ? `${hoveredObject.label} - ${hoveredObject.customTooltip}`
+        ? `${hoveredObject.label}: ${hoveredObject.customTooltip}`
         : hoveredObject.label
       }
     </div>
