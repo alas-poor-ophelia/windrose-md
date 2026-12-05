@@ -23,6 +23,7 @@ import {
   formatTravelTimesLabel,
   findTravelMismatch,
   resolveSelectedModes,
+  describeUnavailableModes,
   resolveSelectedAllowance,
   findTerrainById,
 } from "../../../src/travel/travelTimeOperations";
@@ -231,6 +232,18 @@ describe("travelTimeOperations", () => {
       expect(resolved).toHaveLength(1);
       expect(resolved[0].mode.name).toBe("Hex crawl");
       expect(resolved[0].pack.id).toBe(pack.id);
+    });
+
+    it("explains selected modes that no enabled pack offers", () => {
+      const enabled = { ...pack, enabled: true };
+      const disabled = { ...pack, enabled: false };
+      const id = pack.modes[0].id;
+      expect(describeUnavailableModes([enabled], [id])).toBeNull();
+      expect(describeUnavailableModes([enabled], [])).toBeNull();
+      expect(describeUnavailableModes([disabled], [id])).toBe("Selected travel modes are in a disabled pack");
+      expect(describeUnavailableModes([enabled], ["mode-gone"])).toBe("Selected travel modes are no longer in any pack");
+      // One available mode is enough: its time shows, so no note
+      expect(describeUnavailableModes([enabled], [id, "mode-gone"])).toBeNull();
     });
 
     it("resolves the selected allowance or null", () => {

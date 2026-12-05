@@ -5308,6 +5308,21 @@ button.windrose-sel-icon-btn,
   top: 12px;
   left: 50%;
   transform: translateX(-50%);
+  /* MeasurementControls caps the card to the visible canvas (inline
+     max-width/max-height, and --windrose-measure-area-h for the mode list);
+     the mode list scrolls within its own cap, and the content scrolls when
+     even that does not fit. */
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: max-content;
+}
+.windrose-measure-controls > .windrose-selection-card-content {
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.windrose-measure-controls {
   /* Opaque, theme-aware card: the shared selection card is a dark glass
      that, under the light theme's dark text, turns the itinerary to mud */
 }
@@ -5323,6 +5338,7 @@ button.windrose-sel-icon-btn,
 }
 .windrose-measure-controls-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: 2px;
@@ -5330,11 +5346,11 @@ button.windrose-sel-icon-btn,
   font-size: 12px;
 }
 .windrose-measure-controls-total {
+  flex: 0 1 auto;
+  min-width: 0;
   max-width: 180px;
-  overflow: hidden;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .is-tablet button.windrose-measure-controls-btn, button.windrose-measure-controls-btn, .windrose-measure-controls-btn {
   display: flex;
@@ -5349,6 +5365,7 @@ button.windrose-sel-icon-btn,
   border-radius: 3px;
   cursor: pointer;
   transition: var(--windrose-transition);
+  flex-shrink: 0;
   border: 1px solid oklch(from var(--windrose-border-primary) l c h/0.35);
   color: var(--windrose-text-primary);
   opacity: 0.8;
@@ -5367,32 +5384,60 @@ button.windrose-sel-icon-btn,
   display: flex;
   flex-direction: column;
   gap: 3px;
-  min-width: 200px;
+  min-width: min(200px, 100%);
   margin-top: 4px;
   padding-top: 4px;
   border-top: 1px solid oklch(from var(--windrose-border-primary) l c h/0.25);
   font-size: 11px;
   color: var(--windrose-text-primary);
+  /* A very narrow card breaks a word too long for a line rather than clipping it */
+  overflow-wrap: break-word;
+  /* In a narrow card the time drops under the mode name instead of
+     squeezing the name to nothing */
 }
 .windrose-measure-controls-travel-line {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 0 6px;
   padding: 0 2px;
 }
 .windrose-measure-controls-travel-line.is-error {
   color: var(--windrose-error);
 }
 .windrose-measure-controls-travel-name {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   opacity: 0.8;
 }
+.windrose-measure-controls-travel {
+  /* The line moves it under the name before it wraps; it wraps only when
+     it alone is wider than the card */
+}
 .windrose-measure-controls-travel-time {
+  min-width: 0;
   font-weight: 600;
-  white-space: nowrap;
+}
+.windrose-measure-controls-travel {
+  /* Wrapping text lines take the card's width instead of setting it, so a
+     long hint appearing on the first tick does not widen the card under
+     the cursor */
+}
+.windrose-measure-controls-travel-note, .windrose-measure-controls-travel-hint, .windrose-measure-controls-travel-weather {
+  width: 0;
+  min-width: 100%;
+}
+.windrose-measure-controls-travel {
+  /* Selected modes that give no times (disabled or removed pack) */
+}
+.windrose-measure-controls-travel-note {
+  padding: 0 2px;
+  font-size: 10px;
+  line-height: 1.35;
+  color: var(--text-muted, var(--windrose-text-secondary));
 }
 .windrose-measure-controls-travel-hint {
   padding: 0 2px;
@@ -5425,6 +5470,7 @@ button.windrose-sel-icon-btn,
   border: none;
   box-shadow: none;
   color: var(--windrose-text-primary);
+  min-width: 0;
   font-size: 11px;
   opacity: 0.7;
   cursor: pointer;
@@ -5432,9 +5478,15 @@ button.windrose-sel-icon-btn,
 .is-tablet button.windrose-measure-controls-travel-toggle:hover, button.windrose-measure-controls-travel-toggle:hover, .windrose-measure-controls-travel-toggle:hover {
   opacity: 1;
 }
-.is-tablet button.windrose-measure-controls-travel-toggle > span, button.windrose-measure-controls-travel-toggle > span, .windrose-measure-controls-travel-toggle > span {
+.is-tablet button.windrose-measure-controls-travel-toggle, button.windrose-measure-controls-travel-toggle, .windrose-measure-controls-travel-toggle {
+  /* The label (Icon renders spans too, so not every span) */
+}
+.is-tablet button.windrose-measure-controls-travel-toggle > span:nth-child(2), button.windrose-measure-controls-travel-toggle > span:nth-child(2), .windrose-measure-controls-travel-toggle > span:nth-child(2) {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
   text-align: left;
+  text-overflow: ellipsis;
 }
 
 .windrose-measure-controls-travel-config {
@@ -5442,6 +5494,18 @@ button.windrose-sel-icon-btn,
   flex-direction: column;
   gap: 3px;
   padding: 2px;
+}
+.windrose-measure-controls-travel {
+  /* Many packs list many modes: the list keeps to part of the visible map
+     and scrolls, so Day length and the default button stay in reach */
+}
+.windrose-measure-controls-travel-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: max(60px, var(--windrose-measure-area-h, 500px) * 0.4);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
 }
 .windrose-measure-controls-travel-mode {
   display: flex;
@@ -5451,10 +5515,15 @@ button.windrose-sel-icon-btn,
   cursor: pointer;
 }
 .windrose-measure-controls-travel-mode input {
+  flex-shrink: 0;
   margin: 0;
+}
+.windrose-measure-controls-travel-mode > span {
+  min-width: 0;
 }
 .windrose-measure-controls-travel-allowance {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   margin-top: 2px;
@@ -5465,6 +5534,8 @@ button.windrose-sel-icon-btn,
 }
 .windrose-measure-controls-travel-allowance select {
   flex: 1;
+  min-width: 0;
+  max-width: 100%;
   height: 24px;
   font-size: 11px;
 }

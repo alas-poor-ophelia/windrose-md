@@ -19,7 +19,7 @@ import type {
   TravelAllowance,
 } from '#types/settings/travelPack.types';
 
-import { resolvePackUnit } from './travelPackOperations';
+import { getEnabledTravelPacks, resolvePackUnit } from './travelPackOperations';
 
 /**
  * A computed travel time. Day-based modes keep 'days' as their base so a
@@ -222,6 +222,23 @@ function resolveSelectedModes(
   return result;
 }
 
+/**
+ * A short note for when a map has travel modes selected but none of them
+ * resolves: they belong to a disabled pack, or their pack or mode is gone.
+ * Null when nothing is selected or any selected mode is available.
+ */
+function describeUnavailableModes(
+  allPacks: TravelPack[] | undefined,
+  selectedModeIds: string[]
+): string | null {
+  if (selectedModeIds.length === 0) return null;
+  if (resolveSelectedModes(getEnabledTravelPacks(allPacks), selectedModeIds).length > 0) return null;
+  const inDisabledPack = (allPacks ?? []).some(p => !p.enabled && p.modes.some(m => selectedModeIds.includes(m.id)));
+  return inDisabledPack
+    ? 'Selected travel modes are in a disabled pack'
+    : 'Selected travel modes are no longer in any pack';
+}
+
 /** The selected allowance resolved against enabled packs, or null */
 function resolveSelectedAllowance(
   enabledPacks: TravelPack[],
@@ -303,6 +320,7 @@ export {
   formatTravelTimesLabel,
   findTravelMismatch,
   resolveSelectedModes,
+  describeUnavailableModes,
   resolveSelectedAllowance,
   collectEnabledTerrains,
   findTerrainById,

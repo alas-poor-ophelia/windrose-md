@@ -26,6 +26,7 @@ import { createSavedRoute } from '../../drawing/routeOperations';
 import { getEnabledTravelPacks, getEffectiveTravelSettings } from '../../travel/travelPackOperations';
 import {
   collectEnabledTerrains,
+  describeUnavailableModes,
   findTerrainById,
   resolveSelectedAllowance,
   resolveSelectedModes,
@@ -216,6 +217,11 @@ const MeasurementLayer = ({
     () => resolveSelectedModes(enabledPacks, travelSettings?.modeIds ?? []),
     [enabledPacks, travelSettings]
   );
+  // Selected modes that all sit in a disabled or removed pack get a quiet note
+  const unavailableModesNote = useMemo(
+    () => describeUnavailableModes(pluginSettings.travelPacks, travelSettings?.modeIds ?? []),
+    [pluginSettings, travelSettings]
+  );
   const selectedAllowance = useMemo(
     () => resolveSelectedAllowance(enabledPacks, travelSettings?.allowanceId),
     [enabledPacks, travelSettings]
@@ -362,6 +368,7 @@ const MeasurementLayer = ({
         departureDay={departureDay}
         onDepartureChange={setDepartureDay}
         modeOptions={modeOptions}
+        unavailableModesNote={unavailableModesNote}
         allowanceOptions={allowanceOptions}
         selectedAllowanceId={travelSettings?.allowanceId ?? null}
         onToggleMode={handleToggleMode}
