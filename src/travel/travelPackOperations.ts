@@ -312,6 +312,7 @@ function validateTravelPackImport(data: unknown): TravelPackValidation {
       name: raw.name,
       multiplier: raw.multiplier as number,
       ...(isNonEmptyString(raw.color) ? { color: raw.color } : {}),
+      ...(isNonEmptyString(raw.tileTag) ? { tileTag: raw.tileTag } : {}),
     });
   }
 

@@ -36,7 +36,7 @@ function buildSamplePack(): TravelPack {
   const pack = createTravelPack("D&D 5e");
   const hex = createTravelUnit({ name: "Hex", abbreviation: "hex", factor: 6, baseUnit: "mi" });
   const forest = createTravelTerrain({ name: "Forest", multiplier: 0.5, color: "#2d5a27" });
-  const road = createTravelTerrain({ name: "Road", multiplier: 1.25 });
+  const road = createTravelTerrain({ name: "Road", multiplier: 1.25, tileTag: "road" });
   const onFoot = createTravelMode({ name: "On foot", distance: 24, unit: { type: "standard", unit: "mi" }, timeValue: 8, timeUnit: "hours" });
   const hexCrawl = createTravelMode({ name: "Hex crawl", distance: 3, unit: { type: "custom", unitId: hex.id }, timeValue: 1, timeUnit: "days" });
   const normal = createTravelAllowance({ name: "Normal pace", timeValue: 8, timeUnit: "hours" });
