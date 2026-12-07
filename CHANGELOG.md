@@ -608,6 +608,13 @@ That is also now linked from the top of the README, just so it’s findable. I�
 - Fixed some UI bugs with the Map Settings modal
 - Reverted out the non-functional fix for the Color Palette automatically closing itself right after it opened on Linux, as that didn’t fix the bug, and introduced a new issue where the Color Palette couldn’t be closed by clicking outside of it. You can now once again close the palette by clicking outside of it.
 
+## Version 2.6.3
+
+A fix release for the community store's review of 2.6.2. No change to how Windrose works.
+
+### Changes
+- **Store review findings cleared.** The text label editor's preview now gets its font, size, color and opacity through stylesheet variables, and the `windrose:` link handler in the editor loads CodeMirror with a standard import. These were the two findings that failed the store's review of 2.6.2.
+
 ## Version 2.6.2
 
 Ghost layers in image export, Beacons you can customize from their note's properties, and fixes.
