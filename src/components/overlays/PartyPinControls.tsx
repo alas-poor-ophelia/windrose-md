@@ -27,6 +27,8 @@ import {
   PARTY_PIN_DEFAULTS
 } from '../../objects/partyPinOperations';
 import { usePartyPinCardPosition, CARD_WIDTH } from '../../hooks/interactions/usePartyPinCardPosition';
+import type { PartyPinOverrideResult } from '../../objects/partyNoteOverrides';
+import { PartyPinLockedHint, PartyPinNoteProperties, partyPinHintId } from './PartyPinNoteProperties';
 import { ColorPicker } from '../shared/ColorPicker';
 import { IconPickerPopup } from '../shared/IconPickerPopup';
 import { CornerBrackets } from '../shared/CornerBrackets';
@@ -42,7 +44,15 @@ import {
 } from './PartyPinControlsSections';
 
 interface PartyPinControlsProps {
+  /** The STORED pin: every edit is applied to it, by id, in `partyPins` */
   pin: PartyPin;
+  /** The pin as drawn (Beacon note properties applied); display only, never written */
+  effectivePin: PartyPin;
+  /** Resolved note properties; a key whose source is 'note' is locked */
+  overrides?: PartyPinOverrideResult;
+  /** Write one property into the Beacon note (Note properties panel, on click) */
+  onAddNoteProperty?: (key: string, value: string | number | boolean) => Promise<void> | void;
+  /** The map's STORED pins */
   partyPins: PartyPin[];
   /** Display unit for the range input (e.g. 'ft', 'mi') */
   distanceUnit: string;
@@ -76,6 +86,9 @@ interface PartyPinControlsProps {
 
 const PartyPinControls = ({
   pin,
+  effectivePin,
+  overrides,
+  onAddNoteProperty,
   partyPins,
   distanceUnit,
   results,
@@ -94,20 +107,32 @@ const PartyPinControls = ({
   keyDeletes = true,
   onDismiss
 }: PartyPinControlsProps): VNode | null => {
+  // `view` is what the card shows; `pin` is what it edits
+  const view = effectivePin;
+  const isLocked = (key: string): boolean => overrides?.fields[key]?.source === 'note';
+  /** aria-describedby for a locked control: its hint */
+  const describedBy = (key: string): string | undefined => isLocked(key) ? partyPinHintId(pin.id, key) : undefined;
   const [labelDraft, setLabelDraft] = useState(pin.label);
-  const [rangeDraft, setRangeDraft] = useState(String(pin.range));
+  const [rangeDraft, setRangeDraft] = useState(String(view.range));
   const [rangeInvalid, setRangeInvalid] = useState(false);
   const [showColorPicker, setShowColorPicker] = useState(false);
   const colorButtonRef = useRef<HTMLButtonElement | null>(null);
   const [showIconPicker, setShowIconPicker] = useState(false);
   const iconButtonRef = useRef<HTMLButtonElement | null>(null);
 
+  // A picker closes when its field becomes locked, so it does not reopen by
+  // itself when the note's key is removed
+  const iconLocked = isLocked('beacon-icon');
+  const colorLocked = isLocked('beacon-color');
+  useEffect(() => { if (iconLocked) setShowIconPicker(false); }, [iconLocked]);
+  useEffect(() => { if (colorLocked) setShowColorPicker(false); }, [colorLocked]);
+
   // Re-seed drafts when the pin itself changes (placement, undo/redo)
   useEffect(() => {
     setLabelDraft(pin.label);
-    setRangeDraft(String(pin.range));
+    setRangeDraft(String(view.range));
     setRangeInvalid(false);
-  }, [pin.id, pin.label, pin.range]);
+  }, [pin.id, pin.label, view.range]);
 
   // The card's uncapped height (content scroll height plus chrome), so
   // placement works from the real size rather than the estimate. The
@@ -137,7 +162,7 @@ const PartyPinControls = ({
 
   const resultCount = results.linked.length + results.unlinked.length + results.beacons.length;
   const { toolbarPos, isViewGesturing } = usePartyPinCardPosition({
-    pin, geometry, mapData, canvasRef, viewController, resultCount, measuredHeight
+    pin: view, geometry, mapData, canvasRef, viewController, resultCount, measuredHeight
   });
   const hasCard = toolbarPos != null;
   useLayoutEffect(() => {
@@ -222,10 +247,12 @@ const PartyPinControls = ({
             ref={(el) => { if (el != null) iconButtonRef.current = el; tooltipRef('Beacon icon')(el); }}
             className="windrose-party-controls-icon"
             aria-label="Beacon icon"
+            disabled={isLocked('beacon-icon')}
+            aria-describedby={describedBy('beacon-icon')}
             onClick={() => setShowIconPicker(open => !open)}
           >
             {(() => {
-              const glyph = resolvePinIconGlyph(pin.icon);
+              const glyph = resolvePinIconGlyph(view.icon);
               return glyph != null
                 ? <span className={`windrose-party-controls-icon-glyph${glyph.isRaIcon ? ' is-ra' : ''}`}>{glyph.glyph}</span>
                 : <Icon icon="lucide-shapes" size={14} />;
@@ -235,9 +262,11 @@ const PartyPinControls = ({
             ref={(el) => { if (el != null) colorButtonRef.current = el; tooltipRef('Beacon color')(el); }}
             className="windrose-party-controls-color"
             aria-label="Beacon color"
+            disabled={isLocked('beacon-color')}
+            aria-describedby={describedBy('beacon-color')}
             onClick={() => setShowColorPicker(open => !open)}
           >
-            <span className="windrose-party-controls-color-swatch" style={{ backgroundColor: pin.color }} />
+            <span className="windrose-party-controls-color-swatch" style={{ backgroundColor: view.color }} />
           </button>
           <button
             className="windrose-party-controls-remove"
@@ -248,7 +277,9 @@ const PartyPinControls = ({
             <Icon icon="lucide-trash-2" size={14} />
           </button>
         </div>
-        {showIconPicker && (
+        {isLocked('beacon-icon') && <PartyPinLockedHint field="Icon" id={partyPinHintId(pin.id, 'beacon-icon')} onOpenNote={onOpenPartyNote} />}
+        {isLocked('beacon-color') && <PartyPinLockedHint field="Color" id={partyPinHintId(pin.id, 'beacon-color')} onOpenNote={onOpenPartyNote} />}
+        {showIconPicker && !isLocked('beacon-icon') && (
           <IconPickerPopup
             isOpen={showIconPicker}
             selectedIcon={pin.icon ?? null}
@@ -267,7 +298,7 @@ const PartyPinControls = ({
             anchorRef={iconButtonRef}
           />
         )}
-        {showColorPicker && (
+        {showColorPicker && !isLocked('beacon-color') && (
           <ColorPicker
             isOpen={showColorPicker}
             selectedColor={pin.color}
@@ -310,17 +341,22 @@ const PartyPinControls = ({
               }}
               onBlur={commitRange}
               onKeyDown={(e) => commitOnEnter(e, commitRange)}
+              disabled={isLocked('beacon-range')}
+              aria-describedby={describedBy('beacon-range')}
             />
             <span className="windrose-party-controls-unit">{distanceUnit}</span>
           </div>
         </label>
+        {isLocked('beacon-range') && <PartyPinLockedHint field="Range" id={partyPinHintId(pin.id, 'beacon-range')} onOpenNote={onOpenPartyNote} />}
         {rangeInvalid && (
           <div className="windrose-party-controls-error">Enter a range greater than zero.</div>
         )}
 
         <div className="windrose-party-controls-styles">
           <button
-            className={pin.rangeStyle === 'circle' ? 'is-active' : ''}
+            className={view.rangeStyle === 'circle' ? 'is-active' : ''}
+            disabled={isLocked('beacon-range-style')}
+            aria-describedby={describedBy('beacon-range-style')}
             ref={tooltipRef('Draw the range as a circle')}
             aria-label="Draw the range as a circle"
             onClick={() => setRangeStyle('circle')}
@@ -329,7 +365,9 @@ const PartyPinControls = ({
             <span>Circle</span>
           </button>
           <button
-            className={pin.rangeStyle === 'cells' ? 'is-active' : ''}
+            className={view.rangeStyle === 'cells' ? 'is-active' : ''}
+            disabled={isLocked('beacon-range-style')}
+            aria-describedby={describedBy('beacon-range-style')}
             ref={tooltipRef('Highlight every cell or hex in range')}
             aria-label="Highlight every cell or hex in range"
             onClick={() => setRangeStyle('cells')}
@@ -339,13 +377,30 @@ const PartyPinControls = ({
           </button>
         </div>
 
-        <PartyPinControlsFilters pin={pin} layers={mapData?.layers} updatePin={updatePin} />
+        {isLocked('beacon-range-style') && <PartyPinLockedHint field="Range style" id={partyPinHintId(pin.id, 'beacon-range-style')} onOpenNote={onOpenPartyNote} />}
+
+        <PartyPinControlsFilters
+          pin={pin}
+          effectivePin={view}
+          lockedRelated={isLocked('beacon-related')}
+          lockedDiscoverable={isLocked('beacon-discoverable')}
+          onOpenNote={onOpenPartyNote}
+          layers={mapData?.layers}
+          updatePin={updatePin}
+        />
 
         <PartyPinControlsNote
           pin={pin}
           updatePin={updatePin}
           onOpenPartyNote={onOpenPartyNote}
           onCreatePartyNote={onCreatePartyNote}
+        />
+
+        <PartyPinNoteProperties
+          pin={pin}
+          overrides={overrides}
+          onOpenNote={onOpenPartyNote}
+          onAddNoteProperty={onAddNoteProperty}
         />
 
         <PartyPinControlsNearby

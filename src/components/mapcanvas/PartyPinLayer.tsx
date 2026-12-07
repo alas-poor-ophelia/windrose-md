@@ -17,6 +17,8 @@ import { TFile } from 'obsidian';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { getEffectiveDistanceSettings } from '../../drawing/distanceOperations';
 import { getPartyPinById } from '../../objects/partyPinOperations';
+import { resolvePartyPinOverrides } from '../../objects/partyNoteOverrides';
+import type { PartyPinOverrideResult } from '../../objects/partyNoteOverrides';
 import type { NoteMetadataAccessor } from '../../objects/partyRangeQuery';
 import { extractCacheTags } from '../../objects/partyRelatedNotes';
 import type { PartyNoteContext } from '../../persistence/partyNoteOperations';
@@ -93,7 +95,70 @@ const PartyPinLayer = ({ currentTool, onPartyPinsChange }: PartyPinLayerProps): 
 
   useLayerHandlers('partyPin', { handlePartyPinPointerDown, handlePartyPinSelectPointerDown, handlePartyPinMove, stopPartyPinDrag, isPartyPinDragging });
 
-  const pins = mapData?.partyPins ?? [];
+  // STORED pins: the only pins any write path may start from
+  const storedPins = mapData?.partyPins;
+  const pins = useMemo(() => storedPins ?? [], [storedPins]);
+
+  // Beacon-note frontmatter overrides, resolved per render into EFFECTIVE pins
+  // (drawing, queries, note text). The metadata cache fires 'changed' and
+  // 'deleted' for any file; only a beacon's own note bumps the version.
+  const notePaths = useMemo(() => {
+    const paths = new Set<string>();
+    for (const p of pins) {
+      if (p.partyNote != null && p.partyNote.path !== '') paths.add(p.partyNote.path);
+    }
+    return paths;
+  }, [pins]);
+  const notePathsRef = useRef(notePaths);
+  notePathsRef.current = notePaths;
+  const [noteVersion, setNoteVersion] = useState(0);
+  useEffect(() => {
+    const bump = (file: { path: string }): void => {
+      if (notePathsRef.current.has(file.path)) setNoteVersion(v => v + 1);
+    };
+    const changedRef = app.metadataCache.on('changed', bump);
+    // A deleted note stops restyling its beacon: the memo re-resolves without it
+    const deletedRef = app.metadataCache.on('deleted', bump);
+    return () => {
+      app.metadataCache.offref(changedRef);
+      app.metadataCache.offref(deletedRef);
+    };
+  }, [app]);
+
+  // Effective pins keep their identity while nothing about them changed, so
+  // per-beacon memoized queries survive unrelated edits
+  const effectiveCacheRef = useRef(new Map<string, PartyPin>());
+  const effectivePinsRef = useRef<PartyPin[]>([]);
+  const { effectivePins, overrideById } = useMemo(() => {
+    // The metadata cache is read below; a bumped version means a note's properties changed
+    void noteVersion;
+    const byId = new Map<string, PartyPin>();
+    const overrides = new Map<string, PartyPinOverrideResult>();
+    for (const p of pins) {
+      // Auto-update only governs the generated text; the note's properties apply either way
+      const file = p.partyNote != null && p.partyNote.path !== '' ? app.vault.getAbstractFileByPath(p.partyNote.path) : null;
+      const cache = file instanceof TFile ? app.metadataCache.getFileCache(file) : null;
+      const frontmatter = cache?.frontmatter as Record<string, unknown> | undefined;
+      const resolved = resolvePartyPinOverrides(p, frontmatter);
+      const previous = effectiveCacheRef.current.get(p.id);
+      const keep = previous != null && (Object.keys(resolved.effective) as Array<keyof PartyPin>)
+        .every(k => previous[k] === resolved.effective[k])
+        && Object.keys(previous).length === Object.keys(resolved.effective).length;
+      const effective = keep ? previous : resolved.effective;
+      byId.set(p.id, effective);
+      overrides.set(p.id, { ...resolved, effective, noteExists: file instanceof TFile,
+        noteIndexed: cache != null,
+        noteEmpty: cache != null && cache.frontmatter == null && (cache.sections?.length ?? 0) === 0 });
+    }
+    effectiveCacheRef.current = byId;
+    // Same array when every element was reused, so beacon-to-beacon queries do not rerun
+    const next = pins.map(p => byId.get(p.id) ?? p);
+    const previousList = effectivePinsRef.current;
+    const list = previousList.length === next.length && next.every((p, i) => p === previousList[i]) ? previousList : next;
+    effectivePinsRef.current = list;
+    return { effectivePins: list, overrideById: overrides };
+  }, [pins, app, noteVersion]);
+
   const selectedPin = getPartyPinById(pins, selectedPinId);
   // With a single beacon the tool needs no click to reveal its card; with
   // several, the card belongs to the beacon last placed or clicked.
@@ -177,6 +242,9 @@ const PartyPinLayer = ({ currentTool, onPartyPinsChange }: PartyPinLayerProps): 
         <PartyPinInstance
           key={pin.id}
           pin={pin}
+          effectivePin={overrideById.get(pin.id)?.effective ?? pin}
+          effectivePins={effectivePins}
+          overrides={overrideById.get(pin.id)}
           showControls={pin.id === controlsPinId}
           keyDeletes={pin.id === selectedPinId}
           distanceSettings={distanceSettings}

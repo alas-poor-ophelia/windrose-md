@@ -544,3 +544,173 @@
     }
   }
 }
+
+/* Beacon note properties: locked-field hint and the Note properties panel */
+.windrose-party-controls {
+  $ctl: &;
+
+  &-icon:disabled,
+  &-color:disabled,
+  &-styles button:disabled,
+  &-field input:disabled,
+  &-field select:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  @include host-proof-button('#{$ctl}-locked') {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-width: unset;
+    min-height: 44px;
+    padding: 2px 6px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    color: var(--windrose-text-primary);
+    cursor: pointer;
+    font-size: 11px;
+    font-style: italic;
+    opacity: 0.75;
+    overflow-wrap: anywhere;
+    text-align: left;
+    /* Obsidian's button style is nowrap; a long hint must wrap inside the card */
+    white-space: normal;
+
+    /* Icons keep their size; the text between them wraps */
+    > span {
+      flex: 0 0 auto;
+    }
+
+    > span:nth-child(2) {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+
+    &:hover {
+      opacity: 1;
+      border-color: oklch(from var(--windrose-border-primary) l c h/0.5);
+    }
+  }
+
+  &-props {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px solid oklch(from var(--windrose-border-primary) l c h/0.25);
+  }
+
+  @include host-proof-button('#{$ctl}-props-toggle') {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-width: unset;
+    min-height: 44px;
+    padding: 2px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    color: var(--windrose-text-primary);
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+    opacity: 0.85;
+    text-align: left;
+    white-space: normal;
+
+    > span {
+      flex: 0 0 auto;
+    }
+
+    > span:nth-child(2) {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+
+    &:hover {
+      opacity: 1;
+    }
+  }
+
+  &-props-intro {
+    padding: 2px;
+    color: var(--text-muted);
+    font-size: var(--font-ui-smaller);
+    overflow-wrap: anywhere;
+  }
+
+  &-props-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 2px;
+    border-top: 1px solid oklch(from var(--windrose-border-primary) l c h/0.15);
+    font-size: var(--font-ui-smaller);
+    min-width: 0;
+
+    &.is-invalid .windrose-party-controls-props-reason {
+      color: var(--text-warning, var(--text-error));
+    }
+  }
+
+  &-props-key {
+    min-width: 0;
+    font-family: var(--font-monospace);
+    font-size: var(--font-ui-smaller);
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  &-props-valid,
+  &-props-state,
+  &-props-reason,
+  &-props-example {
+    min-width: 0;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+  }
+
+  &-props-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 2px;
+  }
+
+  @include host-proof-button('#{$ctl}-props-button') {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 44px;
+    min-height: 44px;
+    height: auto;
+    padding: 4px 10px;
+    background: oklch(from var(--windrose-border-primary) l c h/0.2);
+    border: 1px solid oklch(from var(--windrose-border-primary) l c h/0.5);
+    border-radius: 3px;
+    color: var(--windrose-text-primary);
+    cursor: pointer;
+    font-size: 12px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    transition: var(--windrose-transition);
+    white-space: normal;
+
+    > span {
+      min-width: 0;
+    }
+
+    &:hover {
+      background: oklch(from var(--windrose-border-primary) l c h/0.35);
+    }
+  }
+
+  @include host-proof-button('#{$ctl}-props-open') {
+    margin-top: 4px;
+  }
+}

@@ -60,4 +60,29 @@ Each Beacon can expand its results with **related notes**: **off**, **by tags** 
 
 ## The Beacon note
 
-Optionally, the Beacon can generate a **beacon note** — a markdown note in a vault folder you choose, holding the current nearby results as a table of note links with distances (and travel times, when configured). Updates are debounced and change-detected: if the results didn't change, the file isn't rewritten. The note carries an ownership marker, so Windrose will never overwrite a note it didn't generate; a manually deleted beacon note is recreated on the next update; and removing a Beacon offers to delete its note (the Beacon is removed either way). Each Beacon owns its own note, so several Beacons on one map generate several notes.
+Optionally, the Beacon can generate a **beacon note** — a markdown note in a vault folder you choose, holding the current nearby results as a table of note links with distances (and travel times, when configured). Updates are debounced and change-detected: if the results didn't change, the file isn't rewritten. The note carries an ownership marker, so Windrose will never overwrite a note it didn't generate; a manually deleted beacon note is recreated on the next update, or when you open it from the card, and an empty file at its path is filled in the same way; and removing a Beacon offers to delete its note (the Beacon is removed either way). Each Beacon owns its own note, so several Beacons on one map generate several notes.
+
+### Note properties
+
+Add properties to the top of a Beacon's note to change the Beacon from the note. Windrose only reads them. It never writes these properties unless you press **Add to note** (below). Leave a property out and the Beacon keeps the value you set on the map.
+
+| Property | Valid values | Changes |
+| --- | --- | --- |
+| `beacon-color` | A hex color, `#rgb` or `#rrggbb` | The pin and range color |
+| `beacon-icon` | An icon id such as `ra-sword`, or a short symbol of up to three characters, such as an emoji or a number | The pin icon |
+| `beacon-range` | A number greater than zero | The range, in the map's distance units |
+| `beacon-range-style` | `circle` or `cells` | How the range is drawn |
+| `beacon-related` | `off`, `tags`, or `backlinks` | The related notes column |
+| `beacon-discoverable` | `true` or `false` | Whether other Beacons list this one |
+
+A value that is not valid is ignored, and the value from the map is used instead. The Note properties panel says why.
+
+**Quote colors.** In YAML, an unquoted `#` starts a comment, so `beacon-color: #ff0000` is read as empty. Write it as `beacon-color: "#ff0000"`. Windrose also accepts the color without the `#`, as in `beacon-color: ff0000`, but a color made only of digits such as `123456` can lose leading zeros, so quote it too. If a color is read as a number that cannot be a color, the panel tells you to put it in quotes.
+
+**The note wins.** While a property is in the note, it decides that setting. The matching control on the card shows the value, is locked, and says so, as in **Range set in the Beacon note**, with a button that opens the note. Delete the property from the note and the control unlocks, and the value from the map returns. The Beacon note's own text uses these values too, so a `beacon-range` shows in the "Within ..." line.
+
+Properties only apply to the note this Beacon generated, and only while the note's `windrose-party-pin` property is still there. Leave that property as it is.
+
+**The card's Note properties panel.** Open **Note properties** on the Beacon's card to see every property with its valid values, the value in effect, and whether it comes from the note or the map (or that it is ignored, and why; an ignored row still shows the value in effect and that it comes from the map). **Copy** copies a line such as `beacon-range: 30`, using the map's current value, ready to paste into the note. When the map has no value for a property yet (an icon you never picked, for example), the row says **Example: ...** and Copy copies that example instead. The example does not show when the note gives a valid value. **Add to note** appears when the Beacon has a note, the property is not in it yet, and the map has a value for it, and adds the property with that value. It never adds an example, and it leaves a property already in the note alone. Nothing is added until you press it. Copy shows a short notice naming the property it copied. If the note is missing, the panel says so, and opening the note creates it again. If the note belongs to another Beacon, or is not a Beacon note, the panel says its properties are ignored.
+
+**Older notes.** If a note was made by an earlier version of Windrose and has no Windrose markers in its text, Windrose rewrites its text on the next update, but your properties stay in place.

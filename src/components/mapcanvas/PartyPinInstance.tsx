@@ -11,9 +11,10 @@
 
 import type { VNode } from 'preact';
 import type { PartyPin } from '#types/core/map.types';
+import type { PartyPinOverrideResult } from '../../objects/partyNoteOverrides';
 import type { Point } from '#types/core/geometry.types';
 
-import { Notice } from 'obsidian';
+import { Notice, TFile } from 'obsidian';
 import { useCallback, useEffect, useMemo, useRef } from 'preact/hooks';
 import type { ResolvedDistanceSettings } from '../../drawing/distanceOperations';
 import { rangeUnitsToCells } from '../../drawing/rangeOperations';
@@ -25,6 +26,7 @@ import type { RelatedNotes, RelatedNotesSource } from '../../objects/partyRelate
 import { extractCacheTags, getRelatedByBacklinks, getRelatedByTags } from '../../objects/partyRelatedNotes';
 import type { PartyNoteContext, PartyNoteTravelLabels } from '../../persistence/partyNoteOperations';
 import {
+  addPartyNoteProperty,
   buildPartyNoteContent,
   buildPartyNotePath,
   deletePartyNote,
@@ -47,7 +49,14 @@ const PARTY_NOTE_SAVE_DELAY_MS = 2000;
 const PARTY_RELATED_CAP = 5;
 
 interface PartyPinInstanceProps {
+  /** The STORED pin. Every write (map data, note repoint, removal) starts from this one */
   pin: PartyPin;
+  /** The pin as drawn: stored values with the note's property overrides applied. Read-only */
+  effectivePin: PartyPin;
+  /** Every beacon's effective pin, for beacon-to-beacon queries and icon slots */
+  effectivePins: PartyPin[];
+  /** This pin's resolved note properties; undefined when it has none */
+  overrides: PartyPinOverrideResult | undefined;
   /** Show this beacon's controls card (it is the selected beacon) */
   showControls: boolean;
   /** Delete/Backspace removes it: the user picked this beacon, not only the lone one the tool shows */
@@ -76,6 +85,9 @@ interface PartyPinInstanceProps {
 
 const PartyPinInstance = ({
   pin,
+  effectivePin,
+  effectivePins,
+  overrides,
   showControls,
   keyDeletes,
   distanceSettings,
@@ -98,17 +110,19 @@ const PartyPinInstance = ({
   const pinsRef = useRef<PartyPin[]>([]);
   pinsRef.current = mapData?.partyPins ?? [];
 
-  const rangeInCells = rangeUnitsToCells(pin.range, distanceSettings.distancePerCell);
+  // Reads below use the EFFECTIVE pin (note overrides applied); `pin` is the
+  // stored one and is used only by write paths further down.
+  const rangeInCells = rangeUnitsToCells(effectivePin.range, distanceSettings.distancePerCell);
   // The marker scan only reads layers; depending on that alone keeps this
   // beacon's results cached while other beacons churn the map object. The
   // pin list changes on every drag tick of any beacon, so the cheap
   // beacon-to-beacon check is a separate memo and the two merge below.
   const layers = mapData?.layers ?? null;
-  const partyPins = mapData?.partyPins;
+  const partyPins = effectivePins;
 
   const markerResults = useMemo((): PartyRangeResults => {
     if (!layers || !geometry) return EMPTY_RESULTS;
-    return queryPartyRange({ layers }, geometry, pin, {
+    return queryPartyRange({ layers }, geometry, effectivePin, {
       rangeInCells,
       distancePerCell: distanceSettings.distancePerCell,
       distanceUnit: distanceSettings.distanceUnit,
@@ -116,18 +130,18 @@ const PartyPinInstance = ({
       displayFormat: distanceSettings.displayFormat,
       noteMetadata
     });
-  }, [layers, geometry, pin, rangeInCells, distanceSettings, noteMetadata]);
+  }, [layers, geometry, effectivePin, rangeInCells, distanceSettings, noteMetadata]);
 
   const beaconResults = useMemo(() => {
     if (!geometry) return EMPTY_RESULTS.beacons;
-    return queryPartyBeacons(partyPins, geometry, pin, {
+    return queryPartyBeacons(partyPins, geometry, effectivePin, {
       rangeInCells,
       distancePerCell: distanceSettings.distancePerCell,
       distanceUnit: distanceSettings.distanceUnit,
       diagonalRule: distanceSettings.gridDiagonalRule,
       displayFormat: distanceSettings.displayFormat
     });
-  }, [partyPins, geometry, pin, rangeInCells, distanceSettings]);
+  }, [partyPins, geometry, effectivePin, rangeInCells, distanceSettings]);
 
   const results = useMemo(
     (): PartyRangeResults => ({ linked: markerResults.linked, unlinked: markerResults.unlinked, beacons: beaconResults }),
@@ -136,8 +150,8 @@ const PartyPinInstance = ({
 
   // Where this beacon's icon sits when it shares its cell with others
   const iconPlacement = useMemo(
-    () => geometry ? getPartyPinIconPlacement(partyPins, pin, geometry) : undefined,
-    [partyPins, pin, geometry]
+    () => geometry ? getPartyPinIconPlacement(partyPins, effectivePin, geometry) : undefined,
+    [partyPins, effectivePin, geometry]
   );
 
   /** Per-result travel labels for the beacon note's Travel column */
@@ -166,7 +180,7 @@ const PartyPinInstance = ({
   // never re-run the vault-wide tag table below.
   const linkedResults = markerResults.linked;
   const relatedMap = useMemo((): Map<string, RelatedNotes> | undefined => {
-    const mode = pin.relatedMode ?? 'off';
+    const mode = effectivePin.relatedMode ?? 'off';
     if (mode === 'off' || linkedResults.length === 0) return undefined;
     // Materialize the vault-wide tag table ONCE per recompute: getRelatedByTags
     // iterates noteTags() fully per result, so a per-call generator would
@@ -179,15 +193,15 @@ const PartyPinInstance = ({
       noteTags: () => noteTagsTable,
       resolvedLinks: () => app.metadataCache.resolvedLinks
     };
-    const excludePaths = pin.partyNote?.path != null && pin.partyNote.path !== '' ? [pin.partyNote.path] : [];
+    const excludePaths = effectivePin.partyNote?.path != null && effectivePin.partyNote.path !== '' ? [effectivePin.partyNote.path] : [];
     const map = new Map<string, RelatedNotes>();
     for (const result of linkedResults) {
       map.set(result.notePath, mode === 'tags'
-        ? getRelatedByTags(source, result.notePath, { cap: PARTY_RELATED_CAP, excludeTags: pin.filters?.tags, excludePaths })
+        ? getRelatedByTags(source, result.notePath, { cap: PARTY_RELATED_CAP, excludeTags: effectivePin.filters?.tags, excludePaths })
         : getRelatedByBacklinks(source, result.notePath, { cap: PARTY_RELATED_CAP, excludePaths }));
     }
     return map;
-  }, [pin, linkedResults, app]);
+  }, [effectivePin, linkedResults, app]);
 
   // No glow on the pin's own cell: it would wash over the other beacons
   // sharing that cell (each pin draws its glows above earlier pins)
@@ -199,11 +213,12 @@ const PartyPinInstance = ({
   );
 
   // Note content doubles as the change signal: the debounced write below
-  // only re-arms when the rendered content actually differs
+  // only re-arms when the rendered content actually differs. It is built
+  // from the effective pin, so the note's own range shows in the body.
   const noteContent = useMemo(() => {
     if (pin.partyNote?.enabled !== true) return null;
-    return buildPartyNoteContent(pin, results, noteContext, relatedMap, travelLabels);
-  }, [pin, results, noteContext, relatedMap, travelLabels]);
+    return buildPartyNoteContent(effectivePin, results, noteContext, relatedMap, travelLabels);
+  }, [pin.partyNote?.enabled, effectivePin, results, noteContext, relatedMap, travelLabels]);
 
   // Pin removal must not race the debounced writer: a timer firing between
   // the note's trashing and the removal commit would resurrect the file via
@@ -265,21 +280,54 @@ const PartyPinInstance = ({
   const handleOpenPartyNote = useCallback(async (): Promise<void> => {
     const path = pin.partyNote?.path;
     if (path == null || path === '') return;
-    // Flush the pending debounced write first, so the tab never opens a
-    // missing or stale file (upsert is change-detected — no churn)
-    if (pin.partyNote?.enabled === true) {
-      await upsertPartyNote(app, pin, buildPartyNoteContent(pin, results, noteContext, relatedMap, travelLabels));
+    const existing = app.vault.getAbstractFileByPath(path);
+    // A note moved while the map was closed is opened where it lives, and
+    // written only with Auto-update on, like any other note
+    const moved = existing == null ? findPartyNoteByMarker(app, pin.id) : null;
+    // Obsidian creates an empty file when asked to open a missing one, and
+    // that file is not ours to update. So a missing note, or an empty file
+    // such an open left behind (2.6.1 did that), is written first, even with
+    // Auto-update off: the user asked for the note. With Auto-update on, the
+    // pending debounced write is flushed too (upsert is change-detected).
+    const missing = (existing == null && moved == null)
+      || (existing instanceof TFile && (await app.vault.read(existing)).trim() === '');
+    if (missing || pin.partyNote?.enabled === true) {
+      try {
+        await upsertPartyNote(app, pin, buildPartyNoteContent(effectivePin, results, noteContext, relatedMap, travelLabels));
+      } catch (error) {
+        console.error('[Windrose] Beacon note write failed:', error);
+      }
     }
-    await openNoteInNewTab(path);
-  }, [pin, results, noteContext, relatedMap, travelLabels, app]);
+    // Open whatever exists now; never ask Obsidian to open a missing path
+    const target = app.vault.getAbstractFileByPath(path) != null ? path : findPartyNoteByMarker(app, pin.id)?.path;
+    if (target == null) {
+      new Notice(`Could not create the Beacon note at "${path}".`);
+      return;
+    }
+    await openNoteInNewTab(target);
+  }, [pin, effectivePin, results, noteContext, relatedMap, travelLabels, app]);
 
   const handleRecalculate = useCallback((): void => {
     if (pin.partyNote?.enabled !== true) return;
-    void upsertPartyNote(app, pin, buildPartyNoteContent(pin, results, noteContext, relatedMap, travelLabels))
+    void upsertPartyNote(app, pin, buildPartyNoteContent(effectivePin, results, noteContext, relatedMap, travelLabels))
       .then(outcome => {
         if (outcome === 'blocked') new Notice('Could not update the beacon note, because the file at its path is missing the property that marks it as this beacon\'s note. Move or rename that file, and the beacon creates a new note.');
       });
-  }, [pin, results, noteContext, relatedMap, travelLabels, app]);
+  }, [pin, effectivePin, results, noteContext, relatedMap, travelLabels, app]);
+
+  const handleAddNoteProperty = useCallback(async (key: string, value: string | number | boolean): Promise<void> => {
+    let outcome: Awaited<ReturnType<typeof addPartyNoteProperty>>;
+    try {
+      outcome = await addPartyNoteProperty(app, pin, key, value);
+    } catch (error) {
+      console.error('[Windrose] Adding a Beacon note property failed:', error);
+      new Notice(`Could not add ${key} to the Beacon note.`);
+      return;
+    }
+    if (outcome === 'not-owned') new Notice('The file at the note path is not this beacon\'s note, so nothing was added.');
+    else if (outcome === 'not-found') new Notice('Beacon note not found.');
+    else if (outcome === 'exists') new Notice(`The Beacon note already has ${key}, so it was left as it is.`);
+  }, [pin, app]);
 
   const handleRemovePin = useCallback(async (): Promise<void> => {
     suppressNoteWritesRef.current = true;
@@ -312,7 +360,7 @@ const PartyPinInstance = ({
   return (
     <>
       <PartyPinOverlay
-        pin={pin}
+        pin={effectivePin}
         iconPlacement={iconPlacement}
         labelVisible={iconPlacement?.sharesCell !== true || showControls}
         rangeInCells={rangeInCells}
@@ -327,6 +375,8 @@ const PartyPinInstance = ({
       {showControls && (
         <PartyPinControls
           pin={pin}
+          effectivePin={effectivePin}
+          overrides={overrides}
           partyPins={mapData.partyPins ?? []}
           distanceUnit={distanceSettings.distanceUnit}
           results={results}
@@ -341,6 +391,7 @@ const PartyPinInstance = ({
           onCreatePartyNote={handleCreatePartyNote}
           onOpenPartyNote={() => { void handleOpenPartyNote(); }}
           onRecalculate={handleRecalculate}
+          onAddNoteProperty={handleAddNoteProperty}
           onRemovePin={() => { void handleRemovePin(); }}
           keyDeletes={keyDeletes}
           onDismiss={onDismissControls}

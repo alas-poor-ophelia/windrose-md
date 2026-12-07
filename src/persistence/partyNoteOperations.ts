@@ -17,6 +17,9 @@
  * - A renamed note is found again by its marker, and the rename listener in
  *   main.ts broadcasts renames so mounted beacons update their stored path.
  * - A manually deleted note is recreated on the next update.
+ * - Frontmatter keys beyond the marker (beacon-color and friends, see
+ *   objects/partyNoteOverrides) are the user's: read by the map, written only
+ *   by an explicit "Add to note" click.
  */
 
 import type { App } from 'obsidian';
@@ -225,18 +228,41 @@ function buildPartyNoteContent(
   return lines.join('\n');
 }
 
+const FRONTMATTER_BLOCK = /^---\r?\n([\s\S]*?)\r?\n---/;
+const MARKER_LINE = new RegExp(`^${PARTY_NOTE_MARKER_KEY}:.*$`, 'm');
+
+/**
+ * Replace a marker-less note with the generated content, keeping the current
+ * note's frontmatter (the user's beacon-* keys and any other properties). The
+ * ownership line is rewritten to the generated one, so it stays correct.
+ */
+function carryOverFrontmatter(current: string, generated: string): string {
+  const currentFm = FRONTMATTER_BLOCK.exec(current);
+  const generatedFm = FRONTMATTER_BLOCK.exec(generated);
+  if (currentFm == null || generatedFm == null) return generated;
+  const markerLine = MARKER_LINE.exec(generatedFm[1])?.[0];
+  if (markerLine == null) return generated;
+  const body = MARKER_LINE.test(currentFm[1])
+    ? currentFm[1].replace(MARKER_LINE, () => markerLine)
+    : `${markerLine}\n${currentFm[1]}`;
+  return `---\n${body}\n---${generated.slice(generatedFm[0].length)}`;
+}
+
 /**
  * Merge freshly generated note content into the note's current content.
  * Only the marker region is replaced; frontmatter and user text outside it
  * are kept. A legacy note (generated before the markers existed) has NEITHER
- * marker and was wholly generated, so it is replaced in full. A damaged region
+ * marker and was wholly generated, so its body is replaced in full; its
+ * frontmatter (the user's beacon-* keys and other properties) is kept. A damaged region
  * (only one marker, or end before start) means the user edited around it: the
  * note is left as it is rather than replacing their prose (wave-5 finding 8).
  */
 function mergePartyNoteContent(current: string, generated: string): string {
   const genStart = generated.indexOf(PARTY_NOTE_REGION_START);
   const genEnd = generated.indexOf(PARTY_NOTE_REGION_END);
-  if (!current.includes(PARTY_NOTE_REGION_START) && !current.includes(PARTY_NOTE_REGION_END)) return generated;
+  if (!current.includes(PARTY_NOTE_REGION_START) && !current.includes(PARTY_NOTE_REGION_END)) {
+    return carryOverFrontmatter(current, generated);
+  }
   const curStart = current.indexOf(PARTY_NOTE_REGION_START);
   const curEnd = curStart === -1 ? -1 : current.indexOf(PARTY_NOTE_REGION_END, curStart);
   if (genStart === -1 || genEnd === -1 || curStart === -1 || curEnd === -1) return current;
@@ -253,7 +279,50 @@ function isOwnedPartyNoteContent(content: string, pinId: string): boolean {
   const frontmatter = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
   if (!frontmatter) return false;
   const markerLine = new RegExp(`^${PARTY_NOTE_MARKER_KEY}:\\s*(.+)$`, 'm').exec(frontmatter[1]);
-  return markerLine != null && markerLine[1].trim() === pinId;
+  if (markerLine == null) return false;
+  // Obsidian's property editor (processFrontMatter) may re-write the id in quotes
+  const value = markerLine[1].trim().replace(/^(["'])(.*)\1$/, '$2');
+  return value === pinId;
+}
+
+/**
+ * Whether an existing file may be written by this pin's updater: it carries
+ * the pin's marker, or it is empty (Obsidian creates an empty file when a
+ * missing note is opened, and nothing of the user's is in it).
+ */
+function isAdoptablePartyNoteContent(content: string, pinId: string): boolean {
+  return content.trim() === '' || isOwnedPartyNoteContent(content, pinId);
+}
+
+/** Outcome of adding a note property */
+type PartyNotePropertyResult = 'added' | 'exists' | 'not-found' | 'not-owned';
+
+/**
+ * Add one property to the pin's note frontmatter, only when the key is absent.
+ * Called only from the user's click on "Add to note"; Windrose never writes
+ * these keys any other way. The note must carry this pin's marker.
+ */
+async function addPartyNoteProperty(app: App, pin: PartyPin, key: string, value: string | number | boolean): Promise<PartyNotePropertyResult> {
+  const path = pin.partyNote?.path;
+  if (path == null || path === '') return 'not-found';
+  const file = app.vault.getAbstractFileByPath(path);
+  if (!(file instanceof ObsidianTFile)) return 'not-found';
+  let outcome: PartyNotePropertyResult = 'added';
+  // Ownership is checked on the frontmatter processFrontMatter is about to write, not on an earlier read
+  await app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
+    const marker = frontmatter[PARTY_NOTE_MARKER_KEY];
+    const markerId = typeof marker === 'string' || typeof marker === 'number' ? String(marker).trim().replace(/^(["'])(.*)\1$/, '$2') : null;
+    if (markerId !== pin.id) {
+      outcome = 'not-owned';
+      return;
+    }
+    if (key in frontmatter) {
+      outcome = 'exists';
+      return;
+    }
+    frontmatter[key] = value;
+  });
+  return outcome;
 }
 
 /** Ensure the folder chain for a note path exists */
@@ -285,12 +354,12 @@ function findPartyNoteByMarker(app: App, pinId: string): ObsidianTFile | null {
 async function updateOwnedPartyNote(app: App, file: ObsidianTFile, pinId: string, content: string): Promise<PartyNoteWriteResult> {
   // Pre-check outside process(): identical content must not touch the file
   const before = await app.vault.read(file);
-  if (!isOwnedPartyNoteContent(before, pinId)) return 'blocked';
+  if (!isAdoptablePartyNoteContent(before, pinId)) return 'blocked';
   if (mergePartyNoteContent(before, content) === before) return 'unchanged';
 
   let outcome: PartyNoteWriteResult = 'unchanged';
   await app.vault.process(file, (current) => {
-    if (!isOwnedPartyNoteContent(current, pinId)) {
+    if (!isAdoptablePartyNoteContent(current, pinId)) {
       outcome = 'blocked';
       return current;
     }
@@ -305,7 +374,8 @@ async function updateOwnedPartyNote(app: App, file: ObsidianTFile, pinId: string
  * Create or update the pin's note with the given content.
  * - Missing file: a note with this pin's marker elsewhere (renamed or moved)
  *   is updated instead; otherwise the note is (re)created
- * - Existing file without this pin's marker: left untouched ('blocked')
+ * - Existing file without this pin's marker: left untouched ('blocked'),
+ *   unless it is empty or whitespace-only, which the note adopts
  * - Identical content: no write ('unchanged')
  * - Lost create race (another pane created it first): falls back to update
  */
@@ -375,4 +445,5 @@ export {
   notifyPartyNoteRenamed,
   upsertPartyNote,
   deletePartyNote,
+  addPartyNoteProperty,
 };

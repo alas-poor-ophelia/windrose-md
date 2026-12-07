@@ -23,10 +23,10 @@ import {
   parsePropertyFilters,
   formatPropertyFilters
 } from '../../objects/partyPinOperations';
-import { openNoteInNewTab } from '../../persistence/noteOperations';
 import { Icon } from '../shared/Icon';
 import { InternalLink } from '../shared/InternalLink';
 import { tooltipRef } from '../shared/obsidianTooltip';
+import { PartyPinLockedHint, partyPinHintId } from './PartyPinNoteProperties';
 
 /** Commit a draft on Enter, then blur the field */
 const commitOnEnter = (e: KeyboardEvent, commit: () => void): void => {
@@ -44,12 +44,19 @@ type UpdatePin = (updates: Partial<PartyPin>) => void;
 // ===========================================
 
 interface PartyPinControlsFiltersProps {
+  /** The STORED pin, source of every edit */
   pin: PartyPin;
+  /** The pin as shown (Beacon note properties applied); display only */
+  effectivePin: PartyPin;
+  /** The Beacon note sets this field, so it is read-only here */
+  lockedRelated?: boolean;
+  lockedDiscoverable?: boolean;
+  onOpenNote?: () => void;
   layers: MapData['layers'] | undefined;
   updatePin: UpdatePin;
 }
 
-const PartyPinControlsFilters = ({ pin, layers, updatePin }: PartyPinControlsFiltersProps): VNode => {
+const PartyPinControlsFilters = ({ pin, effectivePin, lockedRelated = false, lockedDiscoverable = false, onOpenNote, layers, updatePin }: PartyPinControlsFiltersProps): VNode => {
   const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [tagsDraft, setTagsDraft] = useState(formatTagFilters(pin.filters?.tags));
   const [propsDraft, setPropsDraft] = useState(formatPropertyFilters(pin.filters?.properties));
@@ -162,7 +169,9 @@ const PartyPinControlsFilters = ({ pin, layers, updatePin }: PartyPinControlsFil
           >
             <span>Related</span>
             <select
-              value={pin.relatedMode ?? 'off'}
+              value={effectivePin.relatedMode ?? 'off'}
+              disabled={lockedRelated}
+              aria-describedby={lockedRelated ? partyPinHintId(pin.id, 'beacon-related') : undefined}
               onChange={(e) => setRelatedMode((e.target as HTMLSelectElement).value as PartyRelatedMode)}
             >
               <option value="off">Off</option>
@@ -170,6 +179,7 @@ const PartyPinControlsFilters = ({ pin, layers, updatePin }: PartyPinControlsFil
               <option value="backlinks">By backlinks</option>
             </select>
           </label>
+          {lockedRelated && <PartyPinLockedHint field="Related" id={partyPinHintId(pin.id, 'beacon-related')} onOpenNote={onOpenNote} />}
 
           <label
             className="windrose-party-controls-field windrose-party-controls-check"
@@ -178,11 +188,14 @@ const PartyPinControlsFilters = ({ pin, layers, updatePin }: PartyPinControlsFil
             <span>Listed</span>
             <input
               type="checkbox"
-              checked={pin.discoverable !== false}
+              checked={effectivePin.discoverable !== false}
+              disabled={lockedDiscoverable}
+              aria-describedby={lockedDiscoverable ? partyPinHintId(pin.id, 'beacon-discoverable') : undefined}
               onChange={(e) => setDiscoverable((e.target as HTMLInputElement).checked)}
             />
             <span className="windrose-party-controls-check-text">By other beacons</span>
           </label>
+          {lockedDiscoverable && <PartyPinLockedHint field="Listed by other beacons" id={partyPinHintId(pin.id, 'beacon-discoverable')} onOpenNote={onOpenNote} />}
         </>
       )}
     </div>
@@ -229,10 +242,7 @@ const PartyPinControlsNote = ({ pin, updatePin, onOpenPartyNote, onCreatePartyNo
               className="windrose-party-controls-note-open"
               ref={tooltipRef(pin.partyNote.path)}
               aria-label="Open beacon note"
-              onClick={() => {
-                if (onOpenPartyNote) onOpenPartyNote();
-                else void openNoteInNewTab(pin.partyNote?.path);
-              }}
+              onClick={() => onOpenPartyNote?.()}
             >
               <Icon icon="lucide-external-link" size={12} />
             </button>

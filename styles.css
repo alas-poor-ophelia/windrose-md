@@ -5305,6 +5305,149 @@ button.windrose-sel-icon-btn,
     height: 38px;
   }
 }
+/* Beacon note properties: locked-field hint and the Note properties panel */
+.windrose-party-controls-icon:disabled, .windrose-party-controls-color:disabled, .windrose-party-controls-styles button:disabled, .windrose-party-controls-field input:disabled, .windrose-party-controls-field select:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.is-tablet button.windrose-party-controls-locked, button.windrose-party-controls-locked, .windrose-party-controls-locked {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: unset;
+  min-height: 44px;
+  padding: 2px 6px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  color: var(--windrose-text-primary);
+  cursor: pointer;
+  font-size: 11px;
+  font-style: italic;
+  opacity: 0.75;
+  overflow-wrap: anywhere;
+  text-align: left;
+  /* Obsidian's button style is nowrap; a long hint must wrap inside the card */
+  white-space: normal;
+  /* Icons keep their size; the text between them wraps */
+}
+.is-tablet button.windrose-party-controls-locked > span, button.windrose-party-controls-locked > span, .windrose-party-controls-locked > span {
+  flex: 0 0 auto;
+}
+.is-tablet button.windrose-party-controls-locked > span:nth-child(2), button.windrose-party-controls-locked > span:nth-child(2), .windrose-party-controls-locked > span:nth-child(2) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.is-tablet button.windrose-party-controls-locked:hover, button.windrose-party-controls-locked:hover, .windrose-party-controls-locked:hover {
+  opacity: 1;
+  border-color: oklch(from var(--windrose-border-primary) l c h/0.5);
+}
+
+.windrose-party-controls-props {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid oklch(from var(--windrose-border-primary) l c h/0.25);
+}
+.is-tablet button.windrose-party-controls-props-toggle, button.windrose-party-controls-props-toggle, .windrose-party-controls-props-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: unset;
+  min-height: 44px;
+  padding: 2px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  color: var(--windrose-text-primary);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.85;
+  text-align: left;
+  white-space: normal;
+}
+.is-tablet button.windrose-party-controls-props-toggle > span, button.windrose-party-controls-props-toggle > span, .windrose-party-controls-props-toggle > span {
+  flex: 0 0 auto;
+}
+.is-tablet button.windrose-party-controls-props-toggle > span:nth-child(2), button.windrose-party-controls-props-toggle > span:nth-child(2), .windrose-party-controls-props-toggle > span:nth-child(2) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.is-tablet button.windrose-party-controls-props-toggle:hover, button.windrose-party-controls-props-toggle:hover, .windrose-party-controls-props-toggle:hover {
+  opacity: 1;
+}
+
+.windrose-party-controls-props-intro {
+  padding: 2px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  overflow-wrap: anywhere;
+}
+.windrose-party-controls-props-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 2px;
+  border-top: 1px solid oklch(from var(--windrose-border-primary) l c h/0.15);
+  font-size: var(--font-ui-smaller);
+  min-width: 0;
+}
+.windrose-party-controls-props-row.is-invalid .windrose-party-controls-props-reason {
+  color: var(--text-warning, var(--text-error));
+}
+.windrose-party-controls-props-key {
+  min-width: 0;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.windrose-party-controls-props-valid, .windrose-party-controls-props-state, .windrose-party-controls-props-reason, .windrose-party-controls-props-example {
+  min-width: 0;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.windrose-party-controls-props-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 2px;
+}
+.is-tablet button.windrose-party-controls-props-button, button.windrose-party-controls-props-button, .windrose-party-controls-props-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  height: auto;
+  padding: 4px 10px;
+  background: oklch(from var(--windrose-border-primary) l c h/0.2);
+  border: 1px solid oklch(from var(--windrose-border-primary) l c h/0.5);
+  border-radius: 3px;
+  color: var(--windrose-text-primary);
+  cursor: pointer;
+  font-size: 12px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  transition: var(--windrose-transition);
+  white-space: normal;
+}
+.is-tablet button.windrose-party-controls-props-button > span, button.windrose-party-controls-props-button > span, .windrose-party-controls-props-button > span {
+  min-width: 0;
+}
+.is-tablet button.windrose-party-controls-props-button:hover, button.windrose-party-controls-props-button:hover, .windrose-party-controls-props-button:hover {
+  background: oklch(from var(--windrose-border-primary) l c h/0.35);
+}
+
+.is-tablet button.windrose-party-controls-props-open, button.windrose-party-controls-props-open, .windrose-party-controls-props-open {
+  margin-top: 4px;
+}
+
 /* ==========================================================================
    Measurement Controls (floating card shown while measuring a route)
    Card shell/brackets come from .windrose-selection-card; this partial
