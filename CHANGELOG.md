@@ -608,6 +608,23 @@ That is also now linked from the top of the README, just so it’s findable. I�
 - Fixed some UI bugs with the Map Settings modal
 - Reverted out the non-functional fix for the Color Palette automatically closing itself right after it opened on Linux, as that didn’t fix the bug, and introduced a new issue where the Color Palette couldn’t be closed by clicking outside of it. You can now once again close the palette by clicking outside of it.
 
+## Version 2.6.2
+
+Ghost layers in image export, Beacons you can customize from their note's properties, and fixes.
+
+### New Features
+- **Ghost layers in image export.** **Export as image** has a new **Include ghost layers** option, off by default. It appears when the floor you export has **Show floor below** turned on, and draws the floor below faded under the image at the opacity set on the map, as in the editor. The ghost comes from the floor you are exporting, a layer you already selected is not drawn twice, and the image grows to fit a larger floor below. Before this release, exports always left ghost layers out.
+- **Customize a Beacon from its note.** Properties in a Beacon note now change that Beacon: `beacon-color`, `beacon-icon`, `beacon-range`, `beacon-range-style`, `beacon-related`, and `beacon-discoverable`. While a property is in the note, the note wins: the matching control on the Beacon card is locked and says the value is set in the Beacon note, with a link that opens it. Remove the property and the value set on the map returns. A value that is not valid is ignored. Windrose never adds these properties on its own. The new **Note properties** section on the Beacon card lists every property with its valid values, the value in effect, and where it comes from, and offers **Copy** and **Add to note**. Quote colors, as in `beacon-color: "#d94f4f"`, because YAML reads an unquoted `#` as a comment.
+
+### Changes
+- **Store review findings cleared.** Code flagged by the store's updated lint rules is fixed: static inline styles moved into stylesheet classes, and element checks that failed for maps in pop-out windows now work there too.
+
+### Bug Fixes
+- Opening a deleted Beacon note from the Beacon card no longer creates an empty note that the Beacon then refuses to update. The card creates the note again before opening it, even with **Auto-update** off, and an empty note left behind by earlier versions is filled in the same way.
+- A Beacon note whose generated section markers were removed no longer loses its properties when Windrose updates it.
+- Windrose still recognizes its Beacon note after the note's properties are rewritten with the `windrose-party-pin` value in quotes.
+- The dungeon essence stamp in settings plays its bounce animation again.
+
 ## Version 2.6.1
 
 Store-review fixes for 2.6.0, and a feature toggle for Mood.
