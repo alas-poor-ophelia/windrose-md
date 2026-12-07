@@ -6,7 +6,7 @@
  */
 
 import type { BoundingBox } from './geometry.types';
-import type { LayerId, MapData } from './map.types';
+import type { LayerId, MapData, MapLayer } from './map.types';
 import type { MapMood } from './mood.types';
 import type { ExtendedGeometry, LayerVisibility } from '../contexts/context.types';
 
@@ -44,6 +44,13 @@ export interface ExportLayerOption {
   opacity: number;
 }
 
+/** A layer an export draws faded under the selected layers, with the opacity it is drawn at */
+export interface ExportGhostLayer {
+  layer: MapLayer;
+  /** 0-1 */
+  opacity: number;
+}
+
 /** Everything the image export dialog collects */
 export interface ExportImageOptions {
   /** Layers to composite; resolved and drawn bottom-to-top by layer order */
@@ -60,6 +67,11 @@ export interface ExportImageOptions {
    * classic maps.
    */
   level?: number;
+  /**
+   * Draw the alignment ghosts (floor below, layer below) the exported layers
+   * have switched on, faded under the image. Absent: none.
+   */
+  ghosts?: boolean;
   /** Mood to bake into the image (colour matrix, then vignette). Absent or None: the image is unchanged. */
   mood?: MapMood;
 }

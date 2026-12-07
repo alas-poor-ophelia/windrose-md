@@ -8,7 +8,7 @@
 import type { RefObject } from 'preact';
 import type { MapData, StoredViewState } from '../core/map.types';
 import type { ExtendedGeometry, LayerVisibility, SelectedItem } from '../contexts/context.types';
-import type { ExportLayerOption } from '../core/export.types';
+import type { ExportGhostLayer, ExportLayerOption } from '../core/export.types';
 import type { ViewController } from './viewController.types';
 import type { GeometryLadder } from '../../src/geometry/core/createGeometryLadder';
 export type { LayerVisibility };
@@ -113,6 +113,12 @@ export interface RenderCanvasOptions {
    * the active layer on simple maps and the active board's layers on strata maps.
    */
   exportLayers?: ExportLayerOption[] | null;
+  /**
+   * Image export only: the ghost layers (floor below, layer below) to draw faded
+   * under the export, already resolved by `getExportGhostLayers`. Replaces the
+   * ghosts the live active board / layer would derive. Absent: an export draws none.
+   */
+  exportGhosts?: ExportGhostLayer[] | null;
   /**
    * Lattice ladder for this map, or null (the default) for every classic path.
    * Non-null only when the capability flag is on AND the map is an unrotated hex

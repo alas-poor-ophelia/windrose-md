@@ -153,3 +153,29 @@ describe("calculateExportBounds", () => {
     expect(calculateExportBounds(mapData, mapData.layers, createGeometry(mapData))).toBeNull();
   });
 });
+
+describe("calculateExportBounds with ghost layers", () => {
+  const twoFloors = (): MapData => gridMap({
+    activeLayerId: "top",
+    activeBoardId: "B",
+    boards: [
+      { id: "A", name: "A", order: 0 },
+      { id: "B", name: "B", order: 1, showBoardBelow: true },
+    ],
+    layers: [
+      layer({ id: "low", order: 0, boardId: "A", cells: [{ x: 0, y: 0, color: "#fff" }, { x: 9, y: 0, color: "#fff" }] }),
+      layer({ id: "top", order: 0, boardId: "B", cells: [{ x: 0, y: 0, color: "#fff" }] }),
+    ],
+  });
+
+  it("widens the frame to a larger floor below only when ghosts are on", () => {
+    const mapData = twoFloors();
+    const geometry = createGeometry(mapData);
+    const exported = [mapData.layers[1]];
+    const off = calculateExportBounds(mapData, exported, geometry);
+    const on = calculateExportBounds(mapData, exported, geometry, null, undefined, true);
+    expect(off?.maxX).toBe(geometry.getCellBounds({ x: 0, y: 0, color: "" }).maxX);
+    expect(on?.maxX).toBe(geometry.getCellBounds({ x: 9, y: 0, color: "" }).maxX);
+    expect(on?.minX).toBe(off?.minX);
+  });
+});

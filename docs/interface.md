@@ -130,6 +130,7 @@ Map Settings is a modal opened from the Map Controls. Its settings affect only t
 - **Export** the map as a PNG to your vault. The export dialog lets you pick exactly what lands in the image:
   - **Content** — turn the grid, objects, text labels and (on hex maps) regions and outlines on or off. These start from whatever the map is currently showing.
   - **Layers** — include or exclude each layer of the map, and set the opacity each one is drawn at. A simple map starts with just its active layer selected; a multi-floor map starts with the layers the current floor is showing.
+  - **Include ghost layers** — shown only when the floor below your selection is set to show faded in the editor; draws it faded under the image at the opacity the editor uses, and widens the image to fit it. Off by default.
   - **Apply mood** — shown only when the map has a [mood](#mood) other than None, and on by default. It bakes the color grade and vignette into the image; the vignette is framed to the exported image, not to the screen.
 
   The image is sized from the content of the layers you selected, plus a small margin. Objects and text labels come from every layer you selected. Fog of war is left out unless you turn on **Fog of war**, offered when a layer has fog, which covers the fogged areas of the active layer for a player handout. Saved routes and the party beacon are not drawn into the exported image.

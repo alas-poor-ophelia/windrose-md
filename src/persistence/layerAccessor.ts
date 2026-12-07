@@ -21,10 +21,11 @@ import type {
 import type { Cell } from '#types/core/cell.types';
 import type { MapObject } from '#types/objects/object.types';
 import type { TileLayerRole } from '#types/tiles/tile.types';
-import type { ExportLayerOption } from '#types/core/export.types';
+import type { ExportGhostLayer, ExportLayerOption } from '#types/core/export.types';
 
 import { DEFAULT_TILE_LAYERS } from '#types/tiles/tile.types';
 import { SCHEMA_VERSION } from '../core/dmtConstants';
+import { GHOST_BOARD_OPACITY } from '../geometry/renderers/renderConstants';
 
 // ============================================================================
 // BOARD (FLOOR) CONSTANTS
@@ -245,6 +246,56 @@ function getExportLayers(
     }
   }
   return resolved.sort((a, b) => a.order - b.order);
+}
+
+/**
+ * The layer an image export treats as its active one: the active layer when
+ * it is selected, else the topmost selected layer (so an unselected layer's
+ * fog and ghost settings never apply). `exportLayers` is getExportLayers's
+ * result, bottom-to-top and non-empty.
+ */
+function getExportActiveLayer(mapData: MapData, exportLayers: MapLayer[]): MapLayer {
+  const activeLayer = getActiveLayer(mapData);
+  return exportLayers.some(layer => layer.id === activeLayer.id) ? activeLayer : exportLayers[exportLayers.length - 1];
+}
+
+/**
+ * The ghosts an image export may draw faded under its selected layers, in draw
+ * order: the visible layers of the floor below (when the export's floor has
+ * `showBoardBelow`), then the layer below (when the export's active layer has
+ * `showLayerBelow` and the map is not in strata mode, which composites it in
+ * full). Both rules mirror the live canvas but read the EXPORT's active layer
+ * and its floor, not the editor's active board. A layer the export already
+ * selects is never a ghost. Empty when nothing has a ghost switched on.
+ */
+function getExportGhostLayers(mapData: MapData | null | undefined, exportLayerIds: LayerId[]): ExportGhostLayer[] {
+  if (!mapData?.layers) return [];
+  const selected = getExportLayers(mapData, exportLayerIds.map(id => ({ id, opacity: 1 })));
+  if (selected.length === 0) return [];
+  const selectedIds = new Set(selected.map(layer => layer.id));
+  const owner = getExportActiveLayer(mapData, selected);
+  const ghosts: ExportGhostLayer[] = [];
+  const add = (layer: MapLayer, opacity: number): void => {
+    if (selectedIds.has(layer.id)) return;
+    selectedIds.add(layer.id);
+    ghosts.push({ layer, opacity });
+  };
+
+  const floorId = layerBoardId(owner);
+  const floor = mapData.boards?.find(board => board.id === floorId);
+  if (floor?.showBoardBelow === true) {
+    const below = getBoardBelow(mapData, floor.id);
+    if (below != null) {
+      for (const layer of getBoardLayers(mapData, below.id)) {
+        if (layer.visible !== false) add(layer, floor.boardBelowOpacity ?? GHOST_BOARD_OPACITY);
+      }
+    }
+  }
+  if (mapData.layerMode !== 'strata' && owner.showLayerBelow === true) {
+    const layerBelow = getLayerBelow(mapData, owner.id);
+    if (layerBelow != null) add(layerBelow, owner.layerBelowOpacity ?? GHOST_BOARD_OPACITY);
+  }
+  return ghosts;
 }
 
 /**
@@ -1092,7 +1143,7 @@ function needsMigration(mapData: MapData | LegacyMapData | null | undefined): bo
 export { generateLayerId, getActiveLayer, getLayersOrdered, getLayerById, getLayerIndex, getLayerBelow, updateLayer, updateActiveLayer, setActiveLayer, addLayer, cloneLayer, removeLayer, reorderLayers, // Ladder levels (the only `levels` reader/writer)
   authoredCells, allAuthoredCells, authoredLevels, setLevelCells, normaliseLevels, levelsShapeIsValid,
   migrateToLayerSchema, needsMigration, LAYER_SCHEMA_VERSION, // Board (floor) projection
-  DEFAULT_BOARD_ID, layerBoardId, getBoardsOrdered, getActiveBoardId, getBoardLayers, getActiveBoardLayers, getBoardBelow, updateBoard, getRenderLayers, getExportLayers, getDefaultExportLayers, ensureBoards, addBoard, removeBoard, layerHasContent, setActiveBoard, promoteToStrata, setLayerMode };
+  DEFAULT_BOARD_ID, layerBoardId, getBoardsOrdered, getActiveBoardId, getBoardLayers, getActiveBoardLayers, getBoardBelow, updateBoard, getRenderLayers, getExportLayers, getExportActiveLayer, getExportGhostLayers, getDefaultExportLayers, ensureBoards, addBoard, removeBoard, layerHasContent, setActiveBoard, promoteToStrata, setLayerMode };
 
 export {
   initializeFogOfWar, isCellFogged, fogCell, revealCell,

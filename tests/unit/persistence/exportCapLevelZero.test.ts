@@ -108,4 +108,41 @@ describe("export pulled to level 0 by the size cap (kgc.40)", () => {
     expect(renderCalls[0].ladder).toBeUndefined();
     expect(rendered[0].layers[0].objects.map(o => o.id)).toEqual(["rung-only"]);
   });
+
+  describe("ghost layers reach the renderer (windrose-vm0.1)", () => {
+    const bounds = { maxCol: 20, maxRow: 20 };
+    const floors = (): MapData => makeMapData({
+      mapType: "hex", hexSize: 40, hexBounds: bounds,
+      activeLayerId: "f3", activeBoardId: "F3",
+      boards: [
+        { id: "F1", name: "F1", order: 0 },
+        { id: "F2", name: "F2", order: 1, showBoardBelow: true, boardBelowOpacity: 0.4 },
+        { id: "F3", name: "F3", order: 2, showBoardBelow: true, boardBelowOpacity: 0.9 },
+      ],
+      layers: [
+        makeLayer({ id: "f1", order: 0, boardId: "F1", cells: [{ q: 1, r: 1, color: "#fff" }] } as never),
+        makeLayer({ id: "f2", order: 1, boardId: "F2", cells: [{ q: 2, r: 2, color: "#fff" }] } as never),
+        makeLayer({ id: "f3", order: 2, boardId: "F3", cells: [{ q: 3, r: 3, color: "#fff" }] } as never),
+      ],
+    } as never);
+    const run = async (options: Record<string, unknown>): Promise<void> => {
+      await saveMapImageToVault(app, floors(), new HexGeometry(40, "flat", bounds) as never, { visibility: null, ...options } as never, "out.png");
+    };
+    const ghostIds = (): Array<[string, number]> =>
+      (renderCalls[0].exportGhosts as Array<{ layer: { id: string }; opacity: number }>).map(g => [g.layer.id, g.opacity]);
+
+    it("ghosts on pass the export owner's ghost list to renderCanvas; the unselected active layer is re-pointed away", async () => {
+      await run({ layers: [{ id: "f2", opacity: 1 }], ghosts: true });
+      expect(rendered[0].activeLayerId).toBe("f2"); // not the editor's f3, whose floor would ghost f2 at 0.9
+      expect(ghostIds()).toEqual([["f1", 0.4]]);
+    });
+
+    it("ghosts off or absent pass no ghost list", async () => {
+      await run({ layers: [{ id: "f2", opacity: 1 }] });
+      await run({ layers: [{ id: "f2", opacity: 1 }], ghosts: false });
+      expect(renderCalls).toHaveLength(2);
+      expect(renderCalls[0].exportGhosts).toBeUndefined();
+      expect(renderCalls[1].exportGhosts).toBeUndefined();
+    });
+  });
 });

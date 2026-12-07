@@ -21,6 +21,7 @@
  */
 
 import type { MapData, MapLayer, Board } from '#types/core/map.types';
+import type { ExportGhostLayer } from '#types/core/export.types';
 import type { MapObject } from '#types/objects/object.types';
 import type { LayerVisibility } from '#types/contexts/context.types';
 import type { RenderCanvasOptions, RendererViewState } from '#types/hooks/canvasRenderer.types';
@@ -77,6 +78,8 @@ interface StaticScene {
   renderLayers: MapLayer[];
   /** Image export only: per-layer opacity by layer id. */
   exportOpacityById: Map<string, number> | null;
+  /** Image export only: the ghost layers to draw faded under the export; null/empty draws none. */
+  exportGhosts: ExportGhostLayer[] | null;
   isStrata: boolean;
   activeBoard: Board | null;
   boardBelow: Board | null;
@@ -303,8 +306,13 @@ function renderGhostLayer(frame: RenderFrame, scene: StaticScene, kit: StaticPas
 /** Board-below ghost, then layer-below ghost. */
 function renderGhostPasses(frame: RenderFrame, scene: StaticScene, kit: StaticPassKit): void {
   const { mapData, activeLayer, activeBoard, boardBelow, isStrata } = scene;
-  // An image export draws exactly the layers it selected: no alignment ghosts.
-  if (scene.exportOpacityById != null) return;
+  // An image export draws exactly the layers it selected, plus the ghosts it
+  // was handed (floor and layer below of the EXPORT's active layer, resolved by
+  // getExportGhostLayers); it never derives them from the editor's active board.
+  if (scene.exportOpacityById != null) {
+    for (const { layer, opacity } of scene.exportGhosts ?? []) renderGhostLayer(frame, scene, kit, layer, opacity);
+    return;
+  }
 
   // Draw board-below ghost (floor beneath the active board) if enabled. Works in
   // both simple and strata modes: renders every visible layer of the board below,

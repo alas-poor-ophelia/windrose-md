@@ -7,7 +7,7 @@
 
 import { describe, it, expect } from "vitest";
 
-import { calculateContentBounds, exportLadderFor } from "../../../src/persistence/exportOperations";
+import { calculateContentBounds, calculateExportBounds, exportLadderFor } from "../../../src/persistence/exportOperations";
 import { ladderForAuthoredRungs } from "../../../src/persistence/resizeOperations";
 import { HexGeometry } from "../../../src/geometry/core/HexGeometry";
 import { LADDER_DEFAULTS } from "../../../src/geometry/core/lattice";
@@ -177,4 +177,62 @@ describe("calculateContentBounds with ladder rungs", () => {
       expect(calculateContentBounds(mapData.layers[0], root, ladder)).toBeNull();
     });
   });
+
+  describe("ghost layers", () => {
+    it("a ghost is measured at the root: its deep rungs do not widen a deep export's frame", () => {
+      const farRung = { q: 200, r: 200, color: "#fff" };
+      const ownCell = { q: 1, r: 1, color: "#fff" };
+      const ghostCell = { q: 3, r: 3, color: "#fff" };
+      const mapData = makeMapData({
+        mapType: "hex", hexSize: 40, lod,
+        activeLayerId: "top", activeBoardId: "B",
+        boards: [
+          { id: "A", name: "A", order: 0 },
+          { id: "B", name: "B", order: 1, showBoardBelow: true },
+        ],
+        layers: [
+          makeLayer({ id: "low", order: 0, boardId: "A", cells: [ghostCell], levels: { 2: [farRung] } } as never),
+          makeLayer({ id: "top", order: 0, boardId: "B", cells: [ownCell] } as never),
+        ],
+      } as never);
+      const root = new HexGeometry(40, "flat", { maxCol: 10, maxRow: 10 });
+      const ladder = ladderForAuthoredRungs(mapData, root);
+      if (ladder === null) throw new Error("expected a ladder");
+
+      const bounds = calculateExportBounds(mapData, [mapData.layers[1]], root, ladder, 2, true);
+      const a = root.getCellBounds(ownCell);
+      const b = root.getCellBounds(ghostCell);
+      expect(bounds).toEqual({
+        minX: Math.min(a.minX, b.minX), minY: Math.min(a.minY, b.minY),
+        maxX: Math.max(a.maxX, b.maxX), maxY: Math.max(a.maxY, b.maxY)
+      });
+    });
+
+    it("a ghost's rung-1 tile outside its root cells widens a level-1 export", () => {
+      const ownCell = { q: 1, r: 1, color: "#fff" };
+      const ghostCell = { q: 3, r: 3, color: "#fff" };
+      const rungTile = { col: 60, row: 60, tilesetId: "ts", tileId: "t", homeLevel: 1 } as TileAssignment;
+      const mapData = makeMapData({
+        mapType: "hex", hexSize: 40, lod,
+        activeLayerId: "top", activeBoardId: "B",
+        boards: [
+          { id: "A", name: "A", order: 0 },
+          { id: "B", name: "B", order: 1, showBoardBelow: true },
+        ],
+        layers: [
+          makeLayer({ id: "low", order: 0, boardId: "A", cells: [ghostCell], tiles: [rungTile], levels: { 2: [rungCell] } } as never),
+          makeLayer({ id: "top", order: 0, boardId: "B", cells: [ownCell] } as never),
+        ],
+      } as never);
+      const root = new HexGeometry(40, "flat", { maxCol: 10, maxRow: 10 });
+      const ladder = ladderForAuthoredRungs(mapData, root);
+      if (ladder === null) throw new Error("expected a ladder");
+
+      const withGhosts = calculateExportBounds(mapData, [mapData.layers[1]], root, ladder, 1, true);
+      const withoutGhosts = calculateExportBounds(mapData, [mapData.layers[1]], root, ladder, 1, false);
+      const tileBox = ladder.geometryForLevel(1).getCellBounds({ q: 60, r: 60, color: "" });
+      expect(withGhosts?.maxX).toBeGreaterThanOrEqual(tileBox.maxX);
+      expect(withGhosts?.maxY).toBeGreaterThanOrEqual(tileBox.maxY);
+      expect(withoutGhosts?.maxX).toBeLessThan(tileBox.maxX);
+    });  });
 });

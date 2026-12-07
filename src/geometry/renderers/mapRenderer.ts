@@ -86,7 +86,7 @@ function clipCacheFor(canvas: HTMLCanvasElement, ladder: GeometryLadder): Lattic
 }
 
 const renderCanvas: RenderCanvas = (canvas, fogCanvas, mapData, geometry, selectedItems = [], options = {}) => {
-  const { isResizeMode = false, theme = null, showCoordinates = false, layerVisibility = null, adjacentSubHexes = null, adjacentEmptySlots = null, hiddenTileLayers = undefined, draggingWallId = null, subHexPath = null, liveViewState = null, exportLayers = null, ladder = null, level: levelOverride = undefined, bypassSurfaceCache = false, chromeCanvas = undefined } = options;
+  const { isResizeMode = false, theme = null, showCoordinates = false, layerVisibility = null, adjacentSubHexes = null, adjacentEmptySlots = null, hiddenTileLayers = undefined, draggingWallId = null, subHexPath = null, liveViewState = null, exportLayers = null, exportGhosts = null, ladder = null, level: levelOverride = undefined, bypassSurfaceCache = false, chromeCanvas = undefined } = options;
   if (canvas == null) return;
 
   // Two gates, on purpose. `ladder !== null` decides WHAT is drawn (rung, lattice,
@@ -195,7 +195,7 @@ const renderCanvas: RenderCanvas = (canvas, fogCanvas, mapData, geometry, select
   // the offscreen cache (unrotated, cullNorth 0) or the live canvas directly
   // (cache fallback); see staticPasses.ts for the pass order. ----
   const scene: StaticScene = {
-    mapData, activeLayer, renderLayers, exportOpacityById, isStrata, activeBoard, boardBelow,
+    mapData, activeLayer, renderLayers, exportOpacityById, exportGhosts, isStrata, activeBoard, boardBelow,
     visibility, renderer, scaledSize, showCoordinates,
     adjacentSubHexes, adjacentEmptySlots, hiddenTileLayers, draggingWallId,
     ladder, level,
@@ -217,7 +217,7 @@ const renderCanvas: RenderCanvas = (canvas, fogCanvas, mapData, geometry, select
     mapData.shapeOverlays, mapData.subHexMaps, mapData.backgroundImage,
     mapData.dimensions, mapData.hexBounds, mapData.orientation,
     mapData.objectSetId, mapData.settings, mapData.activeLayerId, activeLayer,
-    mapData.activeBoardId, mapData.layerMode, mapData.boards,
+    mapData.activeBoardId, mapData.layerMode, mapData.boards, exportGhosts,
     geometry, hiddenTileLayers, adjacentSubHexes, adjacentEmptySlots, showCoordinates,
     width, height, draggingWallId,
     // Vault-global tile metadata (per-tile render mode) read by renderTiles.

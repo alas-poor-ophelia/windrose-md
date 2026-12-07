@@ -18,7 +18,7 @@ import type { LayerVisibility } from '#types/contexts/context.types';
 import type { ExportImageOptions } from '#types/core/export.types';
 import type { MapMood } from '#types/core/mood.types';
 import { isMoodNeutral } from '../../mood/moodNormalize';
-import { getLayersOrdered, getDefaultExportLayers, getBoardsOrdered, getBoardLayers } from '../../persistence/layerAccessor';
+import { getLayersOrdered, getDefaultExportLayers, getBoardsOrdered, getBoardLayers, getExportGhostLayers } from '../../persistence/layerAccessor';
 
 interface ExportImageModalConfig {
   mapData: MapData;
@@ -85,6 +85,9 @@ class ExportImageModal extends Modal {
   private levels: { current: number; deepest: number } | null;
   private level: number | undefined;
   private fog: boolean;
+  private ghosts: boolean;
+  /** The ghost toggle's row, shown only while the layer selection has a ghost to draw. */
+  private ghostSetting: Setting | null = null;
   /** The mood to offer, or null when there is none (absent or None). */
   private mood: MapMood | null;
   private applyMood: boolean;
@@ -104,6 +107,7 @@ class ExportImageModal extends Modal {
     this.levels = config.levels !== undefined && config.levels.deepest > 0 ? config.levels : null;
     this.level = this.levels !== null ? Math.min(this.levels.current, this.levels.deepest) : undefined;
     this.fog = false;
+    this.ghosts = false;
     this.mood = config.mood !== undefined && !isMoodNeutral(config.mood) ? config.mood : null;
     this.applyMood = true;
     this.resolved = false;
@@ -114,6 +118,16 @@ class ExportImageModal extends Modal {
     else this.included.delete(id);
     this.layerSliders.get(id)?.setDisabled(!value);
     if (this.exportButton != null) this.exportButton.disabled = this.included.size === 0;
+    this.updateGhostRow();
+  }
+
+  /** Whether the current layer selection would draw at least one ghost layer. */
+  private hasGhosts(): boolean {
+    return getExportGhostLayers(this.mapData, [...this.included]).length > 0;
+  }
+
+  private updateGhostRow(): void {
+    this.ghostSetting?.settingEl.toggle(this.hasGhosts());
   }
 
   override onOpen(): void {
@@ -191,6 +205,19 @@ class ExportImageModal extends Modal {
       for (const { layer, name } of rows) this.addLayerRow(contentEl, layer, name);
     }
 
+    // Offered only while the selected layers have a floor below switched on to
+    // show faded (the live "Show floor below"); the row follows the layer
+    // selection. It sits after the layer list so showing or hiding it never moves
+    // a layer toggle. Off by default, like a plain export.
+    this.ghostSetting = new Setting(contentEl)
+      .setName('Include ghost layers')
+      .setDesc('Draw the floor below faded under the image, as in the editor')
+      .addToggle(toggle => {
+        toggle.setValue(this.ghosts);
+        toggle.onChange(value => { this.ghosts = value; });
+      });
+    this.updateGhostRow();
+
     contentEl.createEl('p', {
       cls: 'setting-item-description',
       text: 'The image is saved as a PNG in your attachment folder.'
@@ -241,6 +268,7 @@ class ExportImageModal extends Modal {
       layers: [...this.included].map(id => ({ id, opacity: this.opacities.get(id) ?? 1 })),
       visibility: { ...this.visibility },
       ...(this.fog ? { fog: true } : {}),
+      ...(this.ghosts && this.hasGhosts() ? { ghosts: true } : {}),
       ...(this.mood !== null && this.applyMood ? { mood: this.mood } : {}),
       ...(this.level !== undefined ? { level: this.level } : {})
     };
@@ -249,6 +277,7 @@ class ExportImageModal extends Modal {
   override onClose(): void {
     this.contentEl.empty();
     this.exportButton = null;
+    this.ghostSetting = null;
     this.layerToggles.clear();
     this.layerSliders.clear();
     if (!this.resolved && this.resolvePromise != null) {

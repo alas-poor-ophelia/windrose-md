@@ -15,6 +15,7 @@ import { createGeometry } from "../../../../src/geometry/core/createGeometry";
 import { createGeometryLadder } from "../../../../src/geometry/core/createGeometryLadder";
 import { HexGeometry } from "../../../../src/geometry/core/HexGeometry";
 import { LADDER_DEFAULTS } from "../../../../src/geometry/core/lattice";
+import { getExportGhostLayers } from "../../../../src/persistence/layerAccessor";
 import { makeLayer, makeMapData } from "../../helpers/fixtures";
 
 // The lattice-ladder capability, switchable per test (TEST-05 flag on/off oracle).
@@ -235,6 +236,78 @@ describe("renderCanvas call-sequence snapshot", () => {
     expect({ live, off, paths }).toMatchSnapshot();
   });
 
+  describe("image export ghost layers", () => {
+    const GHOST_COLOR = "#11aa11"; // floor 1, the floor below the exported one
+    const OWN_COLOR = "#2222cc"; // floor 2, the exported layer
+    const EDITOR_COLOR = "#cc2222"; // floor 3, the editor's active floor
+
+    /** Three floors; the editor sits on floor 3, the export targets floor 2. */
+    function floorsFixture(mapType: "grid" | "hex"): MapData {
+      const cell = (color: string) => (mapType === "hex" ? { q: 0, r: 0, color } : { x: 1, y: 1, color });
+      return makeMapData({
+        mapType,
+        ...(mapType === "hex"
+          ? { hexSize: 40, orientation: "flat", hexBounds: { maxCol: 10, maxRow: 10 }, viewState: { zoom: 1, center: { x: 0, y: 0 } } }
+          : { gridSize: 32, dimensions: { width: 20, height: 20 }, viewState: { zoom: 1, center: { x: 1, y: 1 } } }),
+        northDirection: 0,
+        activeLayerId: "f3",
+        activeBoardId: "F3",
+        boards: [
+          { id: "F1", name: "F1", order: 0 },
+          { id: "F2", name: "F2", order: 1, showBoardBelow: true, boardBelowOpacity: 0.4 },
+          { id: "F3", name: "F3", order: 2, showBoardBelow: true, boardBelowOpacity: 0.6 },
+        ],
+        layers: [
+          makeLayer({ id: "f1", order: 0, boardId: "F1", cells: [cell(GHOST_COLOR)] } as never),
+          makeLayer({ id: "f2", order: 1, boardId: "F2", cells: [cell(OWN_COLOR)] } as never),
+          makeLayer({ id: "f3", order: 2, boardId: "F3", cells: [cell(EDITOR_COLOR)] } as never),
+        ],
+      } as never);
+    }
+
+    function exportLog(mapData: MapData, ghosts: boolean): string[] {
+      offscreenLog = [];
+      const exportGhosts = ghosts ? getExportGhostLayers(mapData, ["f2"]) : null;
+      const out = render(mapData, { exportLayers: [{ id: "f2", opacity: 1 }], ...(exportGhosts !== null ? { exportGhosts } : {}) });
+      return [...out.live, ...out.off].map(l => l.toLowerCase());
+    }
+
+    for (const mapType of ["grid", "hex"] as const) {
+      it(`${mapType}: ghosts on draw the exported floor's floor below at that floor's opacity; off draws nothing of it`, () => {
+        const off = exportLog(floorsFixture(mapType), false);
+        expect(off.some(l => l.includes(GHOST_COLOR))).toBe(false);
+        expect(off.some(l => l.includes(OWN_COLOR))).toBe(true);
+
+        const on = exportLog(floorsFixture(mapType), true);
+        const ghostAt = on.findIndex(l => l.includes(GHOST_COLOR));
+        expect(ghostAt).toBeGreaterThan(-1);
+        // The ghost's opacity is set before its fill, and it is the exported floor's 0.4.
+        const alpha = on.slice(0, ghostAt).filter(l => l.includes(".globalalpha=")).pop();
+        expect(alpha).toMatch(/globalalpha=0\.4$/);
+        // Drawn under the exported layer, never from the editor's floor.
+        expect(ghostAt).toBeLessThan(on.findIndex(l => l.includes(OWN_COLOR)));
+        expect(on.some(l => l.includes(EDITOR_COLOR))).toBe(false);
+        expect(on.some(l => l.endsWith("globalalpha=0.6"))).toBe(false);
+      });
+    }
+
+    it("the live canvas ignores exportGhosts: omitted, null or a real list without exportLayers all render the same and never draw the list", () => {
+      // exportGhosts is gated on exportLayers (the export marker), so a stray list must not reach a live render.
+      const live = (extra: Record<string, unknown>): Log => {
+        offscreenLog = [];
+        pathLog = [];
+        pathSeq = 0;
+        const out = render(floorsFixture("grid"), extra);
+        return [...out.live, ...out.off];
+      };
+      const list = getExportGhostLayers(floorsFixture("grid"), ["f2"]);
+      expect(list.map(g => g.layer.id)).toEqual(["f1"]); // the list is real: floor 1 would be drawn if the live path read it
+      const omitted = live({});
+      expect(live({ exportGhosts: null })).toEqual(omitted);
+      expect(live({ exportGhosts: list })).toEqual(omitted);
+      expect(omitted.some(l => l.toLowerCase().includes(GHOST_COLOR))).toBe(false);
+    });
+  });
   describe("selection chrome canvas (mood filters keep chrome off the content)", () => {
     const selected = [{ type: "object", id: "o1" }] as never;
 

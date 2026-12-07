@@ -25,7 +25,7 @@ import type { ExtendedGeometry } from '#types/contexts/context.types';
 import type { App } from 'obsidian';
 import { Platform, TFile } from 'obsidian';
 
-import { allAuthoredCells, getActiveLayer, getExportLayers } from './layerAccessor';
+import { allAuthoredCells, getActiveLayer, getExportActiveLayer, getExportGhostLayers, getExportLayers } from './layerAccessor';
 import { ladderForAuthoredRungs } from './resizeOperations';
 import { HexGeometry } from '../geometry/core/HexGeometry';
 import { crossingZoom } from '../geometry/core/lattice';
@@ -337,18 +337,31 @@ function calculateTileArtBounds(mapData: MapData, layers: MapLayer[], geometry: 
 /**
  * World bounds of everything an export of `layers` will draw: per-layer
  * content for each selected layer (rungs included when a `ladder` is given)
- * plus map-level overlays.
+ * plus map-level overlays. With `ghosts`, the faded ghost layers the export
+ * draws (getExportGhostLayers) are measured too, so a larger floor below is not
+ * clipped; a ghost draws no objects or labels, so those do not widen the frame.
  */
 function calculateExportBounds(
   mapData: MapData,
   layers: MapLayer[],
   geometry: ExtendedGeometry,
   ladder: GeometryLadder | null = null,
-  level?: number
+  level?: number,
+  ghosts = false
 ): BoundingBox | null {
+  const ghostLayers = ghosts ? getExportGhostLayers(mapData, layers.map(layer => layer.id)).map(ghost => ghost.layer) : [];
   let bounds: BoundingBox | null = null;
   for (const layer of layers) bounds = unionBounds(bounds, calculateContentBounds(layer, geometry, ladder, level));
-  bounds = unionBounds(bounds, calculateTileArtBounds(mapData, layers, geometry));
+  // renderGhostLayer draws only a ghost's root cells, whatever level the export
+  // renders at, so measure those at the root. Its tiles go through
+  // tilesByHomeForRung like any layer's, so they use the real ladder and level.
+  for (const layer of ghostLayers) {
+    bounds = unionBounds(bounds, calculateContentBounds({ ...layer, objects: [], textLabels: [], tiles: [] }, geometry, null, ladder !== null ? 0 : undefined));
+    const tileAcc = new BoundsAccumulator();
+    addTileBounds(tileAcc, layer.tiles ?? [], geometry, ladder, level);
+    bounds = unionBounds(bounds, tileAcc.result());
+  }
+  bounds = unionBounds(bounds, calculateTileArtBounds(mapData, [...layers, ...ghostLayers], geometry));
   return unionBounds(bounds, calculateMapLevelBounds(mapData, geometry));
 }
 
@@ -450,6 +463,7 @@ function renderMapToCanvas(
       showCoordinates: false,
       layerVisibility: options.visibility,
       exportLayers: options.layers,
+      ...(options.ghosts === true ? { exportGhosts: getExportGhostLayers(mapData, options.layers.map(sel => sel.id)) } : {}),
       liveViewState: exportViewStateForBounds(geometry, bounds, zoom),
       // Only a deep export carries a ladder; it draws straight to the canvas.
       ...(ladder !== null ? { ladder, level, bypassSurfaceCache: true } : {})
@@ -532,10 +546,10 @@ async function exportMapAsImage(
   // Every selected layer's objects and labels are drawn; fog comes from the
   // active layer. When the active layer is excluded, re-point the export at the
   // topmost selected layer so an unselected layer's fog never applies.
-  const activeLayer = getActiveLayer(mapData);
-  const pointedMapData: MapData = exportLayers.some(layer => layer.id === activeLayer.id)
+  const exportActive = getExportActiveLayer(mapData, exportLayers);
+  const pointedMapData: MapData = exportActive.id === getActiveLayer(mapData).id
     ? mapData
-    : { ...mapData, activeLayerId: exportLayers[exportLayers.length - 1].id };
+    : { ...mapData, activeLayerId: exportActive.id };
   // Fog is drawn only when asked for (a player-view export): a GM's map image
   // otherwise shows everything, whatever the editor's fog state.
   const exportMapData: MapData = options.fog === true || !pointedMapData.layers.some(layer => layer.fogOfWar?.enabled === true)
@@ -552,8 +566,8 @@ async function exportMapAsImage(
   const deepLevel = ladder !== null ? exportRungFor(options.level, deepestAuthoredRungOfLayers(exportLayers)) : 0;
   const frameAt = (level: number): { bounds: BoundingBox; zoom: number } | null => {
     const content = level > 0 && ladder !== null
-      ? calculateExportBounds(mapData, exportLayers, geometry, ladder, level)
-      : calculateExportBounds(mapData, exportLayers, geometry, null, ladder !== null ? 0 : undefined);
+      ? calculateExportBounds(mapData, exportLayers, geometry, ladder, level, options.ghosts === true)
+      : calculateExportBounds(mapData, exportLayers, geometry, null, ladder !== null ? 0 : undefined, options.ghosts === true);
     if (!content) return null;
     const bounds: BoundingBox = {
       minX: content.minX - buffer,
