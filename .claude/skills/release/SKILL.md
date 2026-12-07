@@ -1,6 +1,6 @@
 ﻿---
 name: release
-description: Automate Windrose standalone plugin release - bump version, build, run the Obsidian store preflight, test, tag, publish via GitHub Actions, then watch the store scorecard and fix what it flags. Use when preparing a new version of Windrose.
+description: Automate Windrose standalone plugin release - bump version, build, run the Obsidian store preflight, test, tag, publish via GitHub Actions, then follow the store scan (account dashboard, or the public scorecard) and fix what it flags. Use when preparing a new version of Windrose.
 ---
 
 # Release Windrose
@@ -69,9 +69,21 @@ After `npm run release` succeeds:
 3. For BRAT users: the release is automatically available once GitHub Actions completes
 4. For manual install: download `main.js`, `styles.css`, `manifest.json` from the release
 
-### Step 3b: Watch the Store Scorecard
+### Step 3b: Watch the Store Scan
 
-The store picks up the GitHub release by itself (no store-side action or browser needed) and rescans it later: 2.6.1 was scanned within half an hour, 2.6.0 within about 10 hours.
+Use the account dashboard first. It uses the owner's store session: the `obs_token` cookie from Firefox, or `OBSIDIAN_STORE_TOKEN`. It starts a scan at once and shows every finding as soon as the scan completes, in about 15-20 minutes. Call the script directly, because PowerShell drops `--` after `npm run`:
+
+```bash
+npx tsx scripts/release/storeAccount.ts review main --wait  # "Review branch": scan a pushed branch, tag or SHA without a release
+npx tsx scripts/release/storeAccount.ts check --wait        # "Check for new releases", once the GitHub release exists
+npx tsx scripts/release/storeAccount.ts status              # newest scans and their findings
+```
+
+Order: push the branch (with the user's go-ahead, like any push), run `review <branch> --wait` until it exits 0, then release, then `check --wait` once the release workflow has published the GitHub release (before that, the store still sees the old version). `--wait` follows only the scan this run started. When `check` starts none (the release was already scanned, or the store's few-minute cooldown after the last check), it prints "No new scan was started" and follows the newest release scan.
+
+Exit codes: 0 = the scan Completed with no errors or warnings; 1 = it Failed or has errors or warnings (findings listed); 2 = still pending; 3 = no session (sign in at community.obsidian.md in Firefox), an unknown scan state, or the page layout changed.
+
+Without a session, fall back to the public scorecard. The store picks up a GitHub release by itself and rescans it later: 2.6.1 was scanned within half an hour, 2.6.0 within about 10 hours. The scorecard lags the dashboard.
 
 ```bash
 bun run store:watch                  # version from manifest.json
@@ -80,7 +92,7 @@ bun run store:watch -- --json        # machine-readable
 
 Exit codes: 0 = store shows the version and Review is 4/4 bars; 1 = shown, fewer than 4 bars (findings listed); 2 = scan pending (store still on another version); 3 = page could not be parsed (the scorecard layout changed: open the page and update `scripts/release/storeWatch.ts`).
 
-After a release, set a thread schedule (`building-schedules` skill) to run `store:watch` every couple of hours until it no longer exits 2, then clear the schedule. On exit 1:
+With a session, `check --wait` replaces the schedule. Without one, set a thread schedule (`building-schedules` skill) to run `store:watch` every couple of hours until it no longer exits 2, then clear the schedule. On exit 1 from either script:
 1. Map each finding to a fix (Store scan gotchas below), fix it, and run `bun run preflight:store` until it passes. If a finding has no local check, add one to `storePreflight.ts` so it cannot recur.
 2. Commit, write the patch's changelog entry, and **ask the user before releasing** the patch. Releasing pushes and tags: it always needs the user's go-ahead, even inside the watch loop.
 3. Stop and report instead of releasing again when a second patch leaves the same finding: the local check does not match the store's.
@@ -202,7 +214,11 @@ npm run release
 # Store preflight only
 bun run preflight:store
 
-# Store scorecard after a release
+# Store scan after a release (owner's session), or a branch before tagging
+npx tsx scripts/release/storeAccount.ts check --wait
+npx tsx scripts/release/storeAccount.ts review <branch> --wait
+
+# Public store scorecard (no session)
 bun run store:watch
 
 # Dry run
