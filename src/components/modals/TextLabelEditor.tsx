@@ -258,10 +258,10 @@ function openNativeTextLabelEditor(app: App, options: OpenNativeTextLabelEditorO
           const textSpan = this.previewEl.createSpan({ text, cls: 'windrose-tle-preview-text' });
           const fontOption = getFontOption(currentFontFace);
           textSpan.setCssProps({
-            'font-size': `${currentFontSize}px`,
-            'font-family': fontOption?.css ?? 'sans-serif',
-            color: currentColor,
-            opacity: String(currentOpacity),
+            '--windrose-tle-font-size': `${currentFontSize}px`,
+            '--windrose-tle-font-family': fontOption?.css ?? 'sans-serif',
+            '--windrose-tle-color': currentColor,
+            '--windrose-tle-opacity': String(currentOpacity),
           });
         } else {
           this.previewEl.removeClass('windrose-tle-preview-visible');

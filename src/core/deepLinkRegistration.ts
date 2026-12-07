@@ -1,3 +1,5 @@
+// eslint-disable-next-line import/no-extraneous-dependencies -- @codemirror/view is provided by Obsidian at runtime (external in esbuild)
+import { EditorView } from '@codemirror/view';
 import { Notice } from 'obsidian';
 import type { Plugin } from 'obsidian';
 import { parseDeepLink, emitNavigationEvent } from '../persistence/deepLinkHandler';
@@ -128,31 +130,14 @@ function registerDomCapture(plugin: Plugin): void {
   }, { capture: true });
 }
 
-/** The Extension type Obsidian's registerEditorExtension accepts (from @codemirror/state). */
-type CMExtension = Parameters<Plugin['registerEditorExtension']>[0];
-
 /** The slice of a CM EditorView instance the click handler reads. */
 interface CMEditorViewInstance {
   posAtCoords(coords: { x: number; y: number }, precise?: boolean): number | null;
   state: { doc: { lineAt(pos: number): { text: string; from: number } } };
 }
 
-/** The slice of the @codemirror/view module we consume (provided by Obsidian at runtime). */
-interface CMViewModule {
-  EditorView: {
-    domEventHandlers(
-      handlers: Record<string, (event: MouseEvent, view: CMEditorViewInstance) => boolean>
-    ): CMExtension;
-  };
-}
-
 function registerEditorExtension(plugin: Plugin): void {
   try {
-
-    // eslint-disable-next-line import/no-extraneous-dependencies -- @codemirror/view is provided by Obsidian at runtime
-    const cmView = require('@codemirror/view') as CMViewModule | undefined;
-    if (cmView?.EditorView == null) return;
-
     const SCHEME = 'windrose:';
 
     const findWindroseHrefAtPos = (view: { state: { doc: { lineAt(pos: number): { text: string; from: number } } } }, pos: number): string | null => {
@@ -186,7 +171,7 @@ function registerEditorExtension(plugin: Plugin): void {
       } catch { return null; }
     };
 
-    const windroseEditorExt = cmView.EditorView.domEventHandlers({
+    const windroseEditorExt = EditorView.domEventHandlers({
       click(event: MouseEvent, view: CMEditorViewInstance) {
         const target = event.target as HTMLElement;
         if (target?.closest == null) return false;
@@ -253,7 +238,7 @@ function registerEditorExtension(plugin: Plugin): void {
       } catch { return null; }
     };
 
-    const windroseHoverExt = cmView.EditorView.domEventHandlers({
+    const windroseHoverExt = EditorView.domEventHandlers({
       mouseover(event: MouseEvent, view: CMEditorViewInstance) {
         const hit = hoverTargetAt(event, view);
         if (hit != null) DeeplinkHover.onEnter(hit.el, hit.href, hit.parsed);

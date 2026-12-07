@@ -233,9 +233,13 @@
   }
 }
 
-/* Preview text; font size, family, color and opacity are set from code */
+/* Preview text; font size, family, color and opacity come from code via --windrose-tle-* custom properties */
 .windrose-tle-preview-text {
   line-height: normal;
+  font-size: var(--windrose-tle-font-size);
+  font-family: var(--windrose-tle-font-family);
+  color: var(--windrose-tle-color);
+  opacity: var(--windrose-tle-opacity);
 }
 
 .windrose-native-color-swatches {
