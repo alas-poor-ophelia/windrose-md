@@ -5,8 +5,9 @@
  * with findings we already know how to catch.
  *
  *   1. Source lint    eslint-plugin-obsidianmd's raw recommended preset
- *                     (lint:scanner). Also warns when a newer plugin is published,
- *                     since the store tracks the plugin's newest rules.
+ *                     (lint:scanner), run twice: with the pinned plugin, and with
+ *                     STORE_OBSIDIANMD_VERSION, the older version the store runs.
+ *                     Also warns when a newer plugin is published.
  *   2. CSS            doiuse on the built styles.css (the store's "Unexpected
  *                     browser feature" warnings: column-gap reads as multicolumn,
  *                     text-decoration styles, display: contents), plus :has(),
@@ -23,7 +24,7 @@
  */
 
 import { execSync, spawnSync } from "child_process";
-import { readFileSync } from "fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "fs";
 import * as path from "path";
 import postcss from "postcss";
 import doiuse from "doiuse";
@@ -54,18 +55,67 @@ interface CheckResult {
   warnings?: string[];
 }
 
-function checkSourceLint(): CheckResult {
-  const lines: string[] = [];
-  const warnings: string[] = [];
+/**
+ * The eslint-plugin-obsidianmd version the store's scan runs. It is NOT the
+ * newest: 2.6.2 failed the store on a setCssProps call with quoted standard
+ * property names and on a require() import. 0.6.0 (pinned) reports neither;
+ * 0.4.2 reports exactly those two. Both versions are run, since the pinned one
+ * has rules the store may adopt. Change this only on evidence from a store scan.
+ */
+const STORE_OBSIDIANMD_VERSION = "0.4.2";
+
+function run(cmd: string, args: string[], cwd: string): string {
+  const res = spawnSync(cmd, args, { cwd, encoding: "utf-8", shell: process.platform === "win32" });
+  if (res.status !== 0) throw new Error(`${cmd} ${args.join(" ")} failed:\n${res.stdout ?? ""}${res.stderr ?? ""}`);
+  return (res.stdout ?? "").trim();
+}
+
+/** Installs the store's plugin version under node_modules/.cache on first use; returns its entry file. */
+function storePluginCopy(): string {
+  const dir = path.join(DEV_ROOT, "node_modules/.cache/obsidianmd-store", STORE_OBSIDIANMD_VERSION);
+  const entry = path.join(dir, "package/dist/lib/index.js");
+  const ready = path.join(dir, ".ready");
+  if (existsSync(ready)) return entry;
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const packed = run("npm", ["pack", `eslint-plugin-obsidianmd@${STORE_OBSIDIANMD_VERSION}`, "--silent"], dir);
+  const tgz = packed.split(/\r?\n/).reverse().find(l => l.trim().endsWith(".tgz"))?.trim() ?? "";
+  run("tar", ["-xzf", tgz], dir);
+  run("bun", ["install", "--ignore-scripts"], path.join(dir, "package"));
+  // Its own TypeScript 5.4 crashes typescript-eslint rules on this repo; the root copy is used instead.
+  rmSync(path.join(dir, "package/node_modules/typescript"), { recursive: true, force: true });
+  writeFileSync(ready, "");
+  return entry;
+}
+
+function lintWithReplica(pluginEntry?: string): { ok: boolean; lines: string[] } {
   const res = spawnSync(
     "npx",
     ["eslint", "--config", "eslint.scanner-replica.mjs", "--max-warnings", "0", "src/**/*.ts", "src/**/*.tsx"],
-    { cwd: DEV_ROOT, encoding: "utf-8", shell: process.platform === "win32" }
+    {
+      cwd: DEV_ROOT, encoding: "utf-8", shell: process.platform === "win32",
+      env: pluginEntry == null ? process.env : { ...process.env, SCANNER_OBSIDIANMD: pluginEntry },
+    }
   );
-  const out = `${res.stdout ?? ""}${res.stderr ?? ""}`.trim();
-  if (res.status !== 0) lines.push(...out.split("\n").slice(-40));
+  const out = `${res.stdout ?? ""}${res.stderr ?? ""}${res.error != null ? String(res.error) : ""}`.trim();
+  return { ok: res.status === 0, lines: res.status === 0 ? [] : out.split("\n").slice(-40) };
+}
 
-  // The store follows the plugin's newest rules; a stale pin hides them.
+function checkStoreVersionLint(): CheckResult {
+  const name = `Source lint (obsidianmd ${STORE_OBSIDIANMD_VERSION}, the store's version)`;
+  try {
+    return { name, ...lintWithReplica(storePluginCopy()) };
+  } catch (err) {
+    return { name, ok: false, lines: [String(err)] };
+  }
+}
+
+function checkSourceLint(): CheckResult {
+  const warnings: string[] = [];
+  const { ok, lines } = lintWithReplica();
+
+  // The store does not follow new plugin releases (see STORE_OBSIDIANMD_VERSION),
+  // but a newer plugin's rules show what it may adopt.
   try {
     const installed = JSON.parse(
       readFileSync(path.join(DEV_ROOT, "node_modules/eslint-plugin-obsidianmd/package.json"), "utf-8")
@@ -74,12 +124,12 @@ function checkSourceLint(): CheckResult {
       cwd: DEV_ROOT, encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"],
     }).trim();
     if (latest !== "" && latest !== installed) {
-      warnings.push(`eslint-plugin-obsidianmd ${installed} is installed; ${latest} is published. Bump it and re-run, since the store tracks the newest rules.`);
+      warnings.push(`eslint-plugin-obsidianmd ${installed} is installed; ${latest} is published. Bump it and re-run to see rules the store may adopt.`);
     }
   } catch {
     warnings.push("Could not check the published eslint-plugin-obsidianmd version (offline?).");
   }
-  return { name: "Source lint (obsidianmd recommended)", ok: res.status === 0, lines, warnings };
+  return { name: "Source lint (obsidianmd recommended, pinned version)", ok, lines, warnings };
 }
 
 async function checkCss(): Promise<CheckResult> {
@@ -134,7 +184,7 @@ function checkDependencies(): CheckResult {
 /** Runs every check, prints a report, and returns whether all passed. */
 async function runStorePreflight(): Promise<boolean> {
   console.log("Store preflight (the Obsidian store scorecard's checks)...\n");
-  const results = [checkSourceLint(), await checkCss(), checkDependencies()];
+  const results = [checkSourceLint(), checkStoreVersionLint(), await checkCss(), checkDependencies()];
   for (const r of results) {
     console.log(`  ${r.ok ? "PASS" : "FAIL"}  ${r.name}`);
     for (const l of r.lines) console.log(`        ${l}`);

@@ -271,8 +271,8 @@ Never start an E2E run without the user's explicit go-ahead (see root `CLAUDE.md
 ### Type Check + Lint
 ```bash
 npm run check          # tsc --noEmit + eslint
-npm run lint:scanner   # store-scan replica lint; 0 problems required before release
-bun run preflight:store  # everything the store scorecard checks: lint:scanner + styles.css (doiuse, :has) + bun audit; the release script runs it
+npm run lint:scanner   # store-scan replica lint with the PINNED obsidianmd; not the store's version, so not enough alone
+bun run preflight:store  # the release gate: replica lint with the pinned AND the store's obsidianmd (0.4.2), styles.css (doiuse, :has), bun audit; the release script runs it
 ```
 
 **Always verify both grid AND hex maps** — geometry abstraction bugs often only appear on one type.

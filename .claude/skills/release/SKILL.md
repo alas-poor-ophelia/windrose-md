@@ -51,7 +51,7 @@ The release pipeline (`scripts/release/index.ts`) performs these steps:
 2. **Check prerequisites** - correct branch, no existing tag, verify gitignore
 3. **Build production** - `npm run build:prod` (esbuild minified + SCSS compilation)
 3b. **Store preflight** - `scripts/release/storePreflight.ts` (also `bun run preflight:store`): the checks the Obsidian store scorecard runs. Fails the release on any finding:
-   - source lint: eslint-plugin-obsidianmd's raw recommended preset, warnings included (`lint:scanner`); warns when a newer obsidianmd is published, since the store follows its newest rules
+   - source lint: eslint-plugin-obsidianmd's raw recommended preset, warnings included, run twice: with the pinned plugin (`lint:scanner`) and with `STORE_OBSIDIANMD_VERSION` (0.4.2), the older plugin the store actually runs, cached under `node_modules/.cache` on first use (that first run needs the network). The store does NOT follow new plugin releases: 2.6.2 passed 0.6.0 and failed the store on two findings only 0.4.x reports. `lint:scanner` alone is not the gate
    - CSS: doiuse on the built `styles.css` against the store's Obsidian target, plus any `:has(` selector
    - dependencies: `bun audit`, minus the allowlist in the script (electron, the E2E chassis)
 4. **Run tests** - unit tests always run; E2E runs BY DEFAULT (20-30+ min, boots Obsidian) - pass `--skip-e2e` to run unit tests only. Never start an E2E run without the user's explicit go-ahead (root `CLAUDE.md`): ask, or pass `--skip-e2e` and say so
@@ -108,7 +108,7 @@ What the store flags, and the fix that clears it:
 | "text-decoration" partially supported | `text-decoration` with a style or color (`underline dotted`) | plain `underline` |
 | "css-display-contents" partially supported | `display: contents` | restructure the markup (Almanac facts list) or use flex/block |
 | Dependency has a potential vulnerability advisory | `bun audit` advisory in any installed package, dev tooling included | bump within range, or a scoped `overrides` entry; check the consumer still loads (see the `//overrides` note in `package.json`) |
-| Source lint warnings/errors | newer eslint-plugin-obsidianmd rules | bump the plugin, fix with `lint:scanner` |
+| Source lint warnings/errors | the store's own (older) eslint-plugin-obsidianmd, `STORE_OBSIDIANMD_VERSION` in `storePreflight.ts` | reproduce with `bun run preflight:store`; if it passes there, the store moved: update `STORE_OBSIDIANMD_VERSION` to the version that reports the finding |
 
 New advisories get published against versions already pinned, so a release can fail the dependency scan with an unchanged lockfile; the preflight's `bun audit` catches that.
 

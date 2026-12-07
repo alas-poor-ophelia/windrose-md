@@ -71,7 +71,8 @@ import type { MapData } from '#types/core/map.types';
 npm run test:unit      # Fast, ~2,400 tests in ~4-5s (Vitest)
 npm run test:e2e       # Real Obsidian via obsidian-testing-framework; full suite 20-30+ min; run build:dev first
 npm run check          # Typecheck + lint
-npm run lint:scanner   # Store-scan replica lint (UI strings, directives); must be 0 problems before a release
+npm run lint:scanner   # Store-scan replica lint (UI strings, directives) with the pinned obsidianmd
+bun run preflight:store  # The release gate: also lints with the older obsidianmd the store runs, plus CSS and bun audit
 ```
 
 ## Checklist Before PR
@@ -84,4 +85,4 @@ npm run lint:scanner   # Store-scan replica lint (UI strings, directives); must 
 - [ ] Unit tests for pure logic
 - [ ] E2E test if user-facing
 - [ ] `npm run check` passes
-- [ ] `npm run lint:scanner` passes (user-facing strings are sentence case; no inline eslint-disable for non-obsidianmd rules)
+- [ ] `bun run preflight:store` passes (user-facing strings are sentence case; no inline eslint-disable for non-obsidianmd rules)

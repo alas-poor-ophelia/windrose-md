@@ -34,7 +34,8 @@ npm run build        # PRODUCTION build (minified) — must stay the release bui
 npm run build:dev    # Dev build (unminified, inline sourcemap)
 npm run deploy       # Dev build + copy main.js/styles.css/manifest.json to vault
 npm run build:watch  # Watch mode (rebuilds on file change)
-npm run lint:scanner # Store-scan replica lint (raw obsidianmd preset, NO local opt-outs) — must be 0 problems before every release
+npm run lint:scanner # Store-scan replica lint (raw obsidianmd preset, NO local opt-outs), pinned plugin only
+bun run preflight:store # The release gate: also lints with the older obsidianmd the store runs; must pass before every release
 npm run test:unit   # Unit tests (~4s)
 npm run test:e2e    # E2E tests (FULL SUITE 20-30+ MIN — see Test Output Capture below)
 npm run check       # Typecheck + lint
