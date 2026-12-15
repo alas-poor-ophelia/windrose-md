@@ -154,3 +154,19 @@ describe('createMapEntry persists through the guarded save path', () => {
     expect(files.has(DATA_PATH)).toBe(false);
   });
 });
+
+describe('new hex map bounds option', () => {
+  it('defaults to DEFAULTS.hexBounds', () => {
+    expect(createNewMap('Hex', 'hex').hexBounds).toEqual(DEFAULTS.hexBounds);
+  });
+
+  it('takes the given bounds and centres the initial view on them', () => {
+    const small = createNewMap('Hex', 'hex', { hexBounds: { maxCol: 10, maxRow: 8 } });
+    const big = buildMapEntry('Hex', 'hex', {}, {}, { hexBounds: { maxCol: 60, maxRow: 40 } });
+    expect(small.hexBounds).toEqual({ maxCol: 10, maxRow: 8 });
+    expect(big.hexBounds).toEqual({ maxCol: 60, maxRow: 40 });
+    expect(big.viewState!.center.x).toBeGreaterThan(small.viewState!.center.x);
+    expect(big.viewState!.center.y).toBeGreaterThan(small.viewState!.center.y);
+    expect(big.viewState!.zoom).toBeLessThan(small.viewState!.zoom);
+  });
+});

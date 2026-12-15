@@ -5,7 +5,7 @@
  * Handles loading/saving map data to the Obsidian vault.
  */
 
-import type { MapData, MapLayer, MapType, SubHexMapData } from '#types/core/map.types';
+import type { HexBounds, MapData, MapLayer, MapType, SubHexMapData } from '#types/core/map.types';
 import type { WallPath } from '#types/core/wallpath.types';
 import type { App } from 'obsidian';
 import { TFile, Notice } from 'obsidian';
@@ -29,6 +29,8 @@ import { LADDER_DEFAULTS, LADDER_M_ALLOWLIST } from '../geometry/core/lattice';
 interface NewMapOptions {
   /** Ladder subdivision for a new hex map; honoured only while the ladder capability is on. */
   ladderM?: number;
+  /** Bounds of a new hex map (default DEFAULTS.hexBounds); the initial view centres and fits on them. */
+  hexBounds?: HexBounds;
 }
 
 /**
@@ -1246,7 +1248,8 @@ function createNewMap(mapName: string = '', mapType: MapType = 'grid', options?:
 
     baseMap.hexSize = DEFAULTS.hexSize;
     baseMap.orientation = globalSettings.hexOrientation || DEFAULTS.hexOrientation;
-    baseMap.hexBounds = { ...DEFAULTS.hexBounds };
+    const hexBounds = options?.hexBounds ?? DEFAULTS.hexBounds;
+    baseMap.hexBounds = { ...hexBounds };
     baseMap.dimensions = { ...DEFAULTS.dimensions };
 
     // Ladder preset from the new-map dialog: the map is born a ladder map.
@@ -1261,8 +1264,8 @@ function createNewMap(mapName: string = '', mapType: MapType = 'grid', options?:
     const orientation = baseMap.orientation;
 
     // Calculate center in offset coordinates (rectangular bounds)
-    const centerCol = Math.floor(DEFAULTS.hexBounds.maxCol / 2);
-    const centerRow = Math.floor(DEFAULTS.hexBounds.maxRow / 2);
+    const centerCol = Math.floor(hexBounds.maxCol / 2);
+    const centerRow = Math.floor(hexBounds.maxRow / 2);
 
     // Convert offset center to axial coordinates
     const { q: centerQ, r: centerR } = offsetToAxial(centerCol, centerRow, orientation);
@@ -1309,7 +1312,7 @@ function createNewMap(mapName: string = '', mapType: MapType = 'grid', options?:
 }
 
 /**
- * A new map entry: createNewMap(name, mapType) with `overrides` spread over
+ * A new map entry: createNewMap(name, mapType, options) with `overrides` spread over
  * the map and `layerOverrides` over its single initial layer. Pure. Used by
  * generated-content writers so their maps keep every createNewMap default
  * (boards, layer boardId, curves array) instead of a hand-copied literal.
@@ -1318,9 +1321,10 @@ function buildMapEntry(
   name: string,
   mapType: MapType,
   overrides: Partial<MapData> = {},
-  layerOverrides: Partial<MapLayer> = {}
+  layerOverrides: Partial<MapLayer> = {},
+  options?: NewMapOptions
 ): MapData {
-  const base = createNewMap(name, mapType);
+  const base = createNewMap(name, mapType, options);
   const layer: MapLayer = { ...base.layers[0], ...layerOverrides };
   return { ...base, ...overrides, layers: [layer], activeLayerId: layer.id };
 }
