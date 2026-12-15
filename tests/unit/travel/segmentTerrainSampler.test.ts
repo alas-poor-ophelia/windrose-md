@@ -215,6 +215,19 @@ describe("segmentTerrainSampler", () => {
       expect(classifyCell({ x: 0, y: 0 }, ctx, cellMaps)).toBe("road");
       expect(classifyCell({ x: 0, y: 0 }, ctx, cellMaps)).toBe(classifyCell({ x: 0, y: 0 }, ctx));
     });
+
+    it("resolves stacked depth tiers to the topmost drawn tile identically via the index", () => {
+      const layer = makeLayer({
+        tiles: [
+          { ...tile(0, 0, "forest-tile"), depth: "structure" as const },
+          tile(0, 0, "road-tile"),
+        ],
+      });
+      const ctx = makeCtx([layer]);
+      const cellMaps = buildLayerCellMaps(ctx);
+      expect(classifyCell({ x: 0, y: 0 }, ctx, cellMaps)).toBe("forest");
+      expect(classifyCell({ x: 0, y: 0 }, ctx, cellMaps)).toBe(classifyCell({ x: 0, y: 0 }, ctx));
+    });
   });
 
   // ===========================================
