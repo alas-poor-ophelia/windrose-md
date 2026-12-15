@@ -6,7 +6,7 @@
  * TilePlacementLayer so the placement math is unit-testable without Preact.
  */
 
-import type { TileAssignment } from '#types/tiles/tile.types';
+import type { TileAssignment, TileLayerRole } from '#types/tiles/tile.types';
 
 import { cellsCoveredByAssignment, assignmentCoversCell, assignmentsOverlap } from '../assets/tileFootprint';
 import type { CellCoord } from '../assets/tileFootprint';
@@ -281,8 +281,9 @@ function tilesOnRung(tiles: readonly TileAssignment[], level: number): TileAssig
 }
 
 /**
- * Place `newTile`, removing any tile on the SAME rung and placement tier whose
- * footprint overlaps it. Tiles on other rungs are never replaced.
+ * Place `newTile`, removing any tile on the SAME rung, placement and depth tier
+ * whose footprint overlaps it. Tiles on other rungs or depth tiers are never
+ * replaced, so a structure tile stacks over the ground tile of the same cell.
  */
 function withTilePlaced(
   tiles: readonly TileAssignment[],
@@ -290,8 +291,9 @@ function withTilePlaced(
   targetPlacement: 'fill' | 'overlay'
 ): TileAssignment[] {
   const level = tileRung(newTile);
+  const depth = tileDepthOf(newTile);
   const remaining = tiles.filter(t =>
-    tileRung(t) !== level || (t.placement ?? 'fill') !== targetPlacement || !assignmentsOverlap(t, newTile)
+    tileRung(t) !== level || (t.placement ?? 'fill') !== targetPlacement || tileDepthOf(t) !== depth || !assignmentsOverlap(t, newTile)
   );
   return [...remaining, newTile];
 }
@@ -305,18 +307,23 @@ function withTilesErasedAt(tiles: readonly TileAssignment[], keys: ReadonlySet<s
 }
 
 /**
- * Clear the fill region's cells on rung `level` for one placement tier, ready
- * for the fill to append its new tiles.
+ * Clear the fill region's cells on rung `level` for one placement and depth
+ * tier, ready for the fill to append its new tiles.
  */
 function withFillRegionCleared(
   tiles: readonly TileAssignment[],
   fillKeys: ReadonlySet<string>,
   targetPlacement: 'fill' | 'overlay',
-  level: number
+  level: number,
+  depth: TileLayerRole = 'ground'
 ): TileAssignment[] {
   return tiles.filter(t =>
-    tileRung(t) !== level || (t.placement ?? 'fill') !== targetPlacement || !tileTouchesKeys(t, fillKeys)
+    tileRung(t) !== level || (t.placement ?? 'fill') !== targetPlacement || tileDepthOf(t) !== depth || !tileTouchesKeys(t, fillKeys)
   );
+}
+
+function tileDepthOf(t: TileAssignment): TileLayerRole {
+  return t.depth ?? 'ground';
 }
 
 function tileTouchesKeys(t: TileAssignment, keys: ReadonlySet<string>): boolean {
