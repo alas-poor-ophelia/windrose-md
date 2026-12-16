@@ -1,7 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import type { MapLayer } from '#types/core/map.types';
 import { isCellFoggedIndexed, getFoggedCellSet } from '../../../../src/geometry/fog/foggedCellIndex';
 import { isCellFogged } from '../../../../src/persistence/layerAccessor';
+import { setPlugin, clearPlugin } from '../../../../src/core/settingsAccessor';
+import type { WindrosePluginRef } from '../../../../src/core/settingsAccessor';
 
 function layerWith(foggedCells: { col: number; row: number }[], enabled = true): MapLayer {
   return { fogOfWar: { enabled, foggedCells, texture: null } } as unknown as MapLayer;
@@ -37,5 +39,14 @@ describe('foggedCellIndex (STRUCT-B-05)', () => {
     expect(getFoggedCellSet(next)).not.toBe(getFoggedCellSet(cells));
     expect(isCellFoggedIndexed(layerWith(next), 4, 4)).toBe(true);
     expect(isCellFoggedIndexed(layerWith(cells), 4, 4)).toBe(false);
+  });
+
+  describe('with the fog feature off', () => {
+    afterEach(() => clearPlugin());
+
+    it('reports no fogged cell, as the renderer draws none', () => {
+      setPlugin({ app: {} as WindrosePluginRef['app'], settings: { features: { fogOfWar: false } }, dataFilePath: 'windrose-md-data.json' });
+      expect(isCellFoggedIndexed(layerWith([{ col: 1, row: 1 }]), 1, 1)).toBe(false);
+    });
   });
 });
