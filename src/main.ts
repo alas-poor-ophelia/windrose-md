@@ -327,7 +327,7 @@ export default class WindrosePlugin extends Plugin {
             'type: hex',
             '```'
           ].join('\n'));
-        }).open();
+        }, this.settings.hexWorldTerrains).open();
         return true;
       }
     });
@@ -747,6 +747,10 @@ export default class WindrosePlugin extends Plugin {
   async createRandomHexWorldMap(mapName: string, options: HexWorldInsertOptions): Promise<string> {
     const orientation = this.settings.hexOrientation || DEFAULTS.hexOrientation;
     const world = generateHexWorld({ ...options, orientation });
+    if (options.method === 'neighbours') {
+      this.settings.hexWorldTerrains = options.terrains;
+      await this.saveSettings();
+    }
     const tiles = options.useTiles ? worldToTiles(world, await buildTileTagLookup(this.app, this.settings), options.seed) : [];
     if (options.useTiles && tiles.length === 0) new Notice('No tiles found: the world is painted with colors only.');
     const fogOfWar = options.autoFog

@@ -180,6 +180,15 @@ function defaultTerrainSetup(): TerrainSetup {
   return resolveTerrainSetup(undefined);
 }
 
+/** The row's entries for `ids`, scaled to total 100 (one decimal); other entries kept. An all-zero row is kept. */
+function scaleRowTo100(row: Readonly<Record<string, number>>, ids: readonly string[]): Record<string, number> {
+  const sum = ids.reduce((acc, id) => acc + (row[id] ?? 0), 0);
+  if (sum <= 0) return { ...row };
+  const out = { ...row };
+  for (const id of ids) out[id] = Math.round((row[id] ?? 0) / sum * 1000) / 10;
+  return out;
+}
+
 /** Every known terrain type, active ones first: the built-ins, overridden or added to by the saved setup's types. */
 function terrainTypesFor(saved: unknown): TerrainType[] {
   const setup = resolveTerrainSetup(saved);
@@ -190,7 +199,7 @@ function terrainTypesFor(saved: unknown): TerrainType[] {
 }
 
 export {
-  DEFAULT_TERRAIN_TYPES, DEFAULT_ACTIVE,
-  resolveTerrainSetup, defaultTerrainSetup, terrainTypesFor,
+  RELIEFS, COVERS, DEFAULT_TERRAIN_TYPES, DEFAULT_ACTIVE,
+  resolveTerrainSetup, defaultTerrainSetup, terrainTypesFor, scaleRowTo100,
 };
-export type { Relief, TerrainType, TerrainSetup };
+export type { Relief, Cover, TerrainType, TerrainSetup };

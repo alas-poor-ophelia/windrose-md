@@ -4,6 +4,7 @@ import {
   DEFAULT_TERRAIN_TYPES,
   defaultTerrainSetup,
   resolveTerrainSetup,
+  scaleRowTo100,
   terrainTypesFor,
 } from "../../../src/generation/hexTerrainCatalog";
 
@@ -77,6 +78,17 @@ describe("resolveTerrainSetup", () => {
     expect(setup.weights.ocean.ocean).toBe(5);
     expect(setup.weights.ocean.shallows).toBe(defaults.weights.ocean.shallows);
     expect(setup.weights.ocean.grassland).toBe(defaults.weights.ocean.grassland);
+  });
+});
+
+describe("scaleRowTo100", () => {
+  it("scales the given ids to 100 keeping proportions, leaving other entries", () => {
+    const row = scaleRowTo100({ a: 30, b: 10, off: 7 }, ["a", "b"]);
+    expect(row).toEqual({ a: 75, b: 25, off: 7 });
+  });
+
+  it("keeps an all-zero row", () => {
+    expect(scaleRowTo100({ a: 0, b: 0 }, ["a", "b"])).toEqual({ a: 0, b: 0 });
   });
 });
 

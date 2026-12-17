@@ -1,7 +1,10 @@
 import type { App } from 'obsidian';
-import { Modal, Setting, Notice } from 'obsidian';
+import { Menu, Modal, Setting, Notice } from 'obsidian';
 import { isFeatureEnabled } from '../../core/featureFlags';
 import type { HexWorldMethod } from '../../generation/hexWorldGenerator';
+import { DEFAULT_TERRAIN_TYPES, defaultTerrainSetup, resolveTerrainSetup } from '../../generation/hexTerrainCatalog';
+import type { TerrainSetup, TerrainType } from '../../generation/hexTerrainCatalog';
+import { COVER_LABELS, RELIEF_LABELS, TerrainTypeModal } from './TerrainTypeModal';
 
 /** What the dialog asks for; the plugin generates and saves the map from it. */
 interface HexWorldInsertOptions {
@@ -13,6 +16,8 @@ interface HexWorldInsertOptions {
   surroundWithSea: boolean;
   /** Elevation noise, or growth by neighbour weights. */
   method: HexWorldMethod;
+  /** Terrain types, active types and neighbour table, used by the `neighbours` method. */
+  terrains: TerrainSetup;
   /** Also place tiles: the type's own tile, else relief and cover tiles stacked. */
   useTiles: boolean;
   autoFog: boolean;
@@ -24,6 +29,11 @@ type OnInsertCallback = (mapName: string, options: HexWorldInsertOptions) => Pro
 
 const MIN_SIZE = 4;
 const MAX_SIZE = 200;
+
+/** A deep copy, so edits in the dialog never reach the caller's setup. */
+function cloneSetup(setup: TerrainSetup): TerrainSetup {
+  return resolveTerrainSetup(structuredClone(setup));
+}
 
 function randomSeed(): number {
   return Math.floor(Math.random() * 1_000_000);
@@ -40,14 +50,17 @@ class InsertHexWorldModal extends Modal {
     seaLevel: 0.4,
     surroundWithSea: true,
     method: 'noise',
+    terrains: defaultTerrainSetup(),
     useTiles: false,
     autoFog: true,
     revealRadius: 1,
   };
 
-  constructor(app: App, onInsert: OnInsertCallback) {
+  /** `savedTerrains`: the terrain setup last used, from the plugin settings. */
+  constructor(app: App, onInsert: OnInsertCallback, savedTerrains?: unknown) {
     super(app);
     this.onInsert = onInsert;
+    this.options.terrains = resolveTerrainSetup(savedTerrains);
   }
 
   override onOpen(): void {
@@ -96,7 +109,7 @@ class InsertHexWorldModal extends Modal {
 
     new Setting(contentEl)
       .setName('Method')
-      .setDesc('Noise draws continents from elevation and moisture. Neighbour rules grow the world hex by hex from the centre, each hex taking a terrain its neighbours favour.')
+      .setDesc('Noise draws continents from elevation and moisture. Neighbour rules grow the world hex by hex from the centre, using the terrain types below.')
       .addDropdown(dropdown => dropdown
         .addOption('noise', 'Noise')
         .addOption('neighbours', 'Neighbour rules')
@@ -106,7 +119,8 @@ class InsertHexWorldModal extends Modal {
           this.onOpen();
         }));
 
-    if (this.options.method === 'noise') new Setting(contentEl)
+    if (this.options.method === 'neighbours') this.renderTerrainList(contentEl);
+    else new Setting(contentEl)
       .setName('Water')
       .setDesc('Share of the map covered by sea and coast.')
       .addSlider(slider => slider
@@ -156,9 +170,96 @@ class InsertHexWorldModal extends Modal {
       .addButton(btn => btn.setButtonText('Generate').setCta().onClick(() => { void this.generate(); }));
   }
 
+  /**
+   * The active terrain types, each with Edit and Remove, and a button adding
+   * a type: an inactive one from the catalogue, or a new custom type.
+   * Removing a type only deactivates it (its row and column are kept).
+   */
+  private renderTerrainList(contentEl: HTMLElement): void {
+    new Setting(contentEl)
+      .setName('Terrain types')
+      .setDesc('The terrains the world is grown from. Edit a terrain to set the chance of each terrain next to it.')
+      .setHeading()
+      .addExtraButton(btn => btn.setIcon('rotate-ccw').setTooltip('Reset to defaults').onClick(() => {
+        this.options.terrains = defaultTerrainSetup();
+        this.onOpen();
+      }));
+
+    const setup = this.options.terrains;
+    const typeOf = (id: string): TerrainType | undefined => setup.types.find(t => t.id === id);
+    const listEl = contentEl.createDiv({ cls: 'windrose-hex-terrain-list' });
+    for (const id of setup.active) {
+      const type = typeOf(id);
+      if (type === undefined) continue;
+      const row = new Setting(listEl)
+        .setName(type.label)
+        .setDesc(`${RELIEF_LABELS[type.relief]}, ${COVER_LABELS[type.cover].toLowerCase()}${type.tile !== undefined ? ` · tile ${type.tile}` : ''}`)
+        .addExtraButton(btn => btn.setIcon('pencil').setTooltip('Edit').onClick(() => this.editType(type.id)))
+        .addExtraButton(btn => btn.setIcon('x').setTooltip('Remove').setDisabled(setup.active.length <= 1).onClick(() => {
+          setup.active = setup.active.filter(a => a !== type.id);
+          this.onOpen();
+        }));
+      const swatch = createSpan({ cls: 'windrose-hex-terrain-swatch' });
+      swatch.setCssProps({ '--swatch': type.color });
+      row.nameEl.prepend(swatch);
+    }
+
+    new Setting(listEl).addButton(btn => btn.setIcon('plus').setTooltip('Add terrain type').onClick((evt: MouseEvent) => {
+      const menu = new Menu();
+      for (const t of setup.types.filter(x => !setup.active.includes(x.id))) {
+        menu.addItem(item => item.setTitle(t.label).onClick(() => {
+          setup.active = [...setup.active, t.id];
+          this.onOpen();
+        }));
+      }
+      if (setup.types.length > setup.active.length) menu.addSeparator();
+      menu.addItem(item => item.setTitle('New terrain type…').setIcon('plus').onClick(() => this.newType()));
+      menu.showAtMouseEvent(evt);
+    }));
+  }
+
+  /** Opens the edit dialog for an active type; custom types can be deleted there. */
+  private editType(id: string): void {
+    const setup = this.options.terrains;
+    const type = setup.types.find(t => t.id === id);
+    if (type === undefined) return;
+    const builtIn = DEFAULT_TERRAIN_TYPES.some(t => t.id === id);
+    new TerrainTypeModal(this.app, {
+      type,
+      row: setup.weights[id] ?? {},
+      columns: setup.active.map(a => ({ id: a, label: setup.types.find(t => t.id === a)?.label ?? a })),
+      onSave: ({ type: edited, row }) => {
+        setup.types = setup.types.map(t => (t.id === id ? edited : t));
+        setup.weights[id] = { ...setup.weights[id], ...row };
+        this.onOpen();
+      },
+      onDelete: builtIn ? undefined : () => {
+        setup.types = setup.types.filter(t => t.id !== id);
+        setup.active = setup.active.filter(a => a !== id);
+        delete setup.weights[id];
+        for (const r of Object.values(setup.weights)) delete r[id];
+        this.onOpen();
+      },
+    }).open();
+  }
+
+  /**
+   * Adds a custom type, active, and opens its edit dialog. Its row and its
+   * column in the other rows take the defaults its relief and cover give.
+   */
+  private newType(): void {
+    const setup = this.options.terrains;
+    let n = 1;
+    while (setup.types.some(t => t.id === `custom-${n}`)) n++;
+    const type: TerrainType = { id: `custom-${n}`, label: `Terrain ${n}`, relief: 'flat', cover: 'grass', color: '#a0a0a0' };
+    this.options.terrains = resolveTerrainSetup({ ...setup, types: [...setup.types, type], active: [...setup.active, type.id] });
+    this.onOpen();
+    this.editType(type.id);
+  }
+
   private async generate(): Promise<void> {
     try {
-      await this.onInsert(this.mapName.trim() !== '' ? this.mapName.trim() : 'Hex world', { ...this.options });
+      await this.onInsert(this.mapName.trim() !== '' ? this.mapName.trim() : 'Hex world', { ...this.options, terrains: cloneSetup(this.options.terrains) });
       this.close();
     } catch (err: unknown) {
       console.error('[Windrose] Hex world generation failed:', err);
