@@ -5,6 +5,7 @@ import {
   defaultTerrainSetup,
   resolveTerrainSetup,
   scaleRowTo100,
+  terrainLabelFor,
   terrainTypesFor,
 } from "../../../src/generation/hexTerrainCatalog";
 
@@ -89,6 +90,27 @@ describe("scaleRowTo100", () => {
 
   it("keeps an all-zero row", () => {
     expect(scaleRowTo100({ a: 0, b: 0 }, ["a", "b"])).toEqual({ a: 0, b: 0 });
+  });
+});
+
+describe("terrainLabelFor", () => {
+  const forest = DEFAULT_TERRAIN_TYPES.find(t => t.id === "forest")!;
+
+  it("names the stored terrain id", () => {
+    expect(terrainLabelFor({ color: "#123456", terrain: "forest" }, undefined)).toBe(forest.label);
+  });
+
+  it("names a custom type from the saved setup", () => {
+    const saved = { types: [...DEFAULT_TERRAIN_TYPES, { id: "custom-1", label: "Ash plain", relief: "flat", cover: "none", color: "#111111" }] };
+    expect(terrainLabelFor({ color: "#000000", terrain: "custom-1" }, saved)).toBe("Ash plain");
+  });
+
+  it("falls back to the color when no id is stored", () => {
+    expect(terrainLabelFor({ color: forest.color.toUpperCase() }, undefined)).toBe(forest.label);
+  });
+
+  it("returns null for a color no type uses", () => {
+    expect(terrainLabelFor({ color: "#010203" }, undefined)).toBeNull();
   });
 });
 

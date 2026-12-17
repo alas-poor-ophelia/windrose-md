@@ -298,9 +298,9 @@ function hexDistance(a: { q: number; r: number }, b: { q: number; r: number }): 
 // MAP OUTPUT
 // =============================================================================
 
-/** Painted cells, one per hex, colored by terrain type. */
+/** Painted cells, one per hex: its terrain type's color, and the type's id. */
 function worldToCells(world: HexWorld): HexCell[] {
-  return world.hexes.map(h => ({ q: h.q, r: h.r, color: world.types[h.type].color }));
+  return world.hexes.map(h => ({ q: h.q, r: h.r, color: world.types[h.type].color, terrain: h.type }));
 }
 
 /**

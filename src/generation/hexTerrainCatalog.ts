@@ -198,8 +198,25 @@ function terrainTypesFor(saved: unknown): TerrainType[] {
   return [...all.filter(t => setup.active.includes(t.id)), ...all.filter(t => !setup.active.includes(t.id))];
 }
 
+/**
+ * The terrain type of a hex: its stored type id, else the type whose color
+ * it is painted in (a hex with no stored type). Active types win a color
+ * tie. Null when nothing matches.
+ */
+function terrainTypeFor(cell: { color: string; terrain?: string }, saved: unknown): TerrainType | null {
+  const types = terrainTypesFor(saved);
+  if (cell.terrain != null) return types.find(t => t.id === cell.terrain) ?? null;
+  const color = cell.color.toLowerCase();
+  return types.find(t => t.color.toLowerCase() === color) ?? null;
+}
+
+/** Name of a hex's terrain (see terrainTypeFor); an unknown stored id shows as is. */
+function terrainLabelFor(cell: { color: string; terrain?: string }, saved: unknown): string | null {
+  return terrainTypeFor(cell, saved)?.label ?? cell.terrain ?? null;
+}
+
 export {
   RELIEFS, COVERS, DEFAULT_TERRAIN_TYPES, DEFAULT_ACTIVE,
-  resolveTerrainSetup, defaultTerrainSetup, terrainTypesFor, scaleRowTo100,
+  resolveTerrainSetup, defaultTerrainSetup, terrainTypesFor, scaleRowTo100, terrainLabelFor,
 };
 export type { Relief, Cover, TerrainType, TerrainSetup };

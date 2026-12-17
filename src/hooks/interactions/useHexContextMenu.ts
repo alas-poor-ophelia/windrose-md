@@ -14,6 +14,10 @@ import { calculateFitZoom } from '../../geometry/core/hexMeasurements';
 import { hexCellLabel } from '../../geometry/core/offsetCoordinates';
 import type { HexContextMenuDetail } from '../../core/windroseEvents';
 import { isForeignInstanceEvent } from '../../core/windroseEvents';
+import { getActiveLayer } from '../../persistence/layerAccessor';
+import { isHexCell } from '../../geometry/core/cellAccessor';
+import { getSettings } from '../../core/settingsAccessor';
+import { terrainLabelFor } from '../../generation/hexTerrainCatalog';
 
 interface UseHexContextMenuOptions {
   app: App;
@@ -93,9 +97,12 @@ function useHexContextMenu({
         reg.hexes.some((h: { x: number; y: number }) => h.x === q && h.y === r)
       );
 
+      const cell = getActiveLayer(mapData).cells.filter(isHexCell).find(c => c.q === q && c.r === r);
+      const terrain = cell ? terrainLabelFor(cell, getSettings().hexWorldTerrains) : null;
+
       // A detail-levels map has no sub-maps (depth is the ladder), so a plain
       // hex has no menu: say why instead of showing nothing.
-      if (mapData.lod !== undefined && !hasSubHex && !region) {
+      if (mapData.lod !== undefined && !hasSubHex && !region && terrain == null) {
         new Notice('This map uses detail levels, so you cannot add sub-maps to it. Zoom in to add finer detail.');
         return;
       }
@@ -103,6 +110,15 @@ function useHexContextMenu({
       const hexName = hexCellLabel(q, r, mapData.orientation ?? DEFAULTS.hexOrientation, mapData.settings?.coordinateDisplayMode, mapData.hexBounds?.maxRing);
 
       const menu = new Menu();
+
+      if (terrain != null) {
+        menu.addItem((item: MenuItem) => {
+          item.setTitle(`Terrain: ${terrain}`);
+          item.setIcon('lucide-mountain');
+          item.setDisabled(true);
+        });
+        menu.addSeparator();
+      }
 
       // Entering existing sub-hexes always works; creating new ones is
       // gated behind the subMaps feature. A map carrying `lod` never dives:

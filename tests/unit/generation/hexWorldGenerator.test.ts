@@ -62,6 +62,7 @@ describe("map output", () => {
     const cells = worldToCells(world);
     expect(cells).toHaveLength(world.hexes.length);
     expect(cells.every(c => /^#[0-9a-f]{6}$/.test(c.color))).toBe(true);
+    expect(cells.every((c, i) => c.terrain === world.hexes[i].type)).toBe(true);
   });
 
   it("fogs everything beyond the reveal radius, in offset coordinates", () => {
