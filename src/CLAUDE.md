@@ -186,7 +186,7 @@ src/
 │   ├── helpers/           # Settings utilities
 │   ├── modals/            # Settings modals
 │   └── tabs/settingsTabContext.ts   # Structural tab type for definition builders
-└── generation/            # Random map generation (dungeonGenerator.ts, objectPlacer.ts, dungeonStyleColors.ts; all TypeScript, golden-hash test in tests/unit/generation)
+└── generation/            # Random map generation (dungeonGenerator.ts, objectPlacer.ts, dungeonStyleColors.ts; all TypeScript, golden-hash test in tests/unit/generation; hexTerrainCatalog.ts: hex world terrain types (relief, cover, color), active list and neighbour table, validated by resolveTerrainSetup)
 ```
 
 Non-source files live outside `src/`: `CHANGELOG.md` (read by the release workflow) at the repo root, and the sample map-block template and object set under `examples/`.
