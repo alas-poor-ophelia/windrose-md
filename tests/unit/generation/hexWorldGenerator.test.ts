@@ -4,10 +4,11 @@ import {
   worldToCells,
   worldToFoggedCells,
   worldToTiles,
+  withHexTerrain,
   hexDistance,
 } from "../../../src/generation/hexWorldGenerator";
 import { axialToOffset } from "../../../src/geometry/core/offsetCoordinates";
-import { defaultTerrainSetup } from "../../../src/generation/hexTerrainCatalog";
+import { DEFAULT_TERRAIN_TYPES, defaultTerrainSetup } from "../../../src/generation/hexTerrainCatalog";
 import type { TerrainSetup } from "../../../src/generation/hexTerrainCatalog";
 
 const opts = { cols: 30, rows: 20, orientation: "flat" as const, seed: 7 };
@@ -169,5 +170,31 @@ describe("neighbour rules method", () => {
     const terrains = defaultTerrainSetup();
     terrains.active = [];
     expect(() => generateHexWorld({ ...base, terrains })).toThrow(/active/);
+  });
+});
+
+describe("withHexTerrain", () => {
+  const forest = DEFAULT_TERRAIN_TYPES.find(t => t.id === "forest")!;
+  const cells = [{ q: 0, r: 0, color: "#000000", opacity: 0.5, terrain: "desert" }, { q: 1, r: 0, color: "#111111" }];
+  const layerTiles = [
+    { col: 0, row: 0, tilesetId: "ts", tileId: "dunes" },
+    { col: 0, row: 0, tilesetId: "ts", tileId: "cactus", depth: "structure" as const },
+    { col: 0, row: 0, tilesetId: "ts", tileId: "tower", depth: "props" as const },
+    { col: 0, row: 0, tilesetId: "ts", tileId: "deep", homeLevel: 1 },
+    { col: 1, row: 0, tilesetId: "ts", tileId: "grass" },
+  ];
+  const next = withHexTerrain(cells, layerTiles, 0, 0, forest, [{ col: 0, row: 0, tilesetId: "ts", tileId: "trees" }]);
+
+  it("gives the hex the type's id and color, keeping its other fields", () => {
+    expect(next.cells.find(c => c.q === 0)).toEqual({ q: 0, r: 0, color: forest.color, opacity: 0.5, terrain: "forest" });
+    expect(next.cells.find(c => c.q === 1)).toEqual(cells[1]);
+  });
+
+  it("replaces that hex's ground and structure tiles, keeping props, deeper rungs and other hexes", () => {
+    expect(next.tiles.map(t => t.tileId).sort()).toEqual(["deep", "grass", "tower", "trees"]);
+  });
+
+  it("adds a cell on a blank hex", () => {
+    expect(withHexTerrain([], [], 2, 3, forest, []).cells).toEqual([{ q: 2, r: 3, color: forest.color, terrain: "forest" }]);
   });
 });

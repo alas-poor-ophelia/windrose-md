@@ -14,10 +14,13 @@ import { calculateFitZoom } from '../../geometry/core/hexMeasurements';
 import { hexCellLabel } from '../../geometry/core/offsetCoordinates';
 import type { HexContextMenuDetail } from '../../core/windroseEvents';
 import { isForeignInstanceEvent } from '../../core/windroseEvents';
-import { getActiveLayer } from '../../persistence/layerAccessor';
+import { getActiveLayer, updateActiveLayer } from '../../persistence/layerAccessor';
 import { isHexCell } from '../../geometry/core/cellAccessor';
 import { getSettings } from '../../core/settingsAccessor';
-import { terrainLabelFor } from '../../generation/hexTerrainCatalog';
+import { terrainLabelFor, terrainTypesFor } from '../../generation/hexTerrainCatalog';
+import { terrainTiles, withHexTerrain } from '../../generation/hexWorldGenerator';
+import { buildTileTagLookup } from '../../generation/tileTagLookup';
+import { TerrainPickerModal } from '../../components/modals/TerrainPickerModal';
 
 interface UseHexContextMenuOptions {
   app: App;
@@ -97,12 +100,15 @@ function useHexContextMenu({
         reg.hexes.some((h: { x: number; y: number }) => h.x === q && h.y === r)
       );
 
-      const cell = getActiveLayer(mapData).cells.filter(isHexCell).find(c => c.q === q && c.r === r);
+      const layerCells = getActiveLayer(mapData).cells.filter(isHexCell);
+      const cell = layerCells.find(c => c.q === q && c.r === r);
       const terrain = cell ? terrainLabelFor(cell, getSettings().hexWorldTerrains) : null;
+      // Offered on generated maps only: some hex there carries a terrain.
+      const hasTerrains = terrain != null || layerCells.some(c => c.terrain != null);
 
       // A detail-levels map has no sub-maps (depth is the ladder), so a plain
       // hex has no menu: say why instead of showing nothing.
-      if (mapData.lod !== undefined && !hasSubHex && !region && terrain == null) {
+      if (mapData.lod !== undefined && !hasSubHex && !region && !hasTerrains) {
         new Notice('This map uses detail levels, so you cannot add sub-maps to it. Zoom in to add finer detail.');
         return;
       }
@@ -111,11 +117,24 @@ function useHexContextMenu({
 
       const menu = new Menu();
 
-      if (terrain != null) {
+      if (hasTerrains) {
         menu.addItem((item: MenuItem) => {
-          item.setTitle(`Terrain: ${terrain}`);
+          item.setTitle(terrain != null ? `Terrain: ${terrain}` : 'Set terrain…');
           item.setIcon('lucide-mountain');
-          item.setDisabled(true);
+          item.onClick(() => {
+            new TerrainPickerModal(app, terrainTypesFor(getSettings().hexWorldTerrains), (type) => {
+              void (async () => {
+                // A colors-only map stays colors-only.
+                const hasTiles = (getActiveLayer(liveRef.current.mapData ?? mapData).tiles ?? []).length > 0;
+                const tiles = hasTiles ? terrainTiles(type, q, r, await buildTileTagLookup(app, getSettings())) : [];
+                updateMapData(prev => {
+                  const layer = getActiveLayer(prev);
+                  const next = withHexTerrain(layer.cells.filter(isHexCell), layer.tiles ?? [], q, r, type, tiles);
+                  return updateActiveLayer(prev, { cells: next.cells, tiles: next.tiles });
+                });
+              })();
+            }).open();
+          });
         });
         menu.addSeparator();
       }

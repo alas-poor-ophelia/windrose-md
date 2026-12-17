@@ -357,5 +357,24 @@ function terrainTiles(type: TerrainType, q: number, r: number, tilesFor: (tag: s
   return tiles;
 }
 
-export { generateHexWorld, worldToCells, worldToFoggedCells, worldToTiles, hexDistance };
+/**
+ * The layer's cells and tiles with hex (q, r) set to `type`: the cell takes
+ * its id and color, and the snapped ground and structure tiles there are
+ * replaced by `tiles` (props, decoration, overlay, freeform and deeper-rung
+ * tiles stay).
+ */
+function withHexTerrain(
+  cells: readonly HexCell[], layerTiles: readonly TileAssignment[], q: number, r: number,
+  type: TerrainType, tiles: readonly TileAssignment[],
+): { cells: HexCell[]; tiles: TileAssignment[] } {
+  const cell: HexCell = { ...cells.find(c => c.q === q && c.r === r), q, r, color: type.color, terrain: type.id };
+  const isTerrainTile = (t: TileAssignment): boolean => t.col === q && t.row === r && (t.homeLevel ?? 0) === 0
+    && t.freeform !== true && t.placement !== 'overlay' && (t.depth ?? 'ground') !== 'props' && t.depth !== 'decoration';
+  return {
+    cells: [...cells.filter(c => c.q !== q || c.r !== r), cell],
+    tiles: [...layerTiles.filter(t => !isTerrainTile(t)), ...tiles],
+  };
+}
+
+export { generateHexWorld, worldToCells, worldToFoggedCells, worldToTiles, terrainTiles, withHexTerrain, hexDistance };
 export type { HexWorldMethod, TileChoice };
