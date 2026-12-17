@@ -41,6 +41,7 @@ import type { GeometryLadder } from '../core/createGeometryLadder';
 import { recordFrame, recordRebuild, recordPhase } from './ladderTelemetry';
 import { canvasIdOf } from './surfaceBudget';
 import { isLadderDeveloperMode } from '../../core/lodFlags';
+import { isFeatureEnabled } from '../../core/featureFlags';
 import { getFontCss } from '../../text/fontOptions';
 import { calculateViewportOffset, applyNorthRotation } from '../core/viewportMath';
 import { renderSubHexBackdrop } from './subHexBackdropRenderer';
@@ -314,7 +315,8 @@ const renderCanvas: RenderCanvas = (canvas, fogCanvas, mapData, geometry, select
   // FOG OF WAR RENDERING
   // =========================================================================
 
-  const fow = activeLayer.fogOfWar;
+  // Fog feature off: stored fog stays in the data, it is just not drawn.
+  const fow = isFeatureEnabled('fogOfWar') ? activeLayer.fogOfWar : undefined;
   const effectiveSettings = getEffectiveSettings(mapData.settings);
   const fowBlurEnabled = effectiveSettings.fogOfWarBlurEnabled ?? false;
 

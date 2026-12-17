@@ -28,6 +28,7 @@ import { createContext } from 'preact';
 import { useContext } from 'preact/hooks';
 import { offsetToAxial } from '../geometry/core/offsetCoordinates';
 import { isHexCell } from '../geometry/core/cellAccessor';
+import { isFeatureEnabled } from '../core/featureFlags';
 
 /** A region counts as revealed while at least this share of its cells is out of the fog (the badge rule) */
 const WEATHER_MIN_REVEALED = 0.5;
@@ -72,7 +73,7 @@ function foggedAreaKeys(
   mapType: 'grid' | 'hex',
   orientation: HexOrientation
 ): Set<string> | null {
-  if (fogOfWar?.enabled !== true || fogOfWar.foggedCells.length === 0) return null;
+  if (fogOfWar?.enabled !== true || fogOfWar.foggedCells.length === 0 || !isFeatureEnabled('fogOfWar')) return null;
   const cells = fogOfWar.foggedCells;
   const variant = mapType === 'hex' ? `hex|${orientation}` : 'grid';
   let byVariant = keyCache.get(cells);

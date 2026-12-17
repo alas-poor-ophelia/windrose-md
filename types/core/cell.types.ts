@@ -74,6 +74,8 @@ export interface HexCell {
   r: number;
   color: string;
   opacity?: number;
+  /** Terrain type id (hex world generator, or set from the hex menu); kept on repaint. */
+  terrain?: string;
 }
 
 // ===========================================

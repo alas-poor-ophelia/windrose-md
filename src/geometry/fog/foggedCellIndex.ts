@@ -11,6 +11,7 @@
  */
 
 import type { FoggedCell, MapLayer } from '#types/core/map.types';
+import { isFeatureEnabled } from '../../core/featureFlags';
 
 type FoggedCellList = readonly FoggedCell[];
 
@@ -33,11 +34,13 @@ function getFoggedCellSet(foggedCells: FoggedCellList): Set<string> {
 
 /**
  * Same contract as layerAccessor.isCellFogged (false when fog is absent or
- * disabled), answered from the cached Set instead of a linear scan.
+ * disabled), answered from the cached Set instead of a linear scan. Also false
+ * while the fog feature is off, matching the renderer: nothing hides under fog
+ * that is not drawn.
  */
 function isCellFoggedIndexed(layer: MapLayer, col: number, row: number): boolean {
   const fow = layer.fogOfWar;
-  if (!fow || !fow.enabled) return false;
+  if (!fow || !fow.enabled || !isFeatureEnabled('fogOfWar')) return false;
   return getFoggedCellSet(fow.foggedCells).has(cellKey(col, row));
 }
 

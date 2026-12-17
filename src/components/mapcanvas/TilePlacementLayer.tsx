@@ -253,7 +253,7 @@ const TilePlacementLayer = ({
       };
 
       // Mark every covered cell painted (stops a drag re-placing the same prop)
-      // and remove any same-rung, same-tier tile whose footprint overlaps this one.
+      // and remove any same-rung, same-placement, same-depth tile whose footprint overlaps this one.
       for (const c of cellsCoveredByAssignment(newTile)) {
         paintedInStrokeRef.current.add(`${c.col},${c.row}`);
       }
@@ -377,7 +377,7 @@ const TilePlacementLayer = ({
 
     const fillKeys = new Set(fillCells.map(c => `${c.col},${c.row}`));
 
-    const newTiles = withFillRegionCleared(currentTiles, fillKeys, 'fill', level);
+    const newTiles = withFillRegionCleared(currentTiles, fillKeys, 'fill', level, tileDepth);
 
     for (const cell of fillCells) {
       newTiles.push({

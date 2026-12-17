@@ -168,6 +168,16 @@ describe('findTileHitInLayers', () => {
     expect(hit?.index).toBe(1);
   });
 
+  it('prefers the higher depth tier within the same layer, as drawn', () => {
+    const tiles = [
+      tile({ col: 1, row: 1, tileId: 'forest', depth: 'structure' }),
+      tile({ col: 1, row: 1, tileId: 'mountain' }),
+      tile({ col: 1, row: 1, tileId: 'scatter', placement: 'overlay' }),
+    ];
+    const hit = findTileHitInLayers([layer({ id: 'ground', tiles })], 1, 1);
+    expect(hit?.layer.tiles?.[hit.index].tileId).toBe('forest');
+  });
+
   it('is footprint-aware for multi-cell props on other strata', () => {
     const layers = [
       layer({ id: 'ground', order: 0, tiles: [] }),

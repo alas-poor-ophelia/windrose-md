@@ -29,7 +29,7 @@ import type { TileAssignment } from '#types/tiles/tile.types';
 import type { TravelTerrain } from '#types/settings/travelPack.types';
 import type { TileLayerHit } from '../assets/tileFootprint';
 
-import { findTileHitInLayers, cellsCoveredByAssignment } from '../assets/tileFootprint';
+import { findTileHitInLayers, cellsCoveredByAssignment, tileHitRank } from '../assets/tileFootprint';
 import { buildCellMap, cellKey } from '../geometry/core/cellAccessor';
 import { colorsMatch } from '../drawing/colorOperations';
 
@@ -74,12 +74,12 @@ interface LayerCellMaps {
 
 /**
  * Per-cell tile-hit index for one layer, matching `findTileHitInLayers`'s
- * within-layer semantics: an `overlay`-placed tile covering the cell wins
- * over a `fill` one regardless of placement order, and within either group
- * the earliest-placed (lowest array index) tile wins — `findIndex`, not
- * last-placed. A tile's covered cells come from `cellsCoveredByAssignment`
- * (rotation-aware, multi-cell for snapped tiles) or, for a freeform stamp,
- * its single drop cell — the same coverage `tileHitsCell` tests.
+ * within-layer semantics: the tile with the highest `tileHitRank` (depth
+ * tier, then overlay over fill) covering the cell wins, the earliest-placed
+ * (lowest array index) on a tie. A tile's covered cells come from
+ * `cellsCoveredByAssignment` (rotation-aware, multi-cell for snapped tiles)
+ * or, for a freeform stamp, its single drop cell — the same coverage
+ * `tileHitsCell` tests.
  */
 function buildTileHitIndexForLayer(
   layer: MapLayer,
@@ -89,23 +89,21 @@ function buildTileHitIndexForLayer(
   const tiles = layer.tiles;
   if (tiles == null || tiles.length === 0) return result;
 
-  const overlaySeen = new Set<CellKey>();
+  const rankAt = new Map<CellKey, number>();
   for (let i = 0; i < tiles.length; i++) {
     const t = tiles[i];
     // Routes run on the root rung: a tile homed deeper shares index space but
     // covers a different place, so it never counts for a root cell.
     if ((t.homeLevel ?? 0) !== 0) continue;
+    const rank = tileHitRank(t);
     const cells = t.freeform === true
       ? [{ col: t.col, row: t.row }]
       : cellsCoveredByAssignment(t);
     for (const c of cells) {
       const key = cellKey({ x: c.col, y: c.row }, geometry);
-      if (t.placement === 'overlay') {
-        if (!overlaySeen.has(key)) {
-          overlaySeen.add(key);
-          result.set(key, { layer, index: i });
-        }
-      } else if (!overlaySeen.has(key) && !result.has(key)) {
+      const seen = rankAt.get(key);
+      if (seen === undefined || rank > seen) {
+        rankAt.set(key, rank);
         result.set(key, { layer, index: i });
       }
     }

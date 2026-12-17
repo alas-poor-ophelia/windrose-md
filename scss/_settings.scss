@@ -535,6 +535,56 @@
 }
 
 /* ===========================================
+ * Insert Hex World Modal: terrain types and their neighbour rows
+ * =========================================== */
+.windrose-hex-terrain-swatch {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: var(--size-4-2);
+  vertical-align: -0.1em;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background-color: var(--swatch);
+}
+
+.windrose-hex-neighbour-row {
+  border-collapse: collapse;
+  margin-bottom: var(--size-4-3);
+
+  th {
+    padding: 2px var(--size-4-3) 2px 0;
+    font-weight: var(--font-normal);
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 1px 2px;
+  }
+}
+
+.windrose-hex-neighbour-total {
+  th {
+    font-weight: var(--font-semibold);
+  }
+
+  td.is-off {
+    color: var(--text-warning);
+  }
+
+  .clickable-icon {
+    display: inline-flex;
+    vertical-align: middle;
+  }
+}
+
+.windrose-hex-neighbour-input {
+  width: 5em;
+  text-align: right;
+}
+
+/* ===========================================
  * Insert Dungeon Modal
  * =========================================== */
 .windrose-insert-dungeon-modal {

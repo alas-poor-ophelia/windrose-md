@@ -112,6 +112,17 @@ export function tileHitsCell(t: TileAssignment, col: number, row: number, level?
     : assignmentCoversCell(t, col, row);
 }
 
+const DEPTH_RANK: Readonly<Record<string, number>> = { ground: 0, structure: 1, props: 2, decoration: 3 };
+
+/**
+ * Draw-order rank of a tile within its layer, matching tileRenderer: depth
+ * tiers bottom to top, and inside a tier `overlay` above `fill`. The highest
+ * rank covering a cell is the one the user sees.
+ */
+export function tileHitRank(t: TileAssignment): number {
+  return (DEPTH_RANK[t.depth ?? 'ground'] ?? 0) * 2 + (t.placement === 'overlay' ? 1 : 0);
+}
+
 /**
  * Topmost tile hit at (col, row) across a stack of layers. `level` restricts
  * the hit to tiles homed on that ladder rung (rung cells share index space);
@@ -119,7 +130,7 @@ export function tileHitsCell(t: TileAssignment, col: number, row: number, level?
 *
  * `layers` must be in ASCENDING draw order (as returned by
  * `getActiveBoardLayers`); the scan runs in reverse so the TOP stratum wins,
- * and within a layer an `overlay` tile wins over a `fill` tile. Layers are
+ * and within a layer the highest `tileHitRank` wins (earliest placed on a tie). Layers are
  * taken as given — visibility filtering belongs to the caller, which knows
  * whether the active layer should be searched even when hidden.
  */
@@ -134,11 +145,12 @@ export function findTileHitInLayers(
     const tiles = layer.tiles;
     if (tiles == null || tiles.length === 0) continue;
 
-    const overlayIdx = tiles.findIndex(t => tileHitsCell(t, col, row, level) && t.placement === 'overlay');
-    if (overlayIdx >= 0) return { layer, index: overlayIdx };
-
-    const baseIdx = tiles.findIndex(t => tileHitsCell(t, col, row, level));
-    if (baseIdx >= 0) return { layer, index: baseIdx };
+    let best = -1;
+    for (let j = 0; j < tiles.length; j++) {
+      if (!tileHitsCell(tiles[j], col, row, level)) continue;
+      if (best < 0 || tileHitRank(tiles[j]) > tileHitRank(tiles[best])) best = j;
+    }
+    if (best >= 0) return { layer, index: best };
   }
   return null;
 }

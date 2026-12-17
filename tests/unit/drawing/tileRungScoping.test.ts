@@ -63,6 +63,21 @@ describe("withTilePlaced", () => {
     const base = tile(2, 2, { homeLevel: 1 });
     expect(withTilePlaced([overlay], base, "fill")).toEqual([overlay, base]);
   });
+
+  it("stacks a structure tile over the ground tile of the same cell", () => {
+    const mountain = tile(3, 3, { tileId: "mountain" });
+    const forest = tile(3, 3, { tileId: "forest", depth: "structure" });
+    expect(withTilePlaced([mountain], forest, "fill")).toEqual([mountain, forest]);
+  });
+
+  it("replaces a tile on the same depth tier, explicit or defaulted", () => {
+    const oldForest = tile(3, 3, { tileId: "old", depth: "structure" });
+    const newForest = tile(3, 3, { tileId: "new", depth: "structure" });
+    const oldGround = tile(4, 4, { tileId: "old", depth: "ground" });
+    const newGround = tile(4, 4, { tileId: "new" });
+    expect(withTilePlaced([oldForest], newForest, "fill")).toEqual([newForest]);
+    expect(withTilePlaced([oldGround], newGround, "fill")).toEqual([newGround]);
+  });
 });
 
 describe("withTilesErasedAt", () => {
@@ -93,6 +108,14 @@ describe("withFillRegionCleared / fill on a rung", () => {
     const root = tile(1, 1);
     const deep = tile(1, 1, { homeLevel: 1 });
     expect(withFillRegionCleared([root, deep], new Set(["1,1"]), "fill", 1)).toEqual([root]);
+  });
+
+  it("clears only the fill's depth tier in the region", () => {
+    const ground = tile(1, 1);
+    const structure = tile(1, 1, { depth: "structure" });
+    const keys = new Set(["1,1"]);
+    expect(withFillRegionCleared([ground, structure], keys, "fill", 0, "structure")).toEqual([ground]);
+    expect(withFillRegionCleared([ground, structure], keys, "fill", 0)).toEqual([structure]);
   });
 
   it("tiles on another rung do not bound a fill at this rung", () => {

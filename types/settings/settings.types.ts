@@ -83,6 +83,7 @@ export type WindroseFeature =
   | 'subMaps'
   | 'fogOfWar'
   | 'dungeonGenerator'
+  | 'hexWorldGenerator'
   | 'tiles'
   | 'walls'
   | 'notePins'
@@ -114,6 +115,14 @@ export interface PluginSettings {
   
   // Hex orientation
   hexOrientation: HexOrientation;
+
+  /**
+   * Terrain setup of the hex world generator (types, active types, neighbour
+   * table), saved by its dialog; absent = defaults. Also names hex terrains in
+   * the hex menu. Validated on read by resolveTerrainSetup
+   * (src/generation/hexTerrainCatalog.ts).
+   */
+  hexWorldTerrains?: unknown;
   
   // Grid appearance
   gridLineColor: HexColor;

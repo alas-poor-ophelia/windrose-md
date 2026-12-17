@@ -14,7 +14,7 @@ WindroseSettingsTab.ts        # PluginSettingTab subclass: getSettingDefinitions
 ├── tabs/settingsTabContext.ts  # Structural plugin/tab types for definition builders
 ├── helpers/                  # FolderSuggest, colorHelpers, folderDetection, objectHelpers, objectSetHelpers, rpgAwesomeHelpers
 ├── modals/                   # Native Obsidian Modal classes (Add tiles, Object/Category/Color edit, Travel pack edit,
-│                             #   Import/Export, Object set import/export/rename, Insert dungeon, Confirm, Prompt)
+│                             #   Import/Export, Object set import/export/rename, Insert dungeon, Insert hex world + its Terrain type editor, Confirm, Prompt)
 ├── DeeplinkHover.ts          # Hover preview wiring for deep links
 └── DungeonEssenceVisualizer.ts # Dungeon preview animation used by InsertDungeonModal
 ```
