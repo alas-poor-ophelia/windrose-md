@@ -60,6 +60,17 @@ describe("resolveTerrainSetup", () => {
     expect(setup.active).toEqual(["a", "c"]);
   });
 
+  it("keeps a saved tile name, trimmed, and drops an empty one", () => {
+    const setup = resolveTerrainSetup({
+      types: [
+        { id: "a", label: "A", relief: "flat", cover: "grass", color: "#111111", tile: " grassland " },
+        { id: "b", label: "B", relief: "flat", cover: "grass", color: "#111111", tile: "  " },
+      ],
+    });
+    expect(setup.types[0].tile).toBe("grassland");
+    expect(setup.types[1]).not.toHaveProperty("tile");
+  });
+
   it("keeps saved weights that are numbers >= 0, defaults the rest", () => {
     const defaults = defaultTerrainSetup();
     const setup = resolveTerrainSetup({ weights: { ocean: { ocean: 5, shallows: -1, grassland: "x" } } });

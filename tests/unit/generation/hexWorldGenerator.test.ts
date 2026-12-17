@@ -3,6 +3,7 @@ import {
   generateHexWorld,
   worldToCells,
   worldToFoggedCells,
+  worldToTiles,
   hexDistance,
 } from "../../../src/generation/hexWorldGenerator";
 import { axialToOffset } from "../../../src/geometry/core/offsetCoordinates";
@@ -71,6 +72,54 @@ describe("map output", () => {
     expect(fogged).toHaveLength(world.hexes.length - near.length);
     const startOffset = axialToOffset(world.start.q, world.start.r, "flat");
     expect(fogged).not.toContainEqual(startOffset);
+  });
+});
+
+describe("worldToTiles", () => {
+  const world = generateHexWorld(opts);
+  const library: Record<string, { tilesetId: string; tileId: string }[]> = {
+    mountain: [{ tilesetId: "ts", tileId: "mtn-1" }, { tilesetId: "ts", tileId: "mtn-2" }],
+    forest: [{ tilesetId: "ts", tileId: "trees" }],
+  };
+  const tiles = worldToTiles(world, tag => library[tag] ?? [], opts.seed);
+
+  it("stacks the cover tile (structure) over the relief tile (ground) on the same hex", () => {
+    const forestedPeak = world.hexes.find(h => h.type === "forested-mountain");
+    expect(forestedPeak).toBeDefined();
+    const here = tiles.filter(t => t.col === forestedPeak!.q && t.row === forestedPeak!.r);
+    expect(here.map(t => t.depth ?? "ground").sort()).toEqual(["ground", "structure"]);
+    expect(here.find(t => t.depth === "structure")?.tileId).toBe("trees");
+  });
+
+  it("places nothing for a tag without tiles, and is deterministic", () => {
+    const grass = world.hexes.filter(h => h.type === "grassland");
+    expect(grass.length).toBeGreaterThan(0);
+    for (const h of grass) expect(tiles.some(t => t.col === h.q && t.row === h.r)).toBe(false);
+    expect(worldToTiles(world, tag => library[tag] ?? [], opts.seed)).toEqual(tiles);
+    expect(new Set(tiles.filter(t => t.depth == null).map(t => t.tileId))).toEqual(new Set(["mtn-1", "mtn-2"]));
+  });
+});
+
+describe("worldToTiles with a type's own tile", () => {
+  const world = generateHexWorld(opts);
+  const library: Record<string, { tilesetId: string; tileId: string }[]> = {
+    forestedmountains: [{ tilesetId: "icons", tileId: "forestedmountains.png" }],
+    mountain: [{ tilesetId: "ts", tileId: "mtn" }],
+    forest: [{ tilesetId: "ts", tileId: "trees" }],
+  };
+  const tiles = worldToTiles(world, tag => library[tag] ?? [], opts.seed);
+  const at = (h: { q: number; r: number }) => tiles.filter(t => t.col === h.q && t.row === h.r);
+
+  it("places the type's own tile alone, on the ground tier", () => {
+    const peak = world.hexes.find(h => h.type === "forested-mountain")!;
+    expect(world.types["forested-mountain"].tile).toBe("forestedmountains");
+    expect(at(peak)).toEqual([{ col: peak.q, row: peak.r, tilesetId: "icons", tileId: "forestedmountains.png" }]);
+  });
+
+  it("falls back to relief and cover tags when the type's tile is not found", () => {
+    const bare = world.hexes.find(h => h.type === "mountain")!;
+    expect(world.types.mountain.tile).toBe("mountains");
+    expect(at(bare).map(t => t.tileId)).toEqual(["mtn"]);
   });
 });
 

@@ -13,6 +13,7 @@
  */
 
 import type { HexOrientation } from '#types/settings/settings.types';
+import type { TileAssignment } from '#types/tiles/tile.types';
 import type { HexCell } from '#types/core/cell.types';
 import { axialToOffset, offsetToAxial } from '../geometry/core/offsetCoordinates';
 import { resolveTerrainSetup, terrainTypesFor } from './hexTerrainCatalog';
@@ -312,5 +313,49 @@ function worldToFoggedCells(world: HexWorld, orientation: HexOrientation, reveal
     .map(h => axialToOffset(h.q, h.r, orientation));
 }
 
-export { generateHexWorld, worldToCells, worldToFoggedCells, hexDistance };
-export type { HexWorldMethod };
+/** A tile a tag resolves to. */
+interface TileChoice {
+  tilesetId: string;
+  tileId: string;
+}
+
+/** Tile tag of each relief, for the ground tier. */
+const RELIEF_TAGS: Readonly<Record<Relief, string>> = {
+  water: 'water', shallows: 'coast', flat: 'plains', hills: 'hills', mountain: 'mountain',
+};
+
+/**
+ * Tiles for the world. A type naming a tile (`TerrainType.tile`) that
+ * resolves gets that one tile on the ground tier. Otherwise tiles are picked
+ * by tag: the relief's tag (`water`, `coast`, `plains`, `hills`, `mountain`)
+ * on the ground tier, and the cover's name (`forest`, `sand`, `snow`...; none
+ * for bare ground) on the structure tier over it, so the cover stacks over
+ * the relief. A name with several tiles picks one per hex (seeded); a name
+ * with none places nothing, leaving the painted color to show. Hex tiles
+ * store axial q/r in col/row.
+ */
+function worldToTiles(world: HexWorld, tilesFor: (tag: string) => readonly TileChoice[], seed: number): TileAssignment[] {
+  const rng = mulberry32(seed ^ 0x5eed);
+  return world.hexes.flatMap(h => terrainTiles(world.types[h.type], h.q, h.r, tilesFor, rng));
+}
+
+/** The tiles one hex of `type` gets (see worldToTiles). */
+function terrainTiles(type: TerrainType, q: number, r: number, tilesFor: (tag: string) => readonly TileChoice[], rng: () => number = Math.random): TileAssignment[] {
+  const pick = (tag: string): TileChoice | null => {
+    const choices = tilesFor(tag);
+    return choices.length === 0 ? null : choices[Math.floor(rng() * choices.length)];
+  };
+  const own = type.tile === undefined ? null : pick(type.tile.toLowerCase());
+  if (own != null) return [{ col: q, row: r, ...own }];
+  const tiles: TileAssignment[] = [];
+  const ground = pick(RELIEF_TAGS[type.relief]);
+  if (ground != null) tiles.push({ col: q, row: r, ...ground });
+  if (type.cover !== 'none') {
+    const cover = pick(type.cover);
+    if (cover != null) tiles.push({ col: q, row: r, ...cover, depth: 'structure' });
+  }
+  return tiles;
+}
+
+export { generateHexWorld, worldToCells, worldToFoggedCells, worldToTiles, hexDistance };
+export type { HexWorldMethod, TileChoice };

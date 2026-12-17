@@ -4,9 +4,9 @@
  * cover and a paint color, plus which types are active and the neighbour
  * table between them. Pure data and validation, no Obsidian imports.
  *
- * Relief and cover only describe a type: they give its default weights.
- * The neighbour table is between concrete types, so it can say that snow
- * likes mountains and swamps refuse hills.
+ * Relief and cover only describe a type: they pick its tiles and its
+ * default weights. The neighbour table is between concrete types, so it can
+ * say that snow likes mountains and swamps refuse hills.
  */
 
 // =============================================================================
@@ -25,6 +25,12 @@ interface TerrainType {
   relief: Relief;
   cover: Cover;
   color: string;
+  /**
+   * The tile drawn for this type: a tile tag, or a tile file name without
+   * its extension (case ignored). Absent or unmatched: the relief and cover
+   * tiles are stacked instead.
+   */
+  tile?: string;
 }
 
 /**
@@ -43,31 +49,31 @@ interface TerrainSetup {
 // DEFAULT CATALOGUE
 // =============================================================================
 
-function terrain(id: string, label: string, relief: Relief, cover: Cover, color: string): TerrainType {
-  return { id, label, relief, cover, color };
+function terrain(id: string, label: string, relief: Relief, cover: Cover, color: string, tile?: string): TerrainType {
+  return tile === undefined ? { id, label, relief, cover, color } : { id, label, relief, cover, color, tile };
 }
 
 const DEFAULT_TERRAIN_TYPES: readonly TerrainType[] = [
   terrain('ocean', 'Ocean', 'water', 'none', '#2f6db5'),
   terrain('shallows', 'Shallow water', 'shallows', 'none', '#6fa8dc'),
-  terrain('grassland', 'Grassland', 'flat', 'grass', '#a8c66c'),
-  terrain('farmland', 'Farmland', 'flat', 'farm', '#c9d77a'),
-  terrain('forest', 'Forest', 'flat', 'forest', '#3f7d3a'),
-  terrain('evergreen', 'Evergreen forest', 'flat', 'evergreen', '#2f5f46'),
-  terrain('jungle', 'Jungle', 'flat', 'jungle', '#2e8b3e'),
-  terrain('swamp', 'Swamp', 'flat', 'marsh', '#6b7f4e'),
-  terrain('desert', 'Desert', 'flat', 'sand', '#e6cf8b'),
-  terrain('glacier', 'Glacier', 'flat', 'snow', '#eef2f5'),
-  terrain('grassy-hills', 'Grassy hills', 'hills', 'grass', '#b8b46e'),
-  terrain('hills', 'Hills', 'hills', 'none', '#b39b6b'),
-  terrain('forested-hills', 'Forested hills', 'hills', 'forest', '#4f6f3a'),
-  terrain('jungle-hills', 'Jungle hills', 'hills', 'jungle', '#3d7a3a'),
-  terrain('badlands', 'Badlands', 'hills', 'sand', '#c08a5a'),
-  terrain('mountain', 'Mountains', 'mountain', 'none', '#8a8178'),
-  terrain('forested-mountain', 'Forested mountains', 'mountain', 'forest', '#4a5e48'),
-  terrain('snowy-mountain', 'Snowcapped mountains', 'mountain', 'snow', '#d8dde3'),
-  terrain('jungle-mountain', 'Jungle mountains', 'mountain', 'jungle', '#3f6b45'),
-  terrain('volcano', 'Volcano', 'mountain', 'none', '#6b3a2e'),
+  terrain('grassland', 'Grassland', 'flat', 'grass', '#a8c66c', 'grassland'),
+  terrain('farmland', 'Farmland', 'flat', 'farm', '#c9d77a', 'cultivatedfarmland'),
+  terrain('forest', 'Forest', 'flat', 'forest', '#3f7d3a', 'heavyforest'),
+  terrain('evergreen', 'Evergreen forest', 'flat', 'evergreen', '#2f5f46', 'heavyevergreen'),
+  terrain('jungle', 'Jungle', 'flat', 'jungle', '#2e8b3e', 'jungle'),
+  terrain('swamp', 'Swamp', 'flat', 'marsh', '#6b7f4e', 'swamp'),
+  terrain('desert', 'Desert', 'flat', 'sand', '#e6cf8b', 'dunes'),
+  terrain('glacier', 'Glacier', 'flat', 'snow', '#eef2f5', 'glacier'),
+  terrain('grassy-hills', 'Grassy hills', 'hills', 'grass', '#b8b46e', 'grassyhills'),
+  terrain('hills', 'Hills', 'hills', 'none', '#b39b6b', 'hills'),
+  terrain('forested-hills', 'Forested hills', 'hills', 'forest', '#4f6f3a', 'forestedhills'),
+  terrain('jungle-hills', 'Jungle hills', 'hills', 'jungle', '#3d7a3a', 'junglehills'),
+  terrain('badlands', 'Badlands', 'hills', 'sand', '#c08a5a', 'badlands'),
+  terrain('mountain', 'Mountains', 'mountain', 'none', '#8a8178', 'mountains'),
+  terrain('forested-mountain', 'Forested mountains', 'mountain', 'forest', '#4a5e48', 'forestedmountains'),
+  terrain('snowy-mountain', 'Snowcapped mountains', 'mountain', 'snow', '#d8dde3', 'snowcappedmountains'),
+  terrain('jungle-mountain', 'Jungle mountains', 'mountain', 'jungle', '#3f6b45', 'junglemountains'),
+  terrain('volcano', 'Volcano', 'mountain', 'none', '#6b3a2e', 'volcano'),
 ];
 
 const DEFAULT_ACTIVE: readonly string[] = [
@@ -128,10 +134,12 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 
 function parseType(v: unknown): TerrainType | null {
   if (!isRecord(v)) return null;
-  const { id, label, relief, cover, color } = v;
+  const { id, label, relief, cover, color, tile } = v;
   if (typeof id !== 'string' || id === '' || typeof label !== 'string' || typeof color !== 'string') return null;
   if (!(RELIEFS as readonly unknown[]).includes(relief) || !(COVERS as readonly unknown[]).includes(cover)) return null;
-  return { id, label, relief: relief as Relief, cover: cover as Cover, color };
+  const type: TerrainType = { id, label, relief: relief as Relief, cover: cover as Cover, color };
+  if (typeof tile === 'string' && tile.trim() !== '') type.tile = tile.trim();
+  return type;
 }
 
 /**
