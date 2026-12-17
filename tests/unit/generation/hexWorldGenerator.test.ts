@@ -7,6 +7,7 @@ import {
 } from "../../../src/generation/hexWorldGenerator";
 import { axialToOffset } from "../../../src/geometry/core/offsetCoordinates";
 import { defaultTerrainSetup } from "../../../src/generation/hexTerrainCatalog";
+import type { TerrainSetup } from "../../../src/generation/hexTerrainCatalog";
 
 const opts = { cols: 30, rows: 20, orientation: "flat" as const, seed: 7 };
 
@@ -70,5 +71,53 @@ describe("map output", () => {
     expect(fogged).toHaveLength(world.hexes.length - near.length);
     const startOffset = axialToOffset(world.start.q, world.start.r, "flat");
     expect(fogged).not.toContainEqual(startOffset);
+  });
+});
+
+describe("neighbour rules method", () => {
+  const base = { cols: 30, rows: 20, orientation: "flat" as const, seed: 7, method: "neighbours" as const };
+
+  /** A setup whose every row points to `id` alone. */
+  function allTo(id: string, setup: TerrainSetup = defaultTerrainSetup()): TerrainSetup {
+    for (const p of setup.types) for (const c of setup.types) setup.weights[p.id][c.id] = c.id === id ? 1 : 0;
+    return setup;
+  }
+
+  it("is deterministic and covers every offset cell once", () => {
+    const a = generateHexWorld(base);
+    expect(generateHexWorld(base)).toEqual(a);
+    expect(new Set(a.hexes.map(h => `${h.q},${h.r}`)).size).toBe(30 * 20);
+  });
+
+  it("draws only active types", () => {
+    const world = generateHexWorld(base);
+    const active = new Set(defaultTerrainSetup().active);
+    for (const h of world.hexes) expect(active).toContain(h.type);
+  });
+
+  it("never draws an inactive type, even when every row points to it", () => {
+    const terrains = allTo("hills");
+    terrains.active = terrains.active.filter(id => id !== "hills");
+    const world = generateHexWorld({ ...base, terrains });
+    expect(world.hexes.some(h => h.type === "hills")).toBe(false);
+  });
+
+  it("follows the table: a type every row points to fills the land inside the water border", () => {
+    const world = generateHexWorld({ ...base, terrains: allTo("hills") });
+    expect(new Set(world.hexes.map(h => h.type))).toEqual(new Set(["ocean", "hills"]));
+    const inland = generateHexWorld({ ...base, surroundWithSea: false, terrains: allTo("hills") });
+    expect(new Set(inland.hexes.map(h => h.type))).toEqual(new Set(["hills"]));
+  });
+
+  it("reads a row in proportion: scaling every row leaves the world unchanged", () => {
+    const tripled = defaultTerrainSetup();
+    for (const row of Object.values(tripled.weights)) for (const k of Object.keys(row)) row[k] *= 4;
+    expect(generateHexWorld({ ...base, terrains: tripled })).toEqual(generateHexWorld(base));
+  });
+
+  it("rejects a setup with no active type", () => {
+    const terrains = defaultTerrainSetup();
+    terrains.active = [];
+    expect(() => generateHexWorld({ ...base, terrains })).toThrow(/active/);
   });
 });

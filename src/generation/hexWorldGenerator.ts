@@ -5,6 +5,9 @@
  * - `noise`: elevation and moisture from fractal value noise over the hexes'
  *   world positions, temperature from latitude and elevation, classified
  *   into the built-in types (continents, mountain ranges, deserts...).
+ * - `neighbours`: the world grows hex by hex from the centre, each hex
+ *   drawing an active type from the neighbour table rows of its placed
+ *   neighbours (Worldographer style).
  *
  * No Obsidian imports: the caller saves the map.
  */
@@ -19,16 +22,20 @@ import type { Relief, TerrainSetup, TerrainType } from './hexTerrainCatalog';
 // TYPES
 // =============================================================================
 
+type HexWorldMethod = 'noise' | 'neighbours';
+
 interface HexWorldOptions {
   cols: number;
   rows: number;
   orientation: HexOrientation;
   seed: number;
-  /** Share of the map under water, 0..1. @default 0.4 */
+  /** Share of the map under water, 0..1 (noise method). @default 0.4 */
   seaLevel?: number;
   /** Keep the map edges under water so the land forms a continent. @default true */
   surroundWithSea?: boolean;
-  /** Terrain types, whose colors paint the hexes (saved form accepted). @default defaultTerrainSetup() */
+  /** Elevation noise, or growth by neighbour weights. @default 'noise' */
+  method?: HexWorldMethod;
+  /** Types, active types and neighbour table (saved form accepted). @default defaultTerrainSetup() */
   terrains?: TerrainSetup;
 }
 
@@ -158,6 +165,100 @@ function generateByNoise(cols: number, rows: number, orientation: HexOrientation
 }
 
 // =============================================================================
+// NEIGHBOUR GROWTH
+// =============================================================================
+
+const AXIAL_DIRECTIONS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]] as const;
+
+/**
+ * Grow terrain from the centre hex over the active types: the frontier is
+ * expanded in random order, each hex picking a type from the average of its
+ * placed neighbours' rows (each row scaled to 1 over the active types, so a
+ * lone neighbour's row is the exact chance). Inactive types are never drawn.
+ * A hex with no usable weight falls back to the active columns' totals.
+ * With `surround`, the border hexes take the first active water type (deep
+ * before shallow) before growth starts.
+ */
+function growByNeighbours(cols: number, rows: number, orientation: HexOrientation, rng: () => number, setup: TerrainSetup, surround: boolean): WorldHex[] {
+  const byId = new Map(setup.types.map(t => [t.id, t]));
+  const active = setup.active.filter(id => byId.has(id));
+  if (active.length === 0) throw new Error('No active terrain type');
+
+  const key = (q: number, r: number): string => `${q},${r}`;
+  const inBounds = new Set<string>();
+  for (let col = 0; col < cols; col++) {
+    for (let row = 0; row < rows; row++) {
+      const { q, r } = offsetToAxial(col, row, orientation);
+      inBounds.add(key(q, r));
+    }
+  }
+
+  // Row shares over the active types, indexed like `active`.
+  const shares = new Map<string, number[]>();
+  for (const placed of active) {
+    const row = setup.weights[placed] ?? {};
+    const values = active.map(c => row[c] ?? 0);
+    const sum = values.reduce((a, b) => a + b, 0);
+    shares.set(placed, values.map(v => (sum > 0 ? v / sum : 0)));
+  }
+  const totals = active.map((_, ci) => active.reduce((acc, p) => acc + (shares.get(p)?.[ci] ?? 0), 0));
+  const pick = (scores: readonly number[]): string => {
+    let total = scores.reduce((a, b) => a + b, 0);
+    if (total <= 0) { scores = totals; total = totals.reduce((a, b) => a + b, 0); }
+    if (total <= 0) return active[Math.floor(rng() * active.length)];
+    let roll = rng() * total;
+    for (let i = 0; i < scores.length; i++) {
+      roll -= scores[i];
+      if (roll < 0) return active[i];
+    }
+    return active[active.length - 1];
+  };
+
+  const placed = new Map<string, string>();
+  const order: Array<{ q: number; r: number }> = [];
+  const place = (q: number, r: number, id: string): void => { placed.set(key(q, r), id); order.push({ q, r }); };
+
+  const sea = active.find(id => byId.get(id)?.relief === 'water') ?? active.find(id => byId.get(id)?.relief === 'shallows');
+  if (surround && sea !== undefined) {
+    for (let col = 0; col < cols; col++) {
+      for (let row = 0; row < rows; row++) {
+        if (col === 0 || row === 0 || col === cols - 1 || row === rows - 1) {
+          const { q, r } = offsetToAxial(col, row, orientation);
+          place(q, r, sea);
+        }
+      }
+    }
+  }
+
+  const centre = offsetToAxial(Math.floor(cols / 2), Math.floor(rows / 2), orientation);
+  const frontier: Array<{ q: number; r: number }> = [];
+  const queued = new Set<string>();
+  const enqueue = (q: number, r: number): void => {
+    const k = key(q, r);
+    if (!inBounds.has(k) || placed.has(k) || queued.has(k)) return;
+    queued.add(k);
+    frontier.push({ q, r });
+  };
+  enqueue(centre.q, centre.r);
+  while (frontier.length > 0) {
+    // ponytail: random swap-remove frontier, organic blobs without a priority queue
+    const i = Math.floor(rng() * frontier.length);
+    const { q, r } = frontier[i];
+    frontier[i] = frontier[frontier.length - 1];
+    frontier.pop();
+    const scores = active.map(() => 0);
+    for (const [dq, dr] of AXIAL_DIRECTIONS) {
+      const n = placed.get(key(q + dq, r + dr));
+      const row = n === undefined ? undefined : shares.get(n);
+      if (row !== undefined) row.forEach((share, ci) => { scores[ci] += share; });
+    }
+    place(q, r, pick(scores));
+    for (const [dq, dr] of AXIAL_DIRECTIONS) enqueue(q + dq, r + dr);
+  }
+  return order.map(({ q, r }) => ({ q, r, type: placed.get(key(q, r)) ?? active[0] }));
+}
+
+// =============================================================================
 // GENERATION
 // =============================================================================
 
@@ -166,7 +267,9 @@ function generateHexWorld(options: HexWorldOptions): HexWorld {
   const surround = options.surroundWithSea ?? true;
   const setup = resolveTerrainSetup(options.terrains);
   const rng = mulberry32(options.seed);
-  const hexes = generateByNoise(cols, rows, orientation, rng, options.seaLevel ?? 0.4, surround);
+  const hexes = options.method === 'neighbours'
+    ? growByNeighbours(cols, rows, orientation, rng, setup, surround)
+    : generateByNoise(cols, rows, orientation, rng, options.seaLevel ?? 0.4, surround);
 
   // Built-ins included: the noise method names them whatever the setup holds.
   const types = Object.fromEntries(terrainTypesFor(setup).map(t => [t.id, t]));
@@ -210,3 +313,4 @@ function worldToFoggedCells(world: HexWorld, orientation: HexOrientation, reveal
 }
 
 export { generateHexWorld, worldToCells, worldToFoggedCells, hexDistance };
+export type { HexWorldMethod };
