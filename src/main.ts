@@ -8,6 +8,11 @@ import { DungeonMapTracker } from './DungeonMapTracker';
 import { AppContext } from './context/AppContext';
 import { InsertMapModal } from './components/modals/InsertMapModal';
 import { InsertDungeonModal } from './settings/modals/InsertDungeonModal';
+import { InsertHexWorldModal } from './settings/modals/InsertHexWorldModal';
+import type { HexWorldInsertOptions } from './settings/modals/InsertHexWorldModal';
+import { generateHexWorld, worldToCells, worldToFoggedCells, worldToTiles } from './generation/hexWorldGenerator';
+import { buildTileTagLookup } from './generation/tileTagLookup';
+import { DEFAULTS } from './core/dmtConstants';
 import { registerDeepLinks } from './core/deepLinkRegistration';
 import { setPlugin, clearPlugin, FALLBACK_SETTINGS } from './core/settingsAccessor';
 import { decideOnboardingState, isFeatureEnabled } from './core/featureFlags';
@@ -302,6 +307,26 @@ export default class WindrosePlugin extends Plugin {
           ].join('\n');
 
           insertCodeBlockOnOwnLines(editor, codeBlock);
+        }).open();
+        return true;
+      }
+    });
+
+    this.addCommand({
+      id: 'insert-random-hex-world',
+      name: 'Generate random hex world',
+      editorCheckCallback: (checking, editor) => {
+        if (!isFeatureEnabled('hexWorldGenerator') || !isFeatureEnabled('hexMaps')) return false;
+        if (checking) return true;
+        new InsertHexWorldModal(this.app, async (mapName, options) => {
+          const mapId = await this.createRandomHexWorldMap(mapName, options);
+          insertCodeBlockOnOwnLines(editor, [
+            '```windrose-map',
+            `id: ${mapId}`,
+            `name: ${mapName}`,
+            'type: hex',
+            '```'
+          ].join('\n'));
         }).open();
         return true;
       }
@@ -711,6 +736,30 @@ export default class WindrosePlugin extends Plugin {
   async createRandomDungeonMap(mapName: string, cells: Record<string, unknown>[], objects: unknown[], edges: unknown[], options: DungeonGenOptions): Promise<string> {
     const mapId = mintId('map');
     await this.saveDungeonToJson(mapId, mapName, cells as DungeonCell[], objects, edges, options);
+    return mapId;
+  }
+
+  /**
+   * Mint a new mapId, generate a hex world into it, save it, and return the id.
+   * Painted cells always; the terrain types' tiles when asked; fog over all
+   * but the start hex's surroundings when asked.
+   */
+  async createRandomHexWorldMap(mapName: string, options: HexWorldInsertOptions): Promise<string> {
+    const orientation = this.settings.hexOrientation || DEFAULTS.hexOrientation;
+    const world = generateHexWorld({ ...options, orientation });
+    const tiles = options.useTiles ? worldToTiles(world, await buildTileTagLookup(this.app, this.settings), options.seed) : [];
+    if (options.useTiles && tiles.length === 0) new Notice('No tiles found: the world is painted with colors only.');
+    const fogOfWar = options.autoFog
+      ? { enabled: true, foggedCells: worldToFoggedCells(world, orientation, options.revealRadius) }
+      : null;
+    const mapData = buildMapEntry(mapName, 'hex', { orientation }, {
+      name: 'Layer 1',
+      cells: worldToCells(world),
+      tiles,
+      fogOfWar: fogOfWar as MapLayer['fogOfWar'],
+    }, { hexBounds: { maxCol: options.cols, maxRow: options.rows } });
+    const mapId = mintId('map');
+    await createMapEntry(this.app, mapId, mapData);
     return mapId;
   }
 

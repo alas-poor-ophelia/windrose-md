@@ -28,10 +28,10 @@ afterEach(() => {
 });
 
 describe('FEATURE_DEFINITIONS', () => {
-  it('defines 13 unique features with labels and descriptions', () => {
-    expect(FEATURE_DEFINITIONS).toHaveLength(13);
+  it('defines 14 unique features with labels and descriptions', () => {
+    expect(FEATURE_DEFINITIONS).toHaveLength(14);
     const ids = FEATURE_DEFINITIONS.map(d => d.id);
-    expect(new Set(ids).size).toBe(13);
+    expect(new Set(ids).size).toBe(14);
     for (const def of FEATURE_DEFINITIONS) {
       expect(def.label.length).toBeGreaterThan(0);
       expect(def.desc.length).toBeGreaterThan(0);

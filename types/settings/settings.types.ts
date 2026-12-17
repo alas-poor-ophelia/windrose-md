@@ -83,6 +83,7 @@ export type WindroseFeature =
   | 'subMaps'
   | 'fogOfWar'
   | 'dungeonGenerator'
+  | 'hexWorldGenerator'
   | 'tiles'
   | 'walls'
   | 'notePins'

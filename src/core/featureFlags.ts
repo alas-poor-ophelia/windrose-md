@@ -33,6 +33,7 @@ const FEATURE_DEFINITIONS: FeatureDefinition[] = [
   { id: 'subMaps', label: 'Sub-maps', desc: 'Open a hex as its own map and draw it in more detail. Existing sub-maps still open when this is off.' },
   { id: 'fogOfWar', label: 'Fog of war', desc: 'Cover parts of a map with fog, then uncover them as the players explore.' },
   { id: 'dungeonGenerator', label: 'Dungeon generator', desc: 'Generate a random dungeon on a grid map: rooms, corridors, doors, and objects.' },
+  { id: 'hexWorldGenerator', label: 'Hex world generator', desc: 'Generate a random hex map of a world: seas, plains, forests, hills, and mountains, optionally covered in fog.' },
   { id: 'tiles', label: 'Image tiles', desc: 'Paint with images from your vault or from Dungeondraft packs.' },
   { id: 'walls', label: 'Walls and paths', desc: 'Draw walls and paths along lines and curves, using tile images. Requires image tiles.' },
   { id: 'notePins', label: 'Note pins', desc: 'Pin a note to a place on the map, and copy links that open the map at a place.' },
